@@ -22,8 +22,13 @@ on:
                 description: "JSON object with labels matching the prefix"
                 value: ${{ jobs.check-pr-labels-with-prefix.outputs.labels }}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     check-pr-labels-with-prefix:
+        name: check-pr-labels-with-prefix
         runs-on: ubuntu-latest
         timeout-minutes: 10
         # Example outputs:
@@ -74,4 +79,6 @@ jobs:
 
             - name: display-filter-result
               run: |
-                  echo "Filtered labels: ${{ steps.filter.outputs.filtered-labels }}"
+                  echo "Filtered labels: ${STEPS_FILTER_FILTERED_LABELS}"
+              env:
+                  STEPS_FILTER_FILTERED_LABELS: ${{ steps.filter.outputs.filtered-labels }}

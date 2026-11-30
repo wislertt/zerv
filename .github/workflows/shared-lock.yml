@@ -72,12 +72,16 @@ on:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     lock:
         permissions:
-            contents: write
+            contents: write # create the lock branch
         name: ${{ inputs.job_name || 'lock' }}
-        if: inputs.enabled == true
+        if: ${{ inputs.enabled == true }}
         runs-on: ubuntu-latest
         timeout-minutes: 360
         # Serialize same-key runs of the same ref at the job level: two deploys
@@ -98,14 +102,16 @@ jobs:
                   KEY_PREFIX: ${{ inputs.key_prefix }}
                   INPUT_KEY: ${{ inputs.key }}
                   KEY_OWNER: ${{ inputs.key_owner }}
+                  INPUTS_WAIT_FOR_LOCK_TIMEOUT_IN_SEC: ${{ inputs.wait_for_lock_timeout_in_sec }}
+                  INPUTS_WAIT_FOR_LOCK_POLL_INTERVAL_IN_SEC: ${{ inputs.wait_for_lock_poll_interval_in_sec }}
               run: |
                   KEY="${KEY_PREFIX}${INPUT_KEY}"
                   LOCK_BRANCH="${KEY// /-}-branch-deploy-lock"
                   GLOBAL_LOCK_BRANCH="global-branch-deploy-lock"
                   OWNER="$KEY_OWNER"
 
-                  TIMEOUT="${{ inputs.wait_for_lock_timeout_in_sec }}"
-                  INTERVAL="${{ inputs.wait_for_lock_poll_interval_in_sec }}"
+                  TIMEOUT="${INPUTS_WAIT_FOR_LOCK_TIMEOUT_IN_SEC}"
+                  INTERVAL="${INPUTS_WAIT_FOR_LOCK_POLL_INTERVAL_IN_SEC}"
                   if [ -z "$INTERVAL" ] || [ "$INTERVAL" -lt 1 ]; then
                       INTERVAL=10
                   fi
@@ -226,9 +232,11 @@ jobs:
                   check_lock \
                       --key "${INPUTS_KEY_PREFIX}${INPUTS_KEY}" \
                       --key-owner "${INPUTS_KEY_OWNER}" \
-                      --lock-reason "${{ steps.get-lock-state.outputs.reason }}" \
-                      --locked "${{ steps.get-lock-state.outputs.locked }}"
+                      --lock-reason "${STEPS_GET_LOCK_STATE_REASON}" \
+                      --locked "${STEPS_GET_LOCK_STATE_LOCKED}"
               env:
+                  STEPS_GET_LOCK_STATE_REASON: ${{ steps.get-lock-state.outputs.reason }}
+                  STEPS_GET_LOCK_STATE_LOCKED: ${{ steps.get-lock-state.outputs.locked }}
                   INPUTS_KEY_PREFIX: ${{ inputs.key_prefix }}
                   INPUTS_KEY: ${{ inputs.key }}
                   INPUTS_KEY_OWNER: ${{ inputs.key_owner }}
@@ -244,7 +252,7 @@ jobs:
                   echo "reason=$REASON" >> "$GITHUB_OUTPUT"
               env:
                   INPUTS_KEY_OWNER: ${{ inputs.key_owner }}
-              if: steps.check-lock.outputs.should_proceed == 'true'
+              if: ${{ steps.check-lock.outputs.should_proceed == 'true' }}
 
             - name: lock
               uses: github/lock@9a5898804aedcdfb43592ed16b6457768d048183 # v3.0.1
@@ -253,20 +261,22 @@ jobs:
                   mode: "lock"
                   environment: ${{ inputs.key_prefix }}${{ inputs.key }}
                   reason: ${{ steps.lock-reason.outputs.reason }}
-              if: steps.check-lock.outputs.should_proceed == 'true'
+              if: ${{ steps.check-lock.outputs.should_proceed == 'true' }}
 
             - name: wait-for-lock-to-propagate
               shell: bash
-              if: inputs.check_owner_after_lock
+              if: ${{ inputs.check_owner_after_lock }}
+              env:
+                  INPUTS_DELAY_CHECK_OWNER_AFTER_LOCK_IN_SEC: ${{ inputs.delay_check_owner_after_lock_in_sec }}
               run: |
                   echo "Waiting for lock to propagate..."
-                  sleep ${{ inputs.delay_check_owner_after_lock_in_sec }}
+                  sleep "${INPUTS_DELAY_CHECK_OWNER_AFTER_LOCK_IN_SEC}"
 
             # Recheck lock state after lock
             - name: get-lock-state-for-recheck
               uses: github/lock@9a5898804aedcdfb43592ed16b6457768d048183 # v3.0.1
               id: get-lock-state-for-recheck
-              if: inputs.check_owner_after_lock
+              if: ${{ inputs.check_owner_after_lock }}
               with:
                   mode: "check"
                   environment: ${{ inputs.key_prefix }}${{ inputs.key }}
@@ -274,40 +284,47 @@ jobs:
             - name: recheck-lock-state
               id: recheck-lock
               shell: bash
-              if: steps.lock.outcome == 'success' && inputs.check_owner_after_lock
+              if: ${{ steps.lock.outcome == 'success' && inputs.check_owner_after_lock }}
               run: |
                   source ./lock_check_function.sh
                   check_lock \
                       --key "${INPUTS_KEY_PREFIX}${INPUTS_KEY}" \
                       --key-owner "${INPUTS_KEY_OWNER}" \
-                      --lock-reason "${{ steps.get-lock-state-for-recheck.outputs.reason }}" \
-                      --locked "${{ steps.get-lock-state-for-recheck.outputs.locked }}" \
+                      --lock-reason "${STEPS_GET_LOCK_STATE_FOR_RECHECK_REASON}" \
+                      --locked "${STEPS_GET_LOCK_STATE_FOR_RECHECK_LOCKED}" \
                       --require-owned true
               env:
+                  STEPS_GET_LOCK_STATE_FOR_RECHECK_REASON: ${{ steps.get-lock-state-for-recheck.outputs.reason }}
+                  STEPS_GET_LOCK_STATE_FOR_RECHECK_LOCKED: ${{ steps.get-lock-state-for-recheck.outputs.locked }}
                   INPUTS_KEY_PREFIX: ${{ inputs.key_prefix }}
                   INPUTS_KEY: ${{ inputs.key }}
                   INPUTS_KEY_OWNER: ${{ inputs.key_owner }}
 
             - name: final-lock-status
-              if: always()
+              if: ${{ always() }}
               run: |
                   echo "=== Lock Result ==="
                   echo "Key: ${INPUTS_KEY_PREFIX}${INPUTS_KEY}"
                   echo "Owner: ${INPUTS_KEY_OWNER}"
-                  echo "Status: ${{ steps.lock.outcome }}"
-                  echo "Verified ownership: ${{ steps.recheck-lock.outputs.is_owned_by_us || 'N/A' }}"
+                  echo "Status: ${STEPS_LOCK_OUTCOME}"
+                  echo "Verified ownership: ${RECHECK_IS_OWNED_BY_US}"
               env:
+                  STEPS_LOCK_OUTCOME: ${{ steps.lock.outcome }}
                   INPUTS_KEY_PREFIX: ${{ inputs.key_prefix }}
                   INPUTS_KEY: ${{ inputs.key }}
                   INPUTS_KEY_OWNER: ${{ inputs.key_owner }}
+                  RECHECK_IS_OWNED_BY_US: ${{ steps.recheck-lock.outputs.is_owned_by_us || 'N/A' }}
 
             - name: create-lock-result
-              if: always() && inputs.upload_result_artifact == true
+              if: ${{ always() && inputs.upload_result_artifact == true }}
               id: output
               shell: bash
+              env:
+                  STEPS_RECHECK_LOCK_OUTCOME: ${{ steps.recheck-lock.outcome }}
+                  STEPS_LOCK_OUTCOME: ${{ steps.lock.outcome }}
               run: |
-                  RECHECK_LOCK_OUTCOME="${{ steps.recheck-lock.outcome }}"
-                  LOCK_OUTCOME="${{ steps.lock.outcome }}"
+                  RECHECK_LOCK_OUTCOME="${STEPS_RECHECK_LOCK_OUTCOME}"
+                  LOCK_OUTCOME="${STEPS_LOCK_OUTCOME}"
 
                   # Determine final status
                   # Success only when recheck-lock succeeds (or lock succeeds if recheck is disabled)
@@ -336,8 +353,9 @@ jobs:
 
             - name: upload-lock-result-artifact
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              if: always() && inputs.upload_result_artifact == true
+              if: ${{ always() && inputs.upload_result_artifact == true }}
               with:
+                  if-no-files-found: error
                   name: lock-result-${{ inputs.key }}
                   path: lock-result.json
                   retention-days: 1

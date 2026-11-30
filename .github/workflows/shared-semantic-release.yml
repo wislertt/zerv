@@ -52,6 +52,10 @@ on:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     validate-ref-for-workflow-dispatch:
         permissions:
@@ -59,7 +63,7 @@ jobs:
         name: validate-ref-for-workflow-dispatch
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         outputs:
             is_valid: ${{ steps.check-ref.outputs.is_valid }}
         steps:
@@ -72,11 +76,12 @@ jobs:
               id: check-ref
               env:
                   ALLOWED_WORKFLOW_DISPATCH_BRANCHES: ${{ inputs.allowed_workflow_dispatch_branches }}
+                  INPUTS_FAIL_ON_INVALID_WORKFLOW_DISPATCH_REF: ${{ inputs.fail_on_invalid_workflow_dispatch_ref }}
               run: |
                   set -euo pipefail
 
                   # Extract ref name without prefix
-                  REF="${{ github.ref }}"
+                  REF="${GITHUB_REF}"
                   REF_SOURCE="${REF#*/}"  # Remove 'refs/'
                   REF_KIND="${REF_SOURCE%%/*}"  # Get 'tags' or 'heads'
                   REF_NAME="${REF_SOURCE#*/}"  # Get actual name
@@ -128,19 +133,19 @@ jobs:
                   echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
 
                   # Fail if requested and ref is invalid
-                  if [[ "${{ inputs.fail_on_invalid_workflow_dispatch_ref }}" == "true" && "$IS_VALID" != "true" ]]; then
+                  if [[ "${INPUTS_FAIL_ON_INVALID_WORKFLOW_DISPATCH_REF}" == "true" && "$IS_VALID" != "true" ]]; then
                       echo "::error::Invalid ref detected and fail_on_invalid_workflow_dispatch_ref is enabled"
                       exit 1
                   fi
 
     semantic-release:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # push the release tag and the GitHub release
+            issues: write # comment on the issues a release resolves
+            pull-requests: write # comment on the pull requests a release includes
         name: semantic-release
         needs: validate-ref-for-workflow-dispatch
-        if: always() && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && needs.validate-ref-for-workflow-dispatch.outputs.is_valid == 'true'))
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && needs.validate-ref-for-workflow-dispatch.outputs.is_valid == 'true')) }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
@@ -202,15 +207,20 @@ jobs:
 
             - name: mark-as-valid-semantic-release
               id: is-valid
-              if: always()
+              if: ${{ always() }}
               run: |
-                  if [ "${{ steps.determine-version.outcome }}" == "success" ]; then
+                  if [ "${STEPS_DETERMINE_VERSION_OUTCOME}" == "success" ]; then
                       echo "is_valid_semantic_release=true" >> "$GITHUB_OUTPUT"
                   else
                       echo "is_valid_semantic_release=false" >> "$GITHUB_OUTPUT"
                   fi
+              env:
+                  STEPS_DETERMINE_VERSION_OUTCOME: ${{ steps.determine-version.outcome }}
 
             - name: display-outputs
               run: |
-                  echo "Version: ${{ steps.determine-version.outputs.new_release_version }}"
-                  echo "Published: ${{ steps.determine-version.outputs.new_release_published }}"
+                  echo "Version: ${STEPS_DETERMINE_VERSION_NEW_RELEASE_VERSION}"
+                  echo "Published: ${STEPS_DETERMINE_VERSION_NEW_RELEASE_PUBLISHED}"
+              env:
+                  STEPS_DETERMINE_VERSION_NEW_RELEASE_VERSION: ${{ steps.determine-version.outputs.new_release_version }}
+                  STEPS_DETERMINE_VERSION_NEW_RELEASE_PUBLISHED: ${{ steps.determine-version.outputs.new_release_published }}

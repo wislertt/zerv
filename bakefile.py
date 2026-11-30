@@ -7,10 +7,16 @@ from typing import Annotated
 
 import typer
 from bake import Context, command, console
-from bakelib import GitHubActionsTools, PythonSpace, RustSpace, params
-from bakelib.publisher.crates import CratesPublisher
-from bakelib.publisher.pypi import PyPIPublisher as _PyPIPublisher
-from bakelib.space.lib import BaseLibSpace
+from bakelib import (
+    BaseLibSpace,
+    PythonSpace,
+    RenovateSpace,
+    RustSpace,
+    SecurityGitHubActionsSpace,
+    params,
+)
+from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
+from bakelib.spaces.rust.crates import CratesPublisher
 
 from tests.python.utils import symlink_zerv_to_venv_bin
 
@@ -123,7 +129,7 @@ class PyPIPublisher(_PyPIPublisher):
             ctx.run("maturin sdist --out dist/")
 
 
-class MyBakebook(RustSpace, PythonSpace, GitHubActionsTools, BaseLibSpace):
+class MyBakebook(RustSpace, PythonSpace, SecurityGitHubActionsSpace, RenovateSpace, BaseLibSpace):
     bake_manage_content: bool = True
     zerv_test_native_git: bool = False
     zerv_test_docker: bool = True

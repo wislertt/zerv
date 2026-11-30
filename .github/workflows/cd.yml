@@ -19,11 +19,11 @@ jobs:
     # ====================================================
     semantic-release:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # required by shared-semantic-release.yml: push the release tag and the GitHub release
+            issues: write # required by shared-semantic-release.yml: comment on the issues a release resolves
+            pull-requests: write # required by shared-semantic-release.yml: comment on the pull requests a release includes
         name: semantic-release
-        uses: ./.github/workflows/shared-semantic-release.yml
+        uses: $/.github/workflows/shared-semantic-release.yml
         with:
             allowed_workflow_dispatch_branches: '["main"]'
             fail_on_invalid_workflow_dispatch_ref: true
@@ -32,15 +32,15 @@ jobs:
         permissions:
             contents: read
         needs: semantic-release
-        if: needs.semantic-release.outputs.is_valid_semantic_release == 'true'
-        uses: ./.github/workflows/shared-zerv-versioning.yml
+        if: ${{ needs.semantic-release.outputs.is_valid_semantic_release == 'true' }}
+        uses: $/.github/workflows/shared-zerv-versioning.yml
 
     create-version-prefix-tags:
         permissions:
-            contents: write
+            contents: write # required by shared-create-tags.yml: push the version tags
         needs: [semantic-release, zerv-versioning]
-        if: needs.semantic-release.outputs.new_release_published == 'true'
-        uses: ./.github/workflows/shared-create-tags.yml
+        if: ${{ needs.semantic-release.outputs.new_release_published == 'true' }}
+        uses: $/.github/workflows/shared-create-tags.yml
         with:
             tags: >-
                 [
@@ -54,7 +54,9 @@ jobs:
     test:
         permissions:
             contents: read
-        uses: ./.github/workflows/test.yml
+        uses: $/.github/workflows/test.yml
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
             CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -62,18 +64,20 @@ jobs:
     pre-commit:
         permissions:
             contents: read
-        uses: ./.github/workflows/pre-commit.yml
+        uses: $/.github/workflows/pre-commit.yml
 
     test-shared:
         # test-shared-lock.yml dispatches throwaway expected-fail runs, and a
         # reusable workflow cannot exceed the caller's permissions
         permissions:
-            actions: write
-            contents: write
-            issues: write
-            pull-requests: write
+            actions: write # required by test-shared.yml: dispatch the lock and unlock runs
+            contents: write # required by test-shared.yml: create and delete lock branches and push release tags
+            issues: write # required by test-shared.yml: comment on the issues a release resolves
+            pull-requests: write # required by test-shared.yml: comment on the pull requests a release includes
         name: test-shared
-        uses: ./.github/workflows/test-shared.yml
+        uses: $/.github/workflows/test-shared.yml
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -82,9 +86,9 @@ jobs:
     # ====================================================
     test-shared-global-lock:
         permissions:
-            contents: write
+            contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests
         name: test-shared-global-lock
-        uses: ./.github/workflows/test-shared-global-lock.yml
+        uses: $/.github/workflows/test-shared-global-lock.yml
         with:
             deploy_labels: '{"deploy-d": true, "deploy-n": true, "deploy-p": true}'
             lock_key_owner: ${{ github.ref }}
@@ -93,9 +97,9 @@ jobs:
 
     test-shared-service-lock:
         permissions:
-            contents: write
+            contents: write # required by test-shared-service-lock.yml: create and delete the lock branches of the tests
         name: test-shared-service-lock
-        uses: ./.github/workflows/test-shared-service-lock.yml
+        uses: $/.github/workflows/test-shared-service-lock.yml
         with:
             deploy_labels: '{"deploy-d": true, "deploy-n": true, "deploy-p": true}'
             lock_key_owner: ${{ github.ref }}
@@ -107,9 +111,9 @@ jobs:
     # ====================================================
     release-bin:
         permissions:
-            contents: write
+            contents: write # required by build-bin.yml: upload the binaries to the GitHub release
         needs: zerv-versioning
-        uses: ./.github/workflows/build-bin.yml
+        uses: $/.github/workflows/build-bin.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
             tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}
@@ -119,10 +123,12 @@ jobs:
         permissions:
             contents: read
         needs: zerv-versioning
-        uses: ./.github/workflows/publish-pypi.yml
+        uses: $/.github/workflows/publish-pypi.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
             registry: "test-pypi"
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             PYPI_API_TOKEN: ${{ secrets.TEST_PYPI_API_TOKEN }}
 
@@ -130,10 +136,12 @@ jobs:
         permissions:
             contents: read
         needs: zerv-versioning
-        uses: ./.github/workflows/publish-pypi.yml
+        uses: $/.github/workflows/publish-pypi.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
             registry: "pypi"
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
 
@@ -141,8 +149,10 @@ jobs:
         permissions:
             contents: read
         needs: [zerv-versioning, release-bin]
-        uses: ./.github/workflows/publish-crates.yml
+        uses: $/.github/workflows/publish-crates.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             CRATES_API_TOKEN: ${{ secrets.CARGO_TOKEN }}

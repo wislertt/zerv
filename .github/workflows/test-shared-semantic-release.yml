@@ -24,6 +24,10 @@ concurrency:
     group: ${{ github.repository }}-test-shared-semantic-release-sandbox
     cancel-in-progress: false
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     # ====================================================
     # Fixture setup
@@ -43,6 +47,8 @@ jobs:
         timeout-minutes: 10
         outputs:
             fixtures_repo: ${{ steps.publish-repo.outputs.fixtures_repo }}
+        # repository secret; to use an environment, add one to this job and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         env:
             FIXTURES_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
         steps:
@@ -153,72 +159,80 @@ jobs:
     # ====================================================
     f1-no-tags:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # required by shared-semantic-release.yml: push the release tag and the GitHub release
+            issues: write # required by shared-semantic-release.yml: comment on the issues a release resolves
+            pull-requests: write # required by shared-semantic-release.yml: comment on the pull requests a release includes
         name: f1-no-tags
         needs: setup-fixtures
-        uses: ./.github/workflows/shared-semantic-release.yml
+        uses: $/.github/workflows/shared-semantic-release.yml
         with:
             dry_run: true
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f1-no-tags
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
     f2-semver-tag:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # required by shared-semantic-release.yml: push the release tag and the GitHub release
+            issues: write # required by shared-semantic-release.yml: comment on the issues a release resolves
+            pull-requests: write # required by shared-semantic-release.yml: comment on the pull requests a release includes
         name: f2-semver-tag
         needs: setup-fixtures
-        uses: ./.github/workflows/shared-semantic-release.yml
+        uses: $/.github/workflows/shared-semantic-release.yml
         with:
             dry_run: true
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f2-semver-tag
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
     f3-moveable-tags:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # required by shared-semantic-release.yml: push the release tag and the GitHub release
+            issues: write # required by shared-semantic-release.yml: comment on the issues a release resolves
+            pull-requests: write # required by shared-semantic-release.yml: comment on the pull requests a release includes
         name: f3-moveable-tags
         needs: setup-fixtures
-        uses: ./.github/workflows/shared-semantic-release.yml
+        uses: $/.github/workflows/shared-semantic-release.yml
         with:
             dry_run: true
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f3-moveable-tags
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
     f4-tag-behind:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # required by shared-semantic-release.yml: push the release tag and the GitHub release
+            issues: write # required by shared-semantic-release.yml: comment on the issues a release resolves
+            pull-requests: write # required by shared-semantic-release.yml: comment on the pull requests a release includes
         name: f4-tag-behind
         needs: setup-fixtures
-        uses: ./.github/workflows/shared-semantic-release.yml
+        uses: $/.github/workflows/shared-semantic-release.yml
         with:
             dry_run: true
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f4-tag-behind
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
     f5-new-release:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # required by shared-semantic-release.yml: push the release tag and the GitHub release
+            issues: write # required by shared-semantic-release.yml: comment on the issues a release resolves
+            pull-requests: write # required by shared-semantic-release.yml: comment on the pull requests a release includes
         name: f5-new-release
         needs: setup-fixtures
-        uses: ./.github/workflows/shared-semantic-release.yml
+        uses: $/.github/workflows/shared-semantic-release.yml
         with:
             dry_run: true
             # semantic-release skips release detection under a pull_request
@@ -230,6 +244,8 @@ jobs:
             # branch "main" matches the fixture .releaserc and resolves locally
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/main
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -329,9 +345,11 @@ jobs:
             contents: read
         name: cleanup-fixtures
         needs: verify
-        if: always()
+        if: ${{ always() }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
+        # repository secret; to use an environment, add one to this job and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         env:
             FIXTURES_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
         steps:

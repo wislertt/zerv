@@ -9,7 +9,7 @@ concurrency:
     cancel-in-progress: true
 
 permissions:
-    pull-requests: read
+    pull-requests: read # read the title of the pull request
 
 jobs:
     semantic-pull-request:

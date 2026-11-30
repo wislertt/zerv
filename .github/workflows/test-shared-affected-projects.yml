@@ -11,6 +11,10 @@ concurrency:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     # One job per scope (not a matrix): a reusable-workflow `uses:` call only
     # propagates the last matrix instance's outputs, so a matrix would make
@@ -18,8 +22,8 @@ jobs:
     detect-all:
         permissions:
             contents: read
-            pull-requests: read
-        uses: ./.github/workflows/shared-affected-projects.yml
+            pull-requests: read # required by shared-affected-projects.yml: list the changed files of the pull request
+        uses: $/.github/workflows/shared-affected-projects.yml
         with:
             projects_path: .github/test-fixtures/test-projects.yml
             scope: all
@@ -27,8 +31,8 @@ jobs:
     detect-manual-pattern:
         permissions:
             contents: read
-            pull-requests: read
-        uses: ./.github/workflows/shared-affected-projects.yml
+            pull-requests: read # required by shared-affected-projects.yml: list the changed files of the pull request
+        uses: $/.github/workflows/shared-affected-projects.yml
         with:
             projects_path: .github/test-fixtures/test-projects.yml
             scope: manual-pattern
@@ -37,13 +41,14 @@ jobs:
     detect-affected-only:
         permissions:
             contents: read
-            pull-requests: read
-        uses: ./.github/workflows/shared-affected-projects.yml
+            pull-requests: read # required by shared-affected-projects.yml: list the changed files of the pull request
+        uses: $/.github/workflows/shared-affected-projects.yml
         with:
             projects_path: .github/test-fixtures/test-projects.yml
             scope: affected-only
 
     verify:
+        name: verify
         permissions: {}
         needs: [detect-all, detect-manual-pattern, detect-affected-only]
         runs-on: ubuntu-latest

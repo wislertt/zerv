@@ -38,6 +38,7 @@ on:
 
 jobs:
     affected-projects:
+        name: affected-projects
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
@@ -51,7 +52,7 @@ jobs:
 
             # Build filters dynamically from projects.yml using yq
             - name: generate-filters
-              if: inputs.scope == 'affected-only'
+              if: ${{ inputs.scope == 'affected-only' }}
               env:
                   PROJECTS_PATH: ${{ inputs.projects_path }}
               run: |
@@ -78,7 +79,7 @@ jobs:
 
             # For affected-only scope, use dorny/paths-filter with dynamically generated filters
             - name: detect-changed-paths
-              if: inputs.scope == 'affected-only'
+              if: ${{ inputs.scope == 'affected-only' }}
               id: paths-filter
               uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
               with:

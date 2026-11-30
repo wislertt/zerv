@@ -27,7 +27,7 @@ permissions: {}
 jobs:
     deploy-services:
         permissions:
-            contents: write
+            contents: write # required by test-shared-deploy-dummy-service-with-lock.yml: create and delete the lock branches of the tests
         name: deploy-${{ matrix.service }}-${{ matrix.env }}
         strategy:
             fail-fast: false
@@ -47,7 +47,7 @@ jobs:
                     - service: dummy-service-2
                       env: p
 
-        uses: ./.github/workflows/test-shared-deploy-dummy-service-with-lock.yml
+        uses: $/.github/workflows/test-shared-deploy-dummy-service-with-lock.yml
         with:
             # jactionlint ignore=obfuscation
             enabled: ${{ fromJson(inputs.deploy_labels || '{}')[format('deploy-{0}', matrix.env)] != null }}

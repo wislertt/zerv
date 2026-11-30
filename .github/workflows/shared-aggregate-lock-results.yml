@@ -25,8 +25,13 @@ on:
 permissions:
     contents: read
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     aggregate-lock-results:
+        name: aggregate-lock-results
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:

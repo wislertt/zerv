@@ -11,6 +11,13 @@ on:
             CRATES_API_TOKEN:
                 required: true
 
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
 jobs:
     publish-crates:
         name: publish-crates
@@ -21,7 +28,7 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: setup-mise
-              uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+              uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
             - name: cache-publish
               env:
@@ -46,13 +53,14 @@ jobs:
               shell: bash
               run: |
                   uv sync --all-extras --all-groups --frozen
-                  echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
+                  echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
 
             - name: publish
               run: |
-                  BAKE_PUBLISH_TOKEN=${{ secrets.CRATES_API_TOKEN }} \
+                  BAKE_PUBLISH_TOKEN="${SECRETS_CRATES_API_TOKEN}" \
                   bake publish \
                       --registry crates \
                       --version "${INPUTS_VERSION}"
               env:
+                  SECRETS_CRATES_API_TOKEN: ${{ secrets.CRATES_API_TOKEN }}
                   INPUTS_VERSION: ${{ inputs.version }}

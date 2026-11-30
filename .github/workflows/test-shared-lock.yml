@@ -66,12 +66,17 @@ env:
     # a different commit than the one the outer run pinned.
     STATE_BRANCH: queue-state-log
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     # ---------- t1: held lock + timeout 0 -> fail fast ----------
     t1-seed:
+        name: t1-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -82,16 +87,17 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}slock-t1-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"shared-lock-test"}' "$OWNER_FOREIGN" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed t1" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
 
     t2-seed:
+        name: t2-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -102,17 +108,18 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}slock-t2-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"shared-lock-test"}' "$OWNER_FOREIGN" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed t2" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
 
     t2-release:
+        name: t2-release
         permissions:
-            contents: write
+            contents: write # create and delete the lock branches of the tests
         needs: t2-seed
-        if: inputs.subject == ''
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -126,10 +133,10 @@ jobs:
 
     t2-lock:
         permissions:
-            contents: write
+            contents: write # required by shared-lock.yml: create the lock branch
         needs: t2-seed
-        if: inputs.subject == ''
-        uses: ./.github/workflows/shared-lock.yml
+        if: ${{ inputs.subject == '' }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: slock-t2
             key_prefix: test/
@@ -143,36 +150,41 @@ jobs:
             wait_for_lock_poll_interval_in_sec: 5
 
     t2-assert:
+        name: t2-assert
         permissions:
-            contents: write
-        needs: [t2-seed, t2-release, t2-lock]
-        if: always() && inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        needs: [t2-release, t2-lock]
+        if: ${{ always() && inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
             - name: assert
               run: |
                   FAILED=0
-                  if [ "${{ needs.t2-release.result }}" != "success" ]; then
-                      echo "::error::t2 release job failed: ${{ needs.t2-release.result }}"
+                  if [ "${NEEDS_T2_RELEASE_RESULT}" != "success" ]; then
+                      echo "::error::t2 release job failed: ${NEEDS_T2_RELEASE_RESULT}"
                       FAILED=1
                   fi
-                  if [ "${{ needs.t2-lock.result }}" != "success" ]; then
-                      echo "::error::t2 expected lock success (waited for release), got: ${{ needs.t2-lock.result }}"
+                  if [ "${NEEDS_T2_LOCK_RESULT}" != "success" ]; then
+                      echo "::error::t2 expected lock success (waited for release), got: ${NEEDS_T2_LOCK_RESULT}"
                       FAILED=1
                   fi
                   exit $FAILED
+              env:
+                  NEEDS_T2_RELEASE_RESULT: ${{ needs.t2-release.result }}
+                  NEEDS_T2_LOCK_RESULT: ${{ needs.t2-lock.result }}
             - name: cleanup
-              if: always()
+              if: ${{ always() }}
               env:
                   GH_TOKEN: ${{ github.token }}
               run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${KEY_PREFIX}slock-t2-branch-deploy-lock" || true
 
     # ---------- t3: held lock past timeout -> fail ----------
     t3-seed:
+        name: t3-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -183,16 +195,17 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}slock-t3-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"shared-lock-test"}' "$OWNER_FOREIGN" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed t3" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
 
     t5-seed:
+        name: t5-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -204,8 +217,8 @@ jobs:
                   LOCK_BRANCH="hotfix/slock-t5-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
-                  CONTENT=$(printf '{"reason":"owner:%s","created_by":"%s"}' "t5-owner" "${{ github.actor }}" | base64 -w0)
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
+                  CONTENT=$(printf '{"reason":"owner:%s","created_by":"%s"}' "t5-owner" "${GITHUB_ACTOR}" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed t5" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
@@ -219,10 +232,11 @@ jobs:
     # cases run in parallel (distinct scratch branches = distinct lock-workflow
     # refs), so the job costs max(item) instead of sum(cases).
     expected-fails:
+        name: expected-fails
         permissions:
-            contents: write
-            actions: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+            actions: write # dispatch the lock and unlock runs and delete them
+        if: ${{ inputs.subject == '' }}
         needs: [t1-seed, t3-seed, t6-seed, seed-qd]
         runs-on: ubuntu-latest
         timeout-minutes: 30
@@ -246,7 +260,7 @@ jobs:
                       IFS='|' read -r name scratch timeout poll key owner <<< "$item"
                       gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${scratch}" > /dev/null 2>&1 || true
                       gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                          -f ref="refs/heads/${scratch}" -f sha="${{ github.sha }}" > /dev/null
+                          -f ref="refs/heads/${scratch}" -f sha="${GITHUB_SHA}" > /dev/null
                       gh workflow run --repo "$GITHUB_REPOSITORY" shared-lock.yml --ref "$scratch" \
                           -f key="$key" -f key_prefix=test/ -f key_owner="$owner" \
                           -f wait_for_lock_timeout_in_sec="$timeout" \
@@ -313,10 +327,11 @@ jobs:
     # survives; u3: lock branch gone), checked AFTER the dispatched run
     # completed, so no cross-job timing window exists.
     unlock-negatives:
+        name: unlock-negatives
         permissions:
-            contents: write
-            actions: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+            actions: write # dispatch the lock and unlock runs and delete them
+        if: ${{ inputs.subject == '' }}
         needs: [u1-seed, u2-seed, u3-seed]
         runs-on: ubuntu-latest
         timeout-minutes: 30
@@ -419,10 +434,11 @@ jobs:
 
     # ---------- cross-ref contention dispatcher (xa/xb) ----------
     xref-contention:
+        name: xref-contention
         permissions:
-            contents: write
-            actions: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+            actions: write # dispatch the lock and unlock runs and delete them
+        if: ${{ inputs.subject == '' }}
         needs: [xref-seed]
         runs-on: ubuntu-latest
         timeout-minutes: 30
@@ -522,10 +538,10 @@ jobs:
 
     t5-lock:
         permissions:
-            contents: write
+            contents: write # required by shared-lock.yml: create the lock branch
         needs: t5-seed
-        if: inputs.subject == ''
-        uses: ./.github/workflows/shared-lock.yml
+        if: ${{ inputs.subject == '' }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: slock-t5
             key_prefix: hotfix/
@@ -536,10 +552,10 @@ jobs:
 
     t5-unlock:
         permissions:
-            contents: write
+            contents: write # required by shared-unlock.yml: delete the lock branch
         needs: t5-lock
-        if: inputs.subject == ''
-        uses: ./.github/workflows/shared-unlock.yml
+        if: ${{ inputs.subject == '' }}
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: slock-t5
             key_prefix: hotfix/
@@ -547,10 +563,11 @@ jobs:
             job_name: t5-unlock
 
     t5-assert:
+        name: t5-assert
         permissions:
-            contents: write
-        needs: [t5-seed, t5-lock, t5-unlock]
-        if: always() && inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        needs: [t5-lock, t5-unlock]
+        if: ${{ always() && inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -559,19 +576,23 @@ jobs:
             - name: assert
               run: |
                   FAILED=0
-                  if [ "${{ needs.t5-lock.result }}" != "success" ]; then
-                      echo "::error::t5 expected success on stale same-actor own lock (self-heal), got: ${{ needs.t5-lock.result }}"
+                  if [ "${NEEDS_T5_LOCK_RESULT}" != "success" ]; then
+                      echo "::error::t5 expected success on stale same-actor own lock (self-heal), got: ${NEEDS_T5_LOCK_RESULT}"
                       FAILED=1
                   fi
-                  if [ "${{ needs.t5-lock.outputs.lock_status }}" != "success" ]; then
-                      echo "::error::t5 expected lock_status output 'success' (callers' deploy matrices consume it), got: '${{ needs.t5-lock.outputs.lock_status }}'"
+                  if [ "${NEEDS_T5_LOCK_LOCK_STATUS}" != "success" ]; then
+                      echo "::error::t5 expected lock_status output 'success' (callers' deploy matrices consume it), got: '${NEEDS_T5_LOCK_LOCK_STATUS}'"
                       FAILED=1
                   fi
-                  if [ "${{ needs.t5-unlock.result }}" != "success" ]; then
-                      echo "::error::t5 unlock after self-heal expected success, got: ${{ needs.t5-unlock.result }}"
+                  if [ "${NEEDS_T5_UNLOCK_RESULT}" != "success" ]; then
+                      echo "::error::t5 unlock after self-heal expected success, got: ${NEEDS_T5_UNLOCK_RESULT}"
                       FAILED=1
                   fi
                   exit $FAILED
+              env:
+                  NEEDS_T5_LOCK_RESULT: ${{ needs.t5-lock.result }}
+                  NEEDS_T5_LOCK_LOCK_STATUS: ${{ needs.t5-lock.outputs.lock_status }}
+                  NEEDS_T5_UNLOCK_RESULT: ${{ needs.t5-unlock.result }}
             - name: assert-lock-branch-gone
               run: |
                   if gh api "repos/${GITHUB_REPOSITORY}/contents/lock.json?ref=hotfix/slock-t5-branch-deploy-lock" > /dev/null 2>&1; then
@@ -580,7 +601,7 @@ jobs:
                   fi
                   echo "t5 lock branch released"
             - name: cleanup
-              if: always()
+              if: ${{ always() }}
               env:
                   GH_TOKEN: ${{ github.token }}
               run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/hotfix/slock-t5-branch-deploy-lock" || true
@@ -591,9 +612,10 @@ jobs:
     # the triggering actor. Asserted via the expected-fails dispatcher below,
     # because a failing reusable-call job reddens the run (no continue-on-error).
     t6-seed:
+        name: t6-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -604,7 +626,7 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}slock-t6-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"some-other-user"}' "t6-owner" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed t6" -f content="$CONTENT" \
@@ -626,9 +648,10 @@ jobs:
     # unlock) - github/lock's behavior on a missing lock branch is not
     # contractual, and asserting it would encode an accident.
     u1-seed:
+        name: u1-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -639,19 +662,20 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}slock-u1-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"some-other-user"}' "u1-owner" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed u1" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/expected-fail-ref-u1" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/expected-fail-ref-u1" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/expected-fail-ref-u1" -f sha="${GITHUB_SHA}" > /dev/null
 
     u2-seed:
+        name: u2-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -662,19 +686,20 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}slock-u2-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"some-other-user"}' "u2-owner" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed u2" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/expected-fail-ref-u2" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/expected-fail-ref-u2" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/expected-fail-ref-u2" -f sha="${GITHUB_SHA}" > /dev/null
 
     u3-seed:
+        name: u3-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -685,14 +710,14 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}slock-u3-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"some-other-user"}' "u3-owner" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed u3" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/expected-fail-ref-u3" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/expected-fail-ref-u3" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/expected-fail-ref-u3" -f sha="${GITHUB_SHA}" > /dev/null
 
     # ---------- cross-ref contention: xa/xb ----------
     # The core production contention (two different refs, same lock key)
@@ -705,9 +730,10 @@ jobs:
     # never acquires. Scratch refs are created here (early, alongside the
     # seeds) so workflow indexing has time to settle before dispatch.
     xref-seed:
+        name: xref-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -718,7 +744,7 @@ jobs:
                   for ref in expected-fail-ref-xa expected-fail-ref-xb; do
                       gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${ref}" > /dev/null 2>&1 || true
                       gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                          -f ref="refs/heads/${ref}" -f sha="${{ github.sha }}" > /dev/null
+                          -f ref="refs/heads/${ref}" -f sha="${GITHUB_SHA}" > /dev/null
                   done
 
     # ================= queue scenarios (concurrency group) =================
@@ -730,9 +756,10 @@ jobs:
     # append_log writes markers to the state log on the bed branch
     # (read-modify-write with retries; concurrent appenders race and retry).
     bed-setup:
+        name: bed-setup
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -747,10 +774,10 @@ jobs:
                   # Bed ref stays pinned at this run's sha - inner runs dispatch
                   # against it and must never see it move mid-run.
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${BED}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${BED}" -f sha="${GITHUB_SHA}" > /dev/null
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${STATE_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
-                  CONTENT=$(printf 'init run=%s\n' "${{ github.run_id }}" | base64 -w0)
+                      -f ref="refs/heads/${STATE_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
+                  CONTENT=$(printf 'init run=%s\n' "${GITHUB_RUN_ID}" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/${STATE}" \
                       -f message="init state" -f content="$CONTENT" \
                       -f branch="${STATE_BRANCH}" > /dev/null
@@ -758,10 +785,10 @@ jobs:
     # ---------- case C: different keys, same ref -> overlap (outer jobs) ----------
     qC1:
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # required by shared-lock.yml: create the lock branch
+        if: ${{ inputs.subject == '' }}
         needs: bed-setup
-        uses: ./.github/workflows/shared-lock.yml
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: queue-c-1
             key_prefix: test/
@@ -771,10 +798,11 @@ jobs:
             wait_for_lock_poll_interval_in_sec: 5
 
     qC1-critical:
+        name: qC1-critical
         permissions:
-            contents: write
-        needs: [bed-setup, qC1]
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        needs: [qC1]
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -820,10 +848,10 @@ jobs:
 
     qC1-unlock:
         permissions:
-            contents: write
+            contents: write # required by shared-unlock.yml: delete the lock branch
         needs: qC1-critical
-        if: inputs.subject == ''
-        uses: ./.github/workflows/shared-unlock.yml
+        if: ${{ inputs.subject == '' }}
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: queue-c-1
             key_prefix: test/
@@ -831,10 +859,10 @@ jobs:
 
     qC2:
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # required by shared-lock.yml: create the lock branch
+        if: ${{ inputs.subject == '' }}
         needs: bed-setup
-        uses: ./.github/workflows/shared-lock.yml
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: queue-c-2
             key_prefix: test/
@@ -844,10 +872,11 @@ jobs:
             wait_for_lock_poll_interval_in_sec: 5
 
     qC2-critical:
+        name: qC2-critical
         permissions:
-            contents: write
-        needs: [bed-setup, qC2]
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        needs: [qC2]
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -891,10 +920,10 @@ jobs:
 
     qC2-unlock:
         permissions:
-            contents: write
+            contents: write # required by shared-unlock.yml: delete the lock branch
         needs: qC2-critical
-        if: inputs.subject == ''
-        uses: ./.github/workflows/shared-unlock.yml
+        if: ${{ inputs.subject == '' }}
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: queue-c-2
             key_prefix: test/
@@ -902,9 +931,10 @@ jobs:
 
     # ---------- case D: lock still enforced while queueing exists ----------
     seed-qd:
+        name: seed-qd
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         needs: bed-setup
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -916,17 +946,18 @@ jobs:
                   LOCK_BRANCH="${KEY_PREFIX}queue-d-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:qd-holder","created_by":"some-other-user"}' | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed queue-d" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
 
     dispatch-a:
+        name: dispatch-a
         permissions:
-            contents: write
-            actions: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+            actions: write # dispatch the lock and unlock runs and delete them
+        if: ${{ inputs.subject == '' }}
         needs: bed-setup
         runs-on: ubuntu-latest
         timeout-minutes: 30
@@ -995,9 +1026,10 @@ jobs:
 
     # ---------- asserts (outer) ----------
     assert-a:
+        name: assert-a
         permissions:
-            contents: write
-        if: always() && inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ always() && inputs.subject == '' }}
         needs: dispatch-a
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -1038,9 +1070,10 @@ jobs:
                   NEEDS: ${{ toJson(needs) }}
 
     assert-c:
+        name: assert-c
         permissions:
-            contents: write
-        if: always() && inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ always() && inputs.subject == '' }}
         needs: [qC1, qC1-critical, qC1-unlock, qC2, qC2-critical, qC2-unlock]
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -1077,8 +1110,9 @@ jobs:
                   NEEDS: ${{ toJson(needs) }}
 
     assert-d:
+        name: assert-d
         permissions: {}
-        if: always() && inputs.subject == ''
+        if: ${{ always() && inputs.subject == '' }}
         needs: [seed-qd, expected-fails]
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -1101,9 +1135,9 @@ jobs:
     # ---------- inner run subjects ----------
     qa1-lock:
         permissions:
-            contents: write
-        if: inputs.subject == 'a1'
-        uses: ./.github/workflows/shared-lock.yml
+            contents: write # required by shared-lock.yml: create the lock branch
+        if: ${{ inputs.subject == 'a1' }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: queue-a
             key_prefix: test/
@@ -1113,9 +1147,10 @@ jobs:
             wait_for_lock_poll_interval_in_sec: 5
 
     qa1-critical:
+        name: qa1-critical
         permissions:
-            contents: write
-        if: inputs.subject == 'a1'
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == 'a1' }}
         needs: qa1-lock
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -1152,10 +1187,10 @@ jobs:
 
     qa1-unlock:
         permissions:
-            contents: write
-        if: inputs.subject == 'a1'
+            contents: write # required by shared-unlock.yml: delete the lock branch
+        if: ${{ inputs.subject == 'a1' }}
         needs: qa1-critical
-        uses: ./.github/workflows/shared-unlock.yml
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: queue-a
             key_prefix: test/
@@ -1163,9 +1198,9 @@ jobs:
 
     qa2-lock:
         permissions:
-            contents: write
-        if: inputs.subject == 'a2'
-        uses: ./.github/workflows/shared-lock.yml
+            contents: write # required by shared-lock.yml: create the lock branch
+        if: ${{ inputs.subject == 'a2' }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: queue-a
             key_prefix: test/
@@ -1175,9 +1210,10 @@ jobs:
             wait_for_lock_poll_interval_in_sec: 5
 
     qa2-critical:
+        name: qa2-critical
         permissions:
-            contents: write
-        if: inputs.subject == 'a2'
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == 'a2' }}
         needs: qa2-lock
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -1214,10 +1250,10 @@ jobs:
 
     qa2-unlock:
         permissions:
-            contents: write
-        if: inputs.subject == 'a2'
+            contents: write # required by shared-unlock.yml: delete the lock branch
+        if: ${{ inputs.subject == 'a2' }}
         needs: qa2-critical
-        uses: ./.github/workflows/shared-unlock.yml
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: queue-a
             key_prefix: test/
@@ -1225,9 +1261,9 @@ jobs:
 
     qa3-lock:
         permissions:
-            contents: write
-        if: inputs.subject == 'a3'
-        uses: ./.github/workflows/shared-lock.yml
+            contents: write # required by shared-lock.yml: create the lock branch
+        if: ${{ inputs.subject == 'a3' }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: queue-a
             key_prefix: test/
@@ -1237,9 +1273,10 @@ jobs:
             wait_for_lock_poll_interval_in_sec: 5
 
     qa3-critical:
+        name: qa3-critical
         permissions:
-            contents: write
-        if: inputs.subject == 'a3'
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == 'a3' }}
         needs: qa3-lock
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -1276,19 +1313,20 @@ jobs:
 
     qa3-unlock:
         permissions:
-            contents: write
-        if: inputs.subject == 'a3'
+            contents: write # required by shared-unlock.yml: delete the lock branch
+        if: ${{ inputs.subject == 'a3' }}
         needs: qa3-critical
-        uses: ./.github/workflows/shared-unlock.yml
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: queue-a
             key_prefix: test/
             job_name: qa3-unlock
     # seeding it must wait until no other lock job is polling.
     t7-seed:
+        name: t7-seed
         permissions:
-            contents: write
-        if: inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        if: ${{ inputs.subject == '' }}
         needs: [expected-fails, t2-assert, t5-assert, assert-a, assert-c, assert-d]
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -1300,17 +1338,18 @@ jobs:
                   LOCK_BRANCH="global-branch-deploy-lock"
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${LOCK_BRANCH}" > /dev/null 2>&1 || true
                   gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${{ github.sha }}" > /dev/null
+                      -f ref="refs/heads/${LOCK_BRANCH}" -f sha="${GITHUB_SHA}" > /dev/null
                   CONTENT=$(printf '{"reason":"owner:%s","created_by":"shared-lock-test"}' "global-foreign" | base64 -w0)
                   gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/lock.json" \
                       -f message="seed t7 global" -f content="$CONTENT" \
                       -f branch="$LOCK_BRANCH" > /dev/null
 
     t7-release:
+        name: t7-release
         permissions:
-            contents: write
+            contents: write # create and delete the lock branches of the tests
         needs: t7-seed
-        if: inputs.subject == ''
+        if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -1324,10 +1363,10 @@ jobs:
 
     t7-lock:
         permissions:
-            contents: write
+            contents: write # required by shared-lock.yml: create the lock branch
         needs: t7-seed
-        if: inputs.subject == ''
-        uses: ./.github/workflows/shared-lock.yml
+        if: ${{ inputs.subject == '' }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: glock-t7
             key_prefix: test/
@@ -1338,10 +1377,11 @@ jobs:
             wait_for_lock_poll_interval_in_sec: 5
 
     t7-assert:
+        name: t7-assert
         permissions:
-            contents: write
-        needs: [t7-seed, t7-release, t7-lock]
-        if: always() && inputs.subject == ''
+            contents: write # create and delete the lock branches of the tests
+        needs: [t7-release, t7-lock]
+        if: ${{ always() && inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -1350,13 +1390,15 @@ jobs:
             - name: assert
               run: |
                   FAILED=0
-                  if [ "${{ needs.t7-lock.result }}" != "success" ]; then
-                      echo "::error::t7 expected success after global lock release, got: ${{ needs.t7-lock.result }}"
+                  if [ "${NEEDS_T7_LOCK_RESULT}" != "success" ]; then
+                      echo "::error::t7 expected success after global lock release, got: ${NEEDS_T7_LOCK_RESULT}"
                       FAILED=1
                   fi
                   exit $FAILED
+              env:
+                  NEEDS_T7_LOCK_RESULT: ${{ needs.t7-lock.result }}
             - name: cleanup
-              if: always()
+              if: ${{ always() }}
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
@@ -1366,9 +1408,9 @@ jobs:
     # ---------- t8: enabled=false -> lock job skipped ----------
     t8-lock:
         permissions:
-            contents: write
-        if: inputs.subject == ''
-        uses: ./.github/workflows/shared-lock.yml
+            contents: write # required by shared-lock.yml: create the lock branch
+        if: ${{ inputs.subject == '' }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             enabled: false
             key: slock-t8
@@ -1377,23 +1419,26 @@ jobs:
             job_name: t8-lock
 
     t8-assert:
+        name: t8-assert
         permissions: {}
         needs: t8-lock
-        if: always() && inputs.subject == ''
+        if: ${{ always() && inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
             - name: assert
               run: |
-                  if [ "${{ needs.t8-lock.result }}" != "skipped" ]; then
-                      echo "::error::t8 expected skipped lock job (enabled=false), got: ${{ needs.t8-lock.result }}"
+                  if [ "${NEEDS_T8_LOCK_RESULT}" != "skipped" ]; then
+                      echo "::error::t8 expected skipped lock job (enabled=false), got: ${NEEDS_T8_LOCK_RESULT}"
                       exit 1
                   fi
+              env:
+                  NEEDS_T8_LOCK_RESULT: ${{ needs.t8-lock.result }}
 
     # ---------- summary ----------
     summary:
         permissions:
-            contents: write
+            contents: write # create and delete the lock branches of the tests
         name: test-shared-lock
         needs:
             [
@@ -1408,7 +1453,7 @@ jobs:
                 assert-c,
                 assert-d,
             ]
-        if: always()
+        if: ${{ always() }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         env:
@@ -1416,7 +1461,7 @@ jobs:
             SUBJECT: ${{ inputs.subject }}
         steps:
             - name: cleanup
-              if: inputs.subject == ''
+              if: ${{ inputs.subject == '' }}
               run: |
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BED}" 2>/dev/null || true
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${STATE_BRANCH}" 2>/dev/null || true

@@ -22,6 +22,10 @@ permissions:
 env:
     TARGET_LABEL: pre-release
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     # ====================================================
     # shared-check-pr-label-and-branch
@@ -30,7 +34,7 @@ jobs:
     # so verify recomputes them from github.head_ref.
     lb-branch-restrictions:
         name: lb-branch-restrictions
-        uses: ./.github/workflows/shared-check-pr-label-and-branch.yml
+        uses: $/.github/workflows/shared-check-pr-label-and-branch.yml
         with:
             target_label: pre-release
             labels: '[{"name": "pre-release"}, {"name": "wip"}]'
@@ -40,7 +44,7 @@ jobs:
     # No branch restrictions: branch is always valid, so is_valid == has_label
     lb-no-restrictions:
         name: lb-no-restrictions
-        uses: ./.github/workflows/shared-check-pr-label-and-branch.yml
+        uses: $/.github/workflows/shared-check-pr-label-and-branch.yml
         with:
             target_label: pre-release
             labels: '[{"name": "pre-release"}]'
@@ -48,7 +52,7 @@ jobs:
     # Label missing: is_valid must be false even with no branch restrictions
     lb-no-label:
         name: lb-no-label
-        uses: ./.github/workflows/shared-check-pr-label-and-branch.yml
+        uses: $/.github/workflows/shared-check-pr-label-and-branch.yml
         with:
             target_label: pre-release
             labels: '[{"name": "bug"}, {"name": "wip"}]'
@@ -58,7 +62,7 @@ jobs:
     # ====================================================
     pf-deploy-prefix:
         name: pf-deploy-prefix
-        uses: ./.github/workflows/shared-check-pr-labels-with-prefix.yml
+        uses: $/.github/workflows/shared-check-pr-labels-with-prefix.yml
         with:
             prefix: deploy-
             labels: '[{"name": "deploy-d"}, {"name": "test-x"}, {"name": "deploy-n"}, {"name": "deploy-"}]'
@@ -66,7 +70,7 @@ jobs:
     # Empty prefix: filter must return every label
     pf-empty-prefix:
         name: pf-empty-prefix
-        uses: ./.github/workflows/shared-check-pr-labels-with-prefix.yml
+        uses: $/.github/workflows/shared-check-pr-labels-with-prefix.yml
         with:
             prefix: ""
             labels: '[{"name": "deploy-d"}, {"name": "test-x"}]'
@@ -74,7 +78,7 @@ jobs:
     # No label matches the prefix: output must be an empty object
     pf-no-match:
         name: pf-no-match
-        uses: ./.github/workflows/shared-check-pr-labels-with-prefix.yml
+        uses: $/.github/workflows/shared-check-pr-labels-with-prefix.yml
         with:
             prefix: deploy-
             labels: '[{"name": "bug"}, {"name": "test-x"}]'

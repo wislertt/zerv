@@ -18,13 +18,17 @@ concurrency:
 
 permissions:
     contents: read
-    pull-requests: read
+    pull-requests: read # read the title of the pull request
+
+defaults:
+    run:
+        shell: bash
 
 jobs:
     # No override: result must follow the marker in the caller event's text
     call-sourced:
         name: call-sourced
-        uses: ./.github/workflows/shared-check-marker.yml
+        uses: $/.github/workflows/shared-check-marker.yml
         with:
             marker: "[e2e]"
 
@@ -33,7 +37,7 @@ jobs:
     # true/false into a bool, which the string-typed input rejects.
     call-override-true:
         name: call-override-true
-        uses: ./.github/workflows/shared-check-marker.yml
+        uses: $/.github/workflows/shared-check-marker.yml
         with:
             marker: "no-such-marker-xyz"
             # jactionlint ignore=obfuscation
@@ -41,7 +45,7 @@ jobs:
 
     call-override-false:
         name: call-override-false
-        uses: ./.github/workflows/shared-check-marker.yml
+        uses: $/.github/workflows/shared-check-marker.yml
         with:
             marker: "[e2e]"
             # jactionlint ignore=obfuscation
@@ -71,7 +75,7 @@ jobs:
         steps:
             # Expected-result computation for push/dispatch needs the history
             - name: checkout
-              if: github.event_name != 'pull_request'
+              if: ${{ github.event_name != 'pull_request' }}
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: 0
