@@ -18,9 +18,9 @@ jobs:
     check-pre-release:
         permissions:
             contents: read
-            pull-requests: read
+            pull-requests: read # required by shared-check-pr-label-and-branch.yml: read the labels of the pull request
         name: check-pre-release
-        uses: ./.github/workflows/shared-check-pr-label-and-branch.yml
+        uses: $/.github/workflows/shared-check-pr-label-and-branch.yml
         with:
             target_label: "pre-release"
             branch_prefixes: '["release/"]'
@@ -31,7 +31,7 @@ jobs:
             contents: read
         name: zerv-versioning
         needs: check-pre-release
-        uses: ./.github/workflows/shared-zerv-versioning.yml
+        uses: $/.github/workflows/shared-zerv-versioning.yml
         with:
             schema: >-
                 ${{ (needs.check-pre-release.outputs.is_valid == 'true'
@@ -40,11 +40,11 @@ jobs:
 
     tag-pre-release:
         permissions:
-            contents: write
+            contents: write # required by shared-create-tags.yml: push the version tags
         name: tag-pre-release
         needs: [zerv-versioning, check-pre-release]
-        if: needs.check-pre-release.outputs.is_valid == 'true'
-        uses: ./.github/workflows/shared-create-tags.yml
+        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
+        uses: $/.github/workflows/shared-create-tags.yml
         with:
             tags: '["${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}"]'
 
@@ -54,7 +54,9 @@ jobs:
     test:
         permissions:
             contents: read
-        uses: ./.github/workflows/test.yml
+        uses: $/.github/workflows/test.yml
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
             CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -62,21 +64,23 @@ jobs:
     pre-commit:
         permissions:
             contents: read
-        uses: ./.github/workflows/pre-commit.yml
+        uses: $/.github/workflows/pre-commit.yml
 
     build-bin:
         permissions:
             contents: read
-        uses: ./.github/workflows/build-bin.yml
+        uses: $/.github/workflows/build-bin.yml
 
     test-shared:
         permissions:
-            actions: write
-            contents: write
-            issues: write
-            pull-requests: write
+            actions: write # required by test-shared.yml: dispatch the lock and unlock runs
+            contents: write # required by test-shared.yml: create and delete lock branches and push release tags
+            issues: write # required by test-shared.yml: comment on the issues a release resolves
+            pull-requests: write # required by test-shared.yml: comment on the pull requests a release includes
         name: test-shared
-        uses: ./.github/workflows/test-shared.yml
+        uses: $/.github/workflows/test-shared.yml
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -86,18 +90,18 @@ jobs:
     check-deploy-env-labels:
         permissions:
             contents: read
-            pull-requests: read
+            pull-requests: read # required by shared-check-pr-labels-with-prefix.yml: read the labels of the pull request
         name: check-deploy-env-labels
-        uses: ./.github/workflows/shared-check-pr-labels-with-prefix.yml
+        uses: $/.github/workflows/shared-check-pr-labels-with-prefix.yml
         with:
             prefix: "deploy-"
 
     test-shared-global-lock:
         permissions:
-            contents: write
+            contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests
         name: test-shared-global-lock
         needs: check-deploy-env-labels
-        uses: ./.github/workflows/test-shared-global-lock.yml
+        uses: $/.github/workflows/test-shared-global-lock.yml
         with:
             deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}
             lock_key_owner: ${{ github.ref }}
@@ -106,10 +110,10 @@ jobs:
 
     test-shared-service-lock:
         permissions:
-            contents: write
+            contents: write # required by test-shared-service-lock.yml: create and delete the lock branches of the tests
         name: test-shared-service-lock
         needs: check-deploy-env-labels
-        uses: ./.github/workflows/test-shared-service-lock.yml
+        uses: $/.github/workflows/test-shared-service-lock.yml
         with:
             deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}
             lock_key_owner: ${{ github.ref }}
@@ -122,21 +126,23 @@ jobs:
     publish-test-pypi:
         permissions:
             contents: read
-        if: needs.check-pre-release.outputs.has_label == 'true'
+        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
         needs: [zerv-versioning, check-pre-release]
-        uses: ./.github/workflows/publish-pypi.yml
+        uses: $/.github/workflows/publish-pypi.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
             registry: "test-pypi"
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             PYPI_API_TOKEN: ${{ secrets.TEST_PYPI_API_TOKEN }}
 
     publish-crates-dry-run:
         permissions:
             contents: read
-        if: needs.check-pre-release.outputs.has_label == 'true'
+        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
         needs: [zerv-versioning, check-pre-release]
-        uses: ./.github/workflows/publish-crates.yml
+        uses: $/.github/workflows/publish-crates.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
         secrets:

@@ -29,6 +29,10 @@ concurrency:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     # The lock harnesses below run real dispatched workflows and cost ~20-40
     # minutes, so they only run when the lock-related workflows changed. PRs
@@ -36,6 +40,7 @@ jobs:
     # (workflow_dispatch, unknown events) always runs them - fail-open, since
     # a silently skipped harness is what let the #297 regression ship.
     changes:
+        name: changes
         permissions:
             contents: read
         runs-on: ubuntu-latest
@@ -74,32 +79,34 @@ jobs:
     affected-projects:
         permissions:
             contents: read
-            pull-requests: read
+            pull-requests: read # required by test-shared-affected-projects.yml: list the changed files of the pull request
         name: affected-projects
-        uses: ./.github/workflows/test-shared-affected-projects.yml
+        uses: $/.github/workflows/test-shared-affected-projects.yml
 
     semantic-release:
         permissions:
-            contents: write
-            issues: write
-            pull-requests: write
+            contents: write # required by test-shared-semantic-release.yml: push the release tag and the GitHub release
+            issues: write # required by test-shared-semantic-release.yml: comment on the issues a release resolves
+            pull-requests: write # required by test-shared-semantic-release.yml: comment on the pull requests a release includes
         name: semantic-release
-        uses: ./.github/workflows/test-shared-semantic-release.yml
+        uses: $/.github/workflows/test-shared-semantic-release.yml
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
     check-marker:
         permissions:
             contents: read
-            pull-requests: read
+            pull-requests: read # required by test-shared-check-marker.yml: read the title of the pull request
         name: check-marker
-        uses: ./.github/workflows/test-shared-check-marker.yml
+        uses: $/.github/workflows/test-shared-check-marker.yml
 
     pr-label-checks:
         permissions:
             contents: read
         name: pr-label-checks
-        uses: ./.github/workflows/test-shared-pr-label-checks.yml
+        uses: $/.github/workflows/test-shared-pr-label-checks.yml
 
     # Poll/wait harness for shared-lock.yml. Chain reaches only 3 levels
     # (ci/cd -> this -> test-shared-lock -> shared-lock), so it fits here -
@@ -108,21 +115,23 @@ jobs:
     # shipped, and nothing in CI objected to a caller-breaking change.
     lock-poll:
         permissions:
-            contents: write
-            actions: write
+            contents: write # required by test-shared-lock.yml: create and delete the lock branches of the tests
+            actions: write # required by test-shared-lock.yml: dispatch the lock and unlock runs and delete them
         name: lock-poll
         needs: changes
-        if: needs.changes.outputs.lock == 'true'
-        uses: ./.github/workflows/test-shared-lock.yml
+        if: ${{ needs.changes.outputs.lock == 'true' }}
+        uses: $/.github/workflows/test-shared-lock.yml
 
     # Cross-repo contract test: runs shared-lock round-trip in zerv-sandbox
     # against this ref. Catches caller-visible regressions before callers do.
     lock-contract:
         permissions:
-            contents: write
+            contents: write # required by test-shared-lock-contract.yml: kept from the original grant; the steps push with ZERV_SANDBOX_REPO_TOKEN
         name: lock-contract
         needs: changes
-        if: needs.changes.outputs.lock == 'true'
-        uses: ./.github/workflows/test-shared-lock-contract.yml
+        if: ${{ needs.changes.outputs.lock == 'true' }}
+        uses: $/.github/workflows/test-shared-lock-contract.yml
+        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
+        # jactionlint ignore=secrets-outside-env
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}

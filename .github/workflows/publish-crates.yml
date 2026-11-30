@@ -11,6 +11,13 @@ on:
             CRATES_API_TOKEN:
                 required: true
 
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
 jobs:
     publish-crates:
         name: publish-crates
@@ -46,13 +53,14 @@ jobs:
               shell: bash
               run: |
                   uv sync --all-extras --all-groups --frozen
-                  echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
+                  echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
 
             - name: publish
               run: |
-                  BAKE_PUBLISH_TOKEN=${{ secrets.CRATES_API_TOKEN }} \
+                  BAKE_PUBLISH_TOKEN="${SECRETS_CRATES_API_TOKEN}" \
                   bake publish \
                       --registry crates \
                       --version "${INPUTS_VERSION}"
               env:
+                  SECRETS_CRATES_API_TOKEN: ${{ secrets.CRATES_API_TOKEN }}
                   INPUTS_VERSION: ${{ inputs.version }}

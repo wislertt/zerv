@@ -12,17 +12,16 @@ on:
                 type: string
                 description: "Publish index (pypi or test-pypi)"
                 default: "test-pypi"
-            python_version:
-                required: false
-                type: string
-                description: "Python version"
-                default: "3.15"
         secrets:
             PYPI_API_TOKEN:
                 required: true
 
+permissions:
+    contents: read
+
 jobs:
     publish-pypi:
+        name: publish-pypi
         runs-on: ${{ matrix.os }}
         timeout-minutes: 30
         strategy:
@@ -82,25 +81,29 @@ jobs:
 
             - name: install-target
               shell: bash
-              run: rustup target add ${{ matrix.target }}
+              env:
+                  MATRIX_TARGET: ${{ matrix.target }}
+              run: rustup target add "${MATRIX_TARGET}"
 
             - name: setup-path
               shell: bash
               run: |
                   if [ "$RUNNER_OS" == "Windows" ]; then
-                      echo "${{ github.workspace }}/.venv/Scripts" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/Scripts" >> "$GITHUB_PATH"
                   else
-                      echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
                   fi
 
             - name: publish
               shell: bash
               run: |
-                  BAKE_PUBLISH_TOKEN=${{ secrets.PYPI_API_TOKEN }} \
+                  BAKE_PUBLISH_TOKEN="${SECRETS_PYPI_API_TOKEN}" \
                   bake publish \
                       --registry "${INPUTS_REGISTRY}" \
                       --version "${INPUTS_VERSION}" \
-                      --target "${{ matrix.target }}"
+                      --target "${MATRIX_TARGET}"
               env:
+                  SECRETS_PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+                  MATRIX_TARGET: ${{ matrix.target }}
                   INPUTS_REGISTRY: ${{ inputs.registry }}
                   INPUTS_VERSION: ${{ inputs.version }}

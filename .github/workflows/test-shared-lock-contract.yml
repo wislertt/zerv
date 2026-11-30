@@ -42,10 +42,15 @@ concurrency:
     group: test-shared-lock-contract
     cancel-in-progress: false
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     contract:
+        name: contract
         permissions:
-            contents: write
+            contents: write # kept from the original grant; the steps push with ZERV_SANDBOX_REPO_TOKEN
         runs-on: ubuntu-latest
         timeout-minutes: 30
         steps:
@@ -78,7 +83,7 @@ jobs:
                   git -C "$WORK" -c user.email="zerv-ci@users.noreply.github.com" -c user.name="zerv-ci" \
                       commit -q -m "ci: contract harness update"
                   git -C "$WORK" push -q --force "$ORIGIN_URL" "refs/heads/main:${HARNESS_REF}"
-                  echo "harness pushed to ${HARNESS_REF} at zerv@${{ github.sha }}"
+                  echo "harness pushed to ${HARNESS_REF} at zerv@${GITHUB_SHA}"
 
             - name: wait-for-contract-run
               env:
@@ -132,7 +137,7 @@ jobs:
                           sleep 10
                       done
                       if [ "$conc" = "success" ]; then
-                          echo "Sandbox lock contract passed for zerv@${{ github.sha }}"
+                          echo "Sandbox lock contract passed for zerv@${GITHUB_SHA}"
                           exit 0
                       fi
                       if [ "$conc" = "startup_failure" ] && [ "$attempt" -lt 5 ]; then

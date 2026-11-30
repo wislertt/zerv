@@ -51,6 +51,13 @@ on:
                 description: "JSON object containing all generated versions"
                 value: ${{ jobs.zerv-versioning.outputs.versions }}
 
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
 jobs:
     zerv-versioning:
         name: zerv-versioning
@@ -72,9 +79,10 @@ jobs:
                   enable-cache: true
 
             - name: install-zerv
+              # tracks the newest zerv release on purpose; --exclude-newer keeps a fresh one out
+              # jactionlint ignore=unpinned-tools
               run: |
-                  uv tool install "zerv-version"
-                  uv tool upgrade --all
+                  uv tool install --exclude-newer "3 days" "zerv-version"
                   zerv --version
 
             - name: generate-zerv-ron
@@ -90,32 +98,29 @@ jobs:
               run: |
                   git checkout "$COMMIT_HASH"
 
+                  ZERV_ARGS=(
+                      flow
+                      --bumped-branch "$BRANCH_NAME"
+                      --bumped-commit-hash "g$COMMIT_HASH"
+                  )
+
                   if [ -n "$OVERRIDDEN_TAG_VERSION" ]; then
-                      OVERRIDDEN_TAG_VERSION_FLAG="--tag-version $OVERRIDDEN_TAG_VERSION"
+                      ZERV_ARGS+=(--tag-version "$OVERRIDDEN_TAG_VERSION")
                   fi
 
                   if [ -n "$SCHEMA" ]; then
-                      SCHEMA_FLAG="--schema $SCHEMA"
+                      ZERV_ARGS+=(--schema "$SCHEMA")
                   fi
 
                   if [ -n "$BRANCH_RULES" ]; then
-                      BRANCH_RULES_FLAG="--branch-rules '$BRANCH_RULES'"
+                      ZERV_ARGS+=(--branch-rules "$BRANCH_RULES")
                   fi
 
-                  # Build the command
-                  ZERV_CMD="zerv flow \
-                      --bumped-branch \"$BRANCH_NAME\" \
-                      --bumped-commit-hash \"g$COMMIT_HASH\" \
-                      $OVERRIDDEN_TAG_VERSION_FLAG \
-                      $SCHEMA_FLAG \
-                      $BRANCH_RULES_FLAG \
-                      --output-format zerv"
+                  ZERV_ARGS+=(--output-format zerv)
 
-                  # Debug: print the command
-                  echo "ZERV_CMD: $ZERV_CMD"
+                  echo "ZERV_CMD: zerv ${ZERV_ARGS[*]}"
 
-                  # Execute the command
-                  ZERV_RON=$(eval "$ZERV_CMD")
+                  ZERV_RON=$(zerv "${ZERV_ARGS[@]}")
 
                   # Debug: print ZERV_RON
                   echo "=== ZERV_RON Output ==="
@@ -181,12 +186,15 @@ jobs:
             - name: generate-versions
               id: generate-versions
               shell: bash
+              env:
+                  STEPS_ZERV_RON_ZERV_RON: ${{ steps.zerv-ron.outputs.zerv_ron }}
+                  STEPS_CONVERT_INPUTS_VERSION_OUTPUTS: ${{ steps.convert-inputs.outputs.version_outputs }}
               run: |
                   # Get ZERV_RON from previous step
-                  ZERV_RON='${{ steps.zerv-ron.outputs.zerv_ron }}'
+                  ZERV_RON="${STEPS_ZERV_RON_ZERV_RON}"
 
                   # Get version outputs from conversion step
-                  VERSION_OUTPUTS='${{ steps.convert-inputs.outputs.version_outputs }}'
+                  VERSION_OUTPUTS="${STEPS_CONVERT_INPUTS_VERSION_OUTPUTS}"
 
                   # Create JSON object to store versions
                   VERSIONS_JSON="{}"
@@ -212,4 +220,6 @@ jobs:
 
             - name: display-generated-versions
               run: |
-                  echo '${{ steps.generate-versions.outputs.versions }}' | jq .
+                  echo "${STEPS_GENERATE_VERSIONS_VERSIONS}" | jq .
+              env:
+                  STEPS_GENERATE_VERSIONS_VERSIONS: ${{ steps.generate-versions.outputs.versions }}

@@ -27,13 +27,13 @@ permissions: {}
 jobs:
     lock:
         permissions:
-            contents: write
+            contents: write # required by shared-lock.yml: create the lock branch
         if: ${{ inputs.deploy_labels != '' && inputs.deploy_labels != '{}' }}
         strategy:
             fail-fast: false
             matrix:
                 env: [d, n, p]
-        uses: ./.github/workflows/shared-lock.yml
+        uses: $/.github/workflows/shared-lock.yml
         with:
             # jactionlint ignore=obfuscation
             enabled: ${{ fromJson(inputs.deploy_labels || '{}')[format('deploy-{0}', matrix.env)] != null }}
@@ -48,15 +48,15 @@ jobs:
         permissions:
             contents: read
         needs: lock
-        if: always()
-        uses: ./.github/workflows/shared-aggregate-lock-results.yml
+        if: ${{ always() }}
+        uses: $/.github/workflows/shared-aggregate-lock-results.yml
 
     deploy-all-dummy-services:
         permissions:
             contents: read
         name: deploy-${{ matrix.dir }}-${{ matrix.env }}
         needs: [lock, aggregate-lock-results]
-        if: always()
+        if: ${{ always() }}
         strategy:
             fail-fast: false
             matrix:
@@ -75,20 +75,20 @@ jobs:
                     - dir: dummy-service-2
                       env: p
 
-        uses: ./.github/workflows/test-shared-deploy-dummy-service.yml
+        uses: $/.github/workflows/test-shared-deploy-dummy-service.yml
         with:
             enabled: ${{ contains(fromJson(needs.aggregate-lock-results.outputs.successful_lock_keys), matrix.env) }}
             name: deploy-${{ matrix.dir }}-${{ matrix.env }}
 
     unlock:
         permissions:
-            contents: write
-        if: always() && inputs.unlock_after_deploy == true
+            contents: write # required by shared-unlock.yml: delete the lock branch
+        if: ${{ always() && inputs.unlock_after_deploy == true }}
         strategy:
             fail-fast: false
             matrix:
                 env: [d, n, p]
-        uses: ./.github/workflows/shared-unlock.yml
+        uses: $/.github/workflows/shared-unlock.yml
         needs:
             - lock
             - aggregate-lock-results

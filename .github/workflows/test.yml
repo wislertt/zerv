@@ -17,8 +17,16 @@ env:
         ~/.cargo/git/db/
         ${{ github.workspace }}/target/
 
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
 jobs:
     rust:
+        name: rust
         strategy:
             fail-fast: false
             matrix:
@@ -37,7 +45,7 @@ jobs:
                   fetch-depth: 0
 
             - name: set-python-version
-              run: echo "${{ env.PYTHON_VERSION }}" > .python-version
+              run: echo "${PYTHON_VERSION}" > .python-version
 
             - name: setup-mise
               uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
@@ -88,23 +96,23 @@ jobs:
               shell: bash
               run: |
                   if [ "$RUNNER_OS" == "Windows" ]; then
-                      echo "${{ github.workspace }}/.venv/Scripts" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/Scripts" >> "$GITHUB_PATH"
                   else
-                      echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
                   fi
 
             - name: run-tests
               run: bake test-rust
 
             - name: save-cache-cargo
-              if: always()
+              if: ${{ always() }}
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ env.CARGO_CACHE_PATHS }}
                   key: ${{ steps.restore-cache-cargo.outputs.cache-primary-key }}
 
             - name: upload-coverage-reports-to-codecov
-              if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+              if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
               uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
               with:
                   fail_ci_if_error: true
@@ -112,12 +120,13 @@ jobs:
                   verbose: true
 
             - name: sonarqube-scan
-              if: matrix.os == 'ubuntu-latest'
+              if: ${{ matrix.os == 'ubuntu-latest' }}
               uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
               env:
                   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
     python:
+        name: python
         strategy:
             fail-fast: false
             matrix:
@@ -144,7 +153,9 @@ jobs:
                       ${{ env.CACHE_KEY_PREFIX }}-
 
             - name: set-python-version
-              run: echo "${{ matrix.python_version }}" > .python-version
+              env:
+                  MATRIX_PYTHON_VERSION: ${{ matrix.python_version }}
+              run: echo "${MATRIX_PYTHON_VERSION}" > .python-version
 
             - name: setup-mise
               uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
@@ -181,24 +192,24 @@ jobs:
               run: |
                   uv sync --all-extras --all-groups --frozen
                   if [ "$RUNNER_OS" == "Windows" ]; then
-                      echo "${{ github.workspace }}/.venv/Scripts" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/Scripts" >> "$GITHUB_PATH"
                   else
-                      echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
+                      echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
                   fi
-                  echo "${{ github.workspace }}/target/release" >> "$GITHUB_PATH"
+                  echo "${GITHUB_WORKSPACE}/target/release" >> "$GITHUB_PATH"
 
             - name: run-tests
               run: bake test-python
 
             - name: save-cache-cargo
-              if: always()
+              if: ${{ always() }}
               uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ${{ env.CARGO_CACHE_PATHS }}
                   key: ${{ steps.restore-cache-cargo.outputs.cache-primary-key }}
 
             - name: upload-coverage-reports-to-codecov
-              if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+              if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
               uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
               with:
                   fail_ci_if_error: true

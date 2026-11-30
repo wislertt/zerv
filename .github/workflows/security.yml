@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
     trivy-scan:
+        name: trivy-scan
         runs-on: ubuntu-latest # (editable)
         timeout-minutes: 10 # (editable)
         steps:
@@ -65,5 +66,6 @@ jobs:
               uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
             - name: run-cargo-audit
+              shell: bash
               run: |
                   cargo audit

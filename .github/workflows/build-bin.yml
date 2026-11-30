@@ -89,14 +89,16 @@ jobs:
 
             - name: install-target
               shell: bash
-              run: rustup target add ${{ matrix.target }}
+              env:
+                  MATRIX_TARGET: ${{ matrix.target }}
+              run: rustup target add "${MATRIX_TARGET}"
 
             - name: setup-venv
               shell: bash
               run: uv sync --frozen
 
             - name: update-cargo-toml-version
-              if: inputs.version != ''
+              if: ${{ inputs.version != '' }}
               shell: bash
               run: |
                   bake version "${INPUTS_VERSION}"
@@ -107,18 +109,20 @@ jobs:
               shell: bash
               run: |
                   if [ "$RUNNER_OS" == "Windows" ]; then
-                    echo "${{ github.workspace }}/.venv/Scripts" >> "$GITHUB_PATH"
+                    echo "${GITHUB_WORKSPACE}/.venv/Scripts" >> "$GITHUB_PATH"
                   else
-                    echo "${{ github.workspace }}/.venv/bin" >> "$GITHUB_PATH"
+                    echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
                   fi
 
             - name: build-binary
               # wheel-extract build: GH assets share provenance with the PyPI wheels
               shell: bash
-              run: bake build --target ${{ matrix.target }}
+              env:
+                  MATRIX_TARGET: ${{ matrix.target }}
+              run: bake build --target "${MATRIX_TARGET}"
 
             - name: upload-binary-to-release
-              if: inputs.upload_to_release == true && inputs.tag != ''
+              if: ${{ inputs.upload_to_release == true && inputs.tag != '' }}
               # jactionlint ignore=superfluous-actions
               # it creates the release when missing; gh release upload does not
               uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # 2.11.5

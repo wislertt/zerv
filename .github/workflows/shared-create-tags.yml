@@ -10,10 +10,15 @@ on:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     create-tags:
+        name: create-tags
         permissions:
-            contents: write
+            contents: write # push the version tags
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -28,8 +33,8 @@ jobs:
                   git config --local user.name "github-actions[bot]"
 
                   # Handle both pull request and push events
-                  COMMIT_HASH="${{ github.event.pull_request.head.sha || github.sha }}"
-                  git checkout $COMMIT_HASH
+                  COMMIT_HASH="${HEAD_SHA}"
+                  git checkout "$COMMIT_HASH"
 
                   # Parse JSON array of tags
                   TAGS="${INPUTS_TAGS}"
@@ -46,6 +51,7 @@ jobs:
                   echo "All tags created/moved and pushed successfully"
               env:
                   INPUTS_TAGS: ${{ inputs.tags }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
             - name: verify-tags
               run: |

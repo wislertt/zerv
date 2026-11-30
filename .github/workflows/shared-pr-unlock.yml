@@ -28,17 +28,21 @@ on:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     unlock-all-on-close:
         permissions:
-            contents: write
-        if: github.event.action == 'closed'
+            contents: write # required by shared-unlock.yml: delete the lock branch
+        if: ${{ github.event.action == 'closed' }}
         strategy:
             fail-fast: false
             matrix:
                 env: ${{ fromJson(inputs.environments) }}
                 service: ${{ fromJson(inputs.service_names) }}
-        uses: ./.github/workflows/shared-unlock.yml
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: ${{ matrix.service == '' && matrix.env || format('{0}-{1}', matrix.env, matrix.service) }}
             key_prefix: ${{ inputs.key_prefix }}
@@ -49,12 +53,13 @@ jobs:
     check-deploy-labels:
         permissions:
             contents: read
-        if: github.event.action == 'unlabeled'
-        uses: ./.github/workflows/shared-check-pr-labels-with-prefix.yml
+        if: ${{ github.event.action == 'unlabeled' }}
+        uses: $/.github/workflows/shared-check-pr-labels-with-prefix.yml
         with:
             prefix: "${{ inputs.deploy_label_prefix }}"
 
     get-missing-deploy-labels:
+        name: get-missing-deploy-labels
         permissions: {}
         needs: check-deploy-labels
         runs-on: ubuntu-latest
@@ -68,8 +73,9 @@ jobs:
                   LABEL_PREFIX: ${{ inputs.deploy_label_prefix }}
                   ENVIRONMENTS: ${{ inputs.environments }}
                   SERVICE_NAMES: ${{ inputs.service_names }}
+                  NEEDS_CHECK_DEPLOY_LABELS_LABELS: ${{ needs.check-deploy-labels.outputs.labels }}
               run: |
-                  LABELS='${{ needs.check-deploy-labels.outputs.labels }}'
+                  LABELS="${NEEDS_CHECK_DEPLOY_LABELS_LABELS}"
 
                   # Build combinations using jq (avoiding subshell issues)
                   COMB_ARRAY=$(echo '{}' | jq -c --argjson labels "$LABELS" \
@@ -91,34 +97,37 @@ jobs:
                   } >> "$GITHUB_OUTPUT"
 
     debug-unlock-combinations:
+        name: debug-unlock-combinations
         permissions: {}
         needs: get-missing-deploy-labels
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        if: always()
+        if: ${{ always() }}
         steps:
             - name: debug-output
               run: |
                   echo "=== Unlock combinations ==="
-                  echo "${{ needs.get-missing-deploy-labels.outputs.unlock_combinations }}"
+                  echo "${NEEDS_GET_MISSING_DEPLOY_LABELS_UNLOCK_COMBINATIONS}"
                   echo ""
                   echo "=== Is empty? ==="
-                  if [ "${{ needs.get-missing-deploy-labels.outputs.unlock_combinations }}" = "[]" ]; then
+                  if [ "${NEEDS_GET_MISSING_DEPLOY_LABELS_UNLOCK_COMBINATIONS}" = "[]" ]; then
                       echo "YES - unlock_combinations is empty"
                   else
                       echo "NO - unlock_combinations has values"
                   fi
+              env:
+                  NEEDS_GET_MISSING_DEPLOY_LABELS_UNLOCK_COMBINATIONS: ${{ needs.get-missing-deploy-labels.outputs.unlock_combinations }}
 
     unlock-on-unlabel:
         permissions:
-            contents: write
+            contents: write # required by shared-unlock.yml: delete the lock branch
         needs: get-missing-deploy-labels
-        if: needs.get-missing-deploy-labels.outputs.unlock_combinations != '[]'
+        if: ${{ needs.get-missing-deploy-labels.outputs.unlock_combinations != '[]' }}
         strategy:
             fail-fast: false
             matrix:
                 combination: ${{ fromJson(needs.get-missing-deploy-labels.outputs.unlock_combinations) }}
-        uses: ./.github/workflows/shared-unlock.yml
+        uses: $/.github/workflows/shared-unlock.yml
         with:
             key: ${{ matrix.combination.service == '' && matrix.combination.env || format('{0}-{1}', matrix.combination.env, matrix.combination.service) }}
             key_prefix: ${{ inputs.key_prefix }}

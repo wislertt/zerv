@@ -28,17 +28,22 @@ on:
 
 permissions:
     contents: read
-    pull-requests: read
+    pull-requests: read # read the title of the pull request
+
+defaults:
+    run:
+        shell: bash
 
 jobs:
     check-marker:
+        name: check-marker
         runs-on: ubuntu-latest
         timeout-minutes: 10
         outputs:
             matched: ${{ steps.check.outputs.matched }}
         steps:
             - name: checkout
-              if: github.event_name != 'pull_request'
+              if: ${{ github.event_name != 'pull_request' }}
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: 0

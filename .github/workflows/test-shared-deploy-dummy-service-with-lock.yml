@@ -34,13 +34,17 @@ on:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     lock:
         permissions:
-            contents: write
+            contents: write # required by shared-lock.yml: create the lock branch
         name: lock-${{ inputs.lock_key }}
-        if: inputs.enabled == true
-        uses: ./.github/workflows/shared-lock.yml
+        if: ${{ inputs.enabled == true }}
+        uses: $/.github/workflows/shared-lock.yml
         with:
             key: ${{ inputs.lock_key }}
             key_prefix: test/
@@ -52,7 +56,7 @@ jobs:
         permissions: {}
         name: ${{ inputs.name }}
         needs: lock
-        if: always() && needs.lock.result == 'success'
+        if: ${{ always() && needs.lock.result == 'success' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -64,11 +68,11 @@ jobs:
 
     unlock:
         permissions:
-            contents: write
+            contents: write # required by shared-unlock.yml: delete the lock branch
         name: unlock-${{ inputs.lock_key }}
-        uses: ./.github/workflows/shared-unlock.yml
+        uses: $/.github/workflows/shared-unlock.yml
         needs: [lock, deploy]
-        if: always() && inputs.unlock_after_deploy == true && needs.lock.result != 'skipped'
+        if: ${{ always() && inputs.unlock_after_deploy == true && needs.lock.result != 'skipped' }}
         with:
             key: ${{ inputs.lock_key }}
             key_prefix: test/

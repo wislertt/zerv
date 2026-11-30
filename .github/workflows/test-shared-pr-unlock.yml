@@ -13,8 +13,8 @@ permissions: {}
 jobs:
     unlock-environments:
         permissions:
-            contents: write
-        uses: ./.github/workflows/shared-pr-unlock.yml
+            contents: write # required by shared-pr-unlock.yml: delete the lock branches of the pull request
+        uses: $/.github/workflows/shared-pr-unlock.yml
         with:
             environments: '["d", "n", "p"]'
             deploy_label_prefix: "deploy-"
@@ -22,8 +22,8 @@ jobs:
 
     unlock-services:
         permissions:
-            contents: write
-        uses: ./.github/workflows/shared-pr-unlock.yml
+            contents: write # required by shared-pr-unlock.yml: delete the lock branches of the pull request
+        uses: $/.github/workflows/shared-pr-unlock.yml
         with:
             environments: '["d", "n", "p"]'
             service_names: '["dummy-service-1", "dummy-service-2"]'

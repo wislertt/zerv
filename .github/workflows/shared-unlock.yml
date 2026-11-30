@@ -47,12 +47,16 @@ on:
 
 permissions: {}
 
+defaults:
+    run:
+        shell: bash
+
 jobs:
     unlock:
         permissions:
-            contents: write
+            contents: write # delete the lock branch
         name: ${{ inputs.job_name || 'unlock' }}
-        if: inputs.enabled == true
+        if: ${{ inputs.enabled == true }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
@@ -70,10 +74,13 @@ jobs:
                   KEY_PREFIX: ${{ inputs.key_prefix }}
                   INPUT_KEY: ${{ inputs.key }}
                   UNLOCK_OWNER: ${{ inputs.key_owner }}
+                  STEPS_CHECK_LOCK_REASON: ${{ steps.check-lock.outputs.reason }}
+                  STEPS_CHECK_LOCK_LOCKED: ${{ steps.check-lock.outputs.locked }}
+                  INPUTS_FAIL_IF_OWNER_MISMATCH: ${{ inputs.fail_if_owner_mismatch }}
               run: |
                   KEY="${KEY_PREFIX}${INPUT_KEY}"
-                  LOCK_REASON="${{ steps.check-lock.outputs.reason }}"
-                  LOCKED="${{ steps.check-lock.outputs.locked }}"
+                  LOCK_REASON="${STEPS_CHECK_LOCK_REASON}"
+                  LOCKED="${STEPS_CHECK_LOCK_LOCKED}"
                   echo "Key: $KEY"
                   echo "Locked: $LOCKED"
                   echo "Lock reason: $LOCK_REASON"
@@ -96,7 +103,7 @@ jobs:
                           echo "✗ Owner mismatch, cannot unlock"
                           echo "should_unlock=false" >> "$GITHUB_OUTPUT"
 
-                          if [ "${{ inputs.fail_if_owner_mismatch }}" = "true" ]; then
+                          if [ "${INPUTS_FAIL_IF_OWNER_MISMATCH}" = "true" ]; then
                               echo "::error::Cannot unlock key '$KEY' - owned by $LOCK_OWNER, unlock requested by $UNLOCK_OWNER"
                               exit 1
                           else
@@ -111,19 +118,21 @@ jobs:
               with:
                   mode: "unlock"
                   environment: ${{ inputs.key_prefix }}${{ inputs.key }}
-              if: steps.check-unlock.outputs.should_unlock == 'true'
+              if: ${{ steps.check-unlock.outputs.should_unlock == 'true' }}
 
             - name: final-unlock-status
-              if: always()
+              if: ${{ always() }}
               run: |
                   echo "=== Unlock Result ==="
                   echo "Key: ${INPUTS_KEY_PREFIX}${INPUTS_KEY}"
-                  echo "Status: ${{ steps.unlock.outcome }}"
-                  if [ "${{ steps.check-unlock.outputs.should_unlock }}" = "true" ]; then
+                  echo "Status: ${STEPS_UNLOCK_OUTCOME}"
+                  if [ "${STEPS_CHECK_UNLOCK_SHOULD_UNLOCK}" = "true" ]; then
                       echo "Unlock: successful"
                   else
                       echo "Unlock: failed"
                   fi
               env:
+                  STEPS_UNLOCK_OUTCOME: ${{ steps.unlock.outcome }}
+                  STEPS_CHECK_UNLOCK_SHOULD_UNLOCK: ${{ steps.check-unlock.outputs.should_unlock }}
                   INPUTS_KEY_PREFIX: ${{ inputs.key_prefix }}
                   INPUTS_KEY: ${{ inputs.key }}
