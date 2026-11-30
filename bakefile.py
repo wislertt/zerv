@@ -9,6 +9,7 @@ import typer
 from bake import Context, command, console
 from bakelib import (
     BaseLibSpace,
+    MintlifySpace,
     PythonSpace,
     RenovateSpace,
     RustSpace,
@@ -129,17 +130,19 @@ class PyPIPublisher(_PyPIPublisher):
             ctx.run("maturin sdist --out dist/")
 
 
-class MyBakebook(RustSpace, PythonSpace, SecurityGitHubActionsSpace, RenovateSpace, BaseLibSpace):
+class MyBakebook(
+    RustSpace,
+    PythonSpace,
+    SecurityGitHubActionsSpace,
+    RenovateSpace,
+    MintlifySpace,
+    BaseLibSpace,
+):
     bake_manage_content: bool = True
     zerv_test_native_git: bool = False
     zerv_test_docker: bool = True
     zerv_force_rust_log_off: bool = False
     _target: str | None = None
-
-    def _get_mise_tools(self) -> set[str]:
-        mise_tools = super()._get_mise_tools()
-        mise_tools.add("npm:mintlify")
-        return mise_tools
 
     def get_publish_registries(self) -> set[str]:
         return set(PyPIPublisher.valid_registries) | set(CratesPublisher.valid_registries)
@@ -233,14 +236,6 @@ class MyBakebook(RustSpace, PythonSpace, SecurityGitHubActionsSpace, RenovateSpa
 
         self.test_rust()
         self.test_python(build=True, durations=durations)
-
-    @command()
-    def docs(self):
-        self.ctx.run("mintlify dev", cwd=Path("docs/site"))
-
-    @command()
-    def docs_check(self):
-        self.ctx.run("mintlify broken-links", cwd=Path("docs/site"))
 
     @command()
     def open_coverage(self):
