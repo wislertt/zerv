@@ -1,0 +1,21 @@
+name: ci
+
+on:
+    # (editable)
+{% editable events %}
+    pull_request:
+        types: [opened, synchronize, reopened]
+{% endeditable %}
+
+permissions:
+    contents: read
+
+# (editable)
+{% editable concurrency %}
+concurrency:
+    group: ci-caller-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+{% endeditable %}
+
+jobs:
+    {% hook zerv_flow_sections %}

@@ -1,0 +1,28 @@
+semantic-release:
+    name: semantic-release
+    permissions:
+        contents: write # push the release tag and the GitHub release
+        issues: write # comment on the issues a release resolves
+        pull-requests: write # comment on the pull requests a release includes
+    uses: wislertt/zerv/.github/workflows/shared-semantic-release.yml@348c40b7e38f9ac640b85919de2d45c7077f6507 # v0.8.42
+    with:
+        allowed_workflow_dispatch_branches: '["main"]'
+        fail_on_invalid_workflow_dispatch_ref: true
+
+zerv-versioning:
+    needs: semantic-release
+    if: ${{ needs.semantic-release.outputs.is_valid_semantic_release == 'true' }}
+    uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@348c40b7e38f9ac640b85919de2d45c7077f6507 # v0.8.42
+
+create-version-prefix-tags:
+    needs: [semantic-release, zerv-versioning]
+    if: ${{ needs.semantic-release.outputs.new_release_published == 'true' }}
+    permissions:
+        contents: write # push the version prefix tags
+    uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@348c40b7e38f9ac640b85919de2d45c7077f6507 # v0.8.42
+    with:
+        tags: >-
+            [
+              "${{ fromJson(needs.zerv-versioning.outputs.versions).v_major }}",
+              "${{ fromJson(needs.zerv-versioning.outputs.versions).v_major_minor }}"
+            ]

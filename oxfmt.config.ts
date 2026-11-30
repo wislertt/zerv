@@ -6,5 +6,7 @@ export default {
     printWidth: 105,
     ignorePatterns: [
         // (editable)
+        // bakelib_next template copies hold tags, so they are not valid YAML
+        "bakelib_next/managed/",
     ],
 }

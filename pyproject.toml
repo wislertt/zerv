@@ -53,7 +53,7 @@ omit = [
 
 [tool.deptry]
 known_first_party = ["gen_wordmark", "zerv"]
-extend_exclude = ["bakefile.py"]
+extend_exclude = ["bakefile.py", "bakelib_next"]
 
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]

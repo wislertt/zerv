@@ -1,0 +1,23 @@
+name: cd
+
+on:
+    # (editable)
+{% editable events %}
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+{% endeditable %}
+
+permissions:
+    contents: read
+
+# (editable)
+{% editable concurrency %}
+concurrency:
+    group: cd-caller-${{ github.ref }}
+    cancel-in-progress: false
+{% endeditable %}
+
+jobs:
+    {% hook zerv_flow_sections %}
