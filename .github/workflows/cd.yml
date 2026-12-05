@@ -2,16 +2,17 @@
 name: cd
 
 on:
-    # (editable)
+    # (editable) events
     push:
         branches:
             - main
     workflow_dispatch:
 
+# (editable) permissions
 permissions:
     contents: read
 
-# (editable)
+# (editable) concurrency
 concurrency:
     group: cd-caller-${{ github.ref }}
     cancel-in-progress: false
@@ -32,11 +33,13 @@ jobs:
             fail_on_invalid_workflow_dispatch_ref: true
 
     zerv-versioning:
+        name: zerv-versioning
         needs: semantic-release
         if: ${{ needs.semantic-release.outputs.is_valid_semantic_release == 'true' }}
         uses: $/.github/workflows/shared-zerv-versioning.yml
 
     create-version-prefix-tags:
+        name: create-version-prefix-tags
         needs: [semantic-release, zerv-versioning]
         if: ${{ needs.semantic-release.outputs.new_release_published == 'true' }}
         permissions:

@@ -118,7 +118,7 @@ jobs:
                   esac
 
                   EXPECTED=false
-                  if printf '%s' "$TEXT" | grep -qF -- "$MARKER"; then
+                  if grep -qF -- "$MARKER" <<< "$TEXT"; then
                       EXPECTED=true
                   fi
                   assert_eq "sourced matched" "$SOURCED" "$EXPECTED"

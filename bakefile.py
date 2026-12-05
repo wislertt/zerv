@@ -12,13 +12,16 @@ from bake import Context, command, console
 from bakelib import (
     BaseLibSpace,
     MintlifySpace,
+    PreCommitSpace,
     PythonSpace,
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
+    ZervFlowGitHubActionsSpace,
     params,
 )
 from bakelib.spaces.github_actions import (
+    ZERV_CD_VERSIONING,
     ZERV_CI_VERSIONING,
     ZervFlowJob,
     ZervFlowJobs,
@@ -28,7 +31,6 @@ from bakelib.spaces.github_actions import (
 from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 
-from bakelib_next import ZERV_CD_VERSIONING, ZervFlowGitHubActionsSpace
 from tests.python.utils import symlink_zerv_to_venv_bin
 
 SELF_REPO_USES = re.compile(
@@ -160,9 +162,10 @@ class MyBakebook(
     SecurityGitHubActionsSpace,
     RenovateSpace,
     MintlifySpace,
+    PreCommitSpace,
     BaseLibSpace,
 ):
-    bake_manage_content: bool = True
+    bake_manage_content = True
     zerv_flow = ZervFlowJobs(
         ci=ZervFlowWorkflow(
             versioning=_call_self_repo(ZERV_CI_VERSIONING),

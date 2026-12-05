@@ -85,7 +85,7 @@ jobs:
                   fi
 
                   MATCHED=false
-                  if printf '%s' "$TEXT" | grep -qF -- "$MARKER"; then
+                  if grep -qF -- "$MARKER" <<< "$TEXT"; then
                     MATCHED=true
                   fi
                   echo "matched=$MATCHED" >> "$GITHUB_OUTPUT"

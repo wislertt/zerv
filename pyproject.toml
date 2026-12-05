@@ -29,7 +29,7 @@ Repository = "https://github.com/wislertt/zerv"
 
 [dependency-groups]
 dev = [
-  "bakefile>=0.0.42a0", # Skip lib extras to avoid circular dependency (lib includes zerv-version)
+  "bakefile==0.0.95b1.post3", # Skip lib extras to avoid circular dependency (lib includes zerv-version)
   "deptry>=0.24.0",
   "fonttools>=4.5.0",
   "keyring>=25.7.0", # bakefile[lib]
@@ -53,7 +53,7 @@ omit = [
 
 [tool.deptry]
 known_first_party = ["gen_wordmark", "zerv"]
-extend_exclude = ["bakefile.py", "bakelib_next"]
+extend_exclude = ["bakefile.py"]
 
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]
