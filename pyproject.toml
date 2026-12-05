@@ -29,7 +29,7 @@ Repository = "https://github.com/wislertt/zerv"
 
 [dependency-groups]
 dev = [
-  "bakefile==0.0.95b1.post3", # Skip lib extras to avoid circular dependency (lib includes zerv-version)
+  "bakefile==0.0.95b1.post4", # Skip lib extras to avoid circular dependency (lib includes zerv-version)
   "deptry>=0.24.0",
   "fonttools>=4.5.0",
   "keyring>=25.7.0", # bakefile[lib]
