@@ -1,25 +1,30 @@
+# managed by bakefile; edit only the parts marked "editable"
 name: ci
 
 on:
+    # (editable) events
     pull_request:
         types: [opened, synchronize, reopened]
 
-# cancelling a run mid-flight strands the lock harness's seeded sandbox locks
-concurrency:
-    group: ${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}
-    cancel-in-progress: false
+# (editable) permissions
+permissions:
+    contents: read
 
-permissions: {}
+# (editable) concurrency
+concurrency:
+    group: ci-caller-${{ github.event.pull_request.number || github.ref }}
+    # cancelling a run mid-flight strands the lock harness's seeded sandbox locks
+    cancel-in-progress: false
 
 jobs:
     # ====================================================
-    # Versioning and Release
+    # Versioning
     # ====================================================
     check-pre-release:
+        name: check-pre-release
         permissions:
             contents: read
-            pull-requests: read # required by shared-check-pr-label-and-branch.yml: read the labels of the pull request
-        name: check-pre-release
+            pull-requests: read # read the pre-release label of the pull request
         uses: $/.github/workflows/shared-check-pr-label-and-branch.yml
         with:
             target_label: "pre-release"
@@ -27,8 +32,6 @@ jobs:
             branch_names: '["develop"]'
 
     zerv-versioning:
-        permissions:
-            contents: read
         name: zerv-versioning
         needs: check-pre-release
         uses: $/.github/workflows/shared-zerv-versioning.yml
@@ -39,18 +42,21 @@ jobs:
                 || 'standard-base-prerelease-post-dev' }}
 
     tag-pre-release:
-        permissions:
-            contents: write # required by shared-create-tags.yml: push the version tags
         name: tag-pre-release
         needs: [zerv-versioning, check-pre-release]
         if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
+        permissions:
+            contents: write # push the pre-release tag
         uses: $/.github/workflows/shared-create-tags.yml
         with:
             tags: '["${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}"]'
 
+    # (editable) more jobs below
+
     # ====================================================
-    # Test and Lint
+    # Checks
     # ====================================================
+    # (editable) more jobs below
     test:
         permissions:
             contents: read
@@ -87,6 +93,7 @@ jobs:
     # ====================================================
     # Deployment with environment
     # ====================================================
+    # (editable) more jobs below
     check-deploy-env-labels:
         permissions:
             contents: read
@@ -121,8 +128,9 @@ jobs:
             delay_before_lock_in_sec: 0
 
     # ====================================================
-    # Deployment
+    # Deployment without environment
     # ====================================================
+    # (editable) more jobs below
     publish-test-pypi:
         permissions:
             contents: read
