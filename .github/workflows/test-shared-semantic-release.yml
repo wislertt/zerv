@@ -68,6 +68,19 @@ jobs:
                   set -euo pipefail
                   ORIGIN_URL="https://x-access-token:${FIXTURES_TOKEN}@github.com/${FIXTURES_REPO}.git"
 
+                  # GitHub sometimes rejects a push server-side ("unable to rename temporary
+                  # pack file"); every push here is a force push, so retrying is idempotent.
+                  git_retry() {
+                      local attempt
+                      for attempt in 1 2 3 4; do
+                          git "$@" && return 0
+                          [ "$attempt" -eq 4 ] && break
+                          echo "::warning::git push failed (attempt $attempt), retrying in $((attempt * 5))s"
+                          sleep $((attempt * 5))
+                      done
+                      return 1
+                  }
+
                   # Push a "main" FIRST: on an empty repo GitHub makes the first
                   # pushed ref the default branch, and the default can never be
                   # deleted by push (would need Administration:Write to change
@@ -82,7 +95,7 @@ jobs:
                   git config user.email "zerv-ci@users.noreply.github.com"
                   git config user.name "zerv-ci"
                   git commit -q --allow-empty -m "sandbox default branch"
-                  git push -q --force "$ORIGIN_URL" main
+                  git_retry push -q --force "$ORIGIN_URL" main
 
                   # Usage: fixture <branch>  -> creates a repo with the fixture
                   # .releaserc and a non-releasing base commit, echoes its path.
@@ -101,8 +114,8 @@ jobs:
 
                   push() {
                       local dir="$1" branch="$2"
-                      git -C "$dir" push -q --force "$ORIGIN_URL" "refs/heads/main:refs/heads/${branch}"
-                      git -C "$dir" push -q --force "$ORIGIN_URL" --tags
+                      git_retry -C "$dir" push -q --force "$ORIGIN_URL" "refs/heads/main:refs/heads/${branch}"
+                      git_retry -C "$dir" push -q --force "$ORIGIN_URL" --tags
                   }
 
                   # f1: no tags at all -> published=false, version=""
@@ -150,7 +163,7 @@ jobs:
                   git -C "$F5" tag v1.0.0
                   git -C "$F5" commit -q --allow-empty -m "feat: add api"
                   push "$F5" "zerv-ci/semantic-release-f5-new-release"
-                  git -C "$F5" push -q --force "$ORIGIN_URL" refs/heads/main:refs/heads/main
+                  git_retry -C "$F5" push -q --force "$ORIGIN_URL" refs/heads/main:refs/heads/main
 
                   echo "✓ all fixture branches pushed"
 
@@ -373,6 +386,34 @@ jobs:
                       git ls-remote "$ORIGIN_URL" 'refs/heads/*' 'refs/tags/*'
                   }
 
+                  # Same transient push retry as setup-fixtures.
+                  git_retry() {
+                      local attempt
+                      for attempt in 1 2 3 4; do
+                          git "$@" && return 0
+                          [ "$attempt" -eq 4 ] && break
+                          echo "::warning::git push failed (attempt $attempt), retrying in $((attempt * 5))s"
+                          sleep $((attempt * 5))
+                      done
+                      return 1
+                  }
+
+                  # A failed delete attempt may still have applied server-side, so a
+                  # retry that finds the ref gone (ls-remote exit 2) counts as success.
+                  delete_ref() {
+                      local ref="$1" attempt rc
+                      for attempt in 1 2 3 4; do
+                          git push -q --delete "$ORIGIN_URL" "$ref" && return 0
+                          rc=0
+                          git ls-remote --exit-code "$ORIGIN_URL" "$ref" > /dev/null || rc=$?
+                          [ "$rc" -eq 2 ] && return 0
+                          [ "$attempt" -eq 4 ] && break
+                          echo "::warning::deleting $ref failed (attempt $attempt), retrying in $((attempt * 5))s"
+                          sleep $((attempt * 5))
+                      done
+                      return 1
+                  }
+
                   # GitHub refuses to delete the repo's CURRENT branch. The
                   # default is a permanent "main" that setup-fixtures pushes
                   # first (before any fixture refs), so everything else is
@@ -380,7 +421,7 @@ jobs:
                   # be "main"; if it drifted (e.g. created by an older run),
                   # switching it once in the repo settings fixes cleanup.
                   git commit -q --allow-empty -m "sandbox default branch"
-                  git push -q --force "$ORIGIN_URL" main
+                  git_retry push -q --force "$ORIGIN_URL" main
 
                   # Namespace-scoped: delete only refs this harness owns (the
                   # fixture branches and the fixture tags it pushed). The lock
@@ -392,8 +433,8 @@ jobs:
                   while read -r _sha ref; do
                       case "$ref" in
                           refs/heads/main) echo "keep main (fixture namespace)" ;;
-                          refs/heads/zerv-ci/semantic-release-*) git push -q --delete "$ORIGIN_URL" "${ref#refs/heads/}" ;;
-                          refs/tags/v2.3.4 | refs/tags/v2 | refs/tags/v2.3 | refs/tags/v3 | refs/tags/v3.1 | refs/tags/v1.2.3 | refs/tags/v1.0.0) git push -q --delete "$ORIGIN_URL" "${ref#refs/tags/}" ;;
+                          refs/heads/zerv-ci/semantic-release-*) delete_ref "$ref" ;;
+                          refs/tags/v2.3.4 | refs/tags/v2 | refs/tags/v2.3 | refs/tags/v3 | refs/tags/v3.1 | refs/tags/v1.2.3 | refs/tags/v1.0.0) delete_ref "$ref" ;;
                           *) echo "leave (not owned by this harness): $ref" ;;
                       esac
                   done <<< "$LIST"
