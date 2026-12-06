@@ -11,7 +11,7 @@ on:
     workflow_dispatch:
     workflow_call:
 
-# queued, not cancelled: ci/cd serialize their runs instead of cancelling
+# queued, not cancelled: ci cancels superseded runs at the top level and cd must never cancel a release
 concurrency:
     group: ${{ github.workflow }}-test-shared-check-marker-caller-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: false
@@ -118,7 +118,7 @@ jobs:
                   esac
 
                   EXPECTED=false
-                  if printf '%s' "$TEXT" | grep -qF -- "$MARKER"; then
+                  if grep -qF -- "$MARKER" <<< "$TEXT"; then
                       EXPECTED=true
                   fi
                   assert_eq "sourced matched" "$SOURCED" "$EXPECTED"

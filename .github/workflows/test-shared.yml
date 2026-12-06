@@ -20,9 +20,10 @@ on:
 # The poll harness owns fixed sandbox keys (test/slock-t1..t8, qa*, qC*), so
 # two simultaneous runs (a second push before the first CI finished, or two
 # lock-touching PRs) would contend for the same keys and fail each other.
-# Serialize repo-wide. Queued, never cancelled: cancelling mid-run strands
-# seeded locks in the sandbox, and the default pending-supersede already
-# means only the newest run of a rapid-push series waits in the queue.
+# Serialize repo-wide. Queued, never cancelled here: the group spans PRs, so
+# cancelling would kill another PR's run. A superseded run of the same PR is
+# cancelled by ci itself; the harnesses' always() cleanup releases what it
+# seeded, and each harness resets leftovers before seeding.
 concurrency:
     group: test-shared-lock-poll
     cancel-in-progress: false
@@ -69,7 +70,7 @@ jobs:
                           # Compare failed (unknown range, force-push, ...) - run rather than skip.
                           echo "compare failed for $RANGE - running harnesses"
                           LOCK=true
-                      elif echo "$FILES" | grep -qE '^\.github/workflows/(shared-lock|shared-unlock|test-shared-lock|test-shared-lock-contract|test-shared)\.yml$'; then
+                      elif grep -qE '^\.github/workflows/(shared-lock|shared-unlock|test-shared-lock|test-shared-lock-contract|test-shared)\.yml$' <<< "$FILES"; then
                           LOCK=true
                       fi
                       echo "changed files matching gate: $(echo "$FILES" | grep -E '^\.github/workflows/' || echo none)"

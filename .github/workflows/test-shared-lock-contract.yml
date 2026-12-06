@@ -14,7 +14,8 @@ name: test-shared-lock-contract
 # `zerv-ci/lock-contract` (workflow_dispatch works on any ref the workflow
 # file exists on), never on main — the semantic-release harness owns main and
 # force-pushes fixture history onto it on every run. Each contract run re-pushes
-# the harness from .github/fixtures/zerv-sandbox/ before dispatching, so the
+# the harness from .github/fixtures/zerv-sandbox/ before dispatching (skipped
+# when the branch already serves identical content), so the
 # sandbox self-heals after any wipe (the semantic-release harness resets main
 # to an empty tree; that used to break this job with a 422).
 #
@@ -37,6 +38,7 @@ env:
     HARNESS_SRC: .github/fixtures/zerv-sandbox/zerv-lock-contract.yml
     HARNESS_PATH: .github/workflows/zerv-lock-contract.yml
     HARNESS_REF: zerv-ci/lock-contract
+    PROBE_LOCK: contract-probe-branch-deploy-lock
     # the PR merge commit often fails to resolve from the sandbox repo, so pin the PR head
     CONTRACT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -54,17 +56,45 @@ jobs:
         permissions:
             contents: write # kept from the original grant; the steps push with ZERV_SANDBOX_REPO_TOKEN
         runs-on: ubuntu-latest
-        timeout-minutes: 30
+        # index wait (5 min) + startup_failure retries (~10 min) + completion poll (30 min) + sandbox resets (2x3 min)
+        timeout-minutes: 56
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-            - name: ensure-harness-branch
+            # The sandbox run outlives a cancelled outer run; with the probe lock left held, c1 fails fast.
+            - name: reset-sandbox
               env:
                   GH_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
               run: |
-                  # Re-push the harness onto its dedicated branch on every run:
-                  # single source of truth is .github/fixtures/zerv-sandbox/, and
+                  if [ -z "$GH_TOKEN" ]; then
+                      echo "::warning::ZERV_SANDBOX_REPO_TOKEN secret is not set; sandbox reset skipped"
+                      exit 0
+                  fi
+                  stale_runs() {
+                      gh run list --repo "$FIXTURES_REPO" --workflow="$WORKFLOW" --limit 50 \
+                          --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' || true
+                  }
+                  RUNS=$(stale_runs)
+                  for rid in $RUNS; do
+                      echo "cancelling sandbox contract run $rid"
+                      gh api -X POST "repos/${FIXTURES_REPO}/actions/runs/${rid}/cancel" > /dev/null 2>&1 || true
+                  done
+                  if [ -n "$RUNS" ]; then
+                      for _ in $(seq 1 18); do
+                          [ -z "$(stale_runs)" ] && break
+                          sleep 10
+                      done
+                  fi
+                  gh api -X DELETE "repos/${FIXTURES_REPO}/git/refs/heads/${PROBE_LOCK}" > /dev/null 2>&1 || true
+
+            - name: ensure-harness-branch
+              id: harness
+              env:
+                  GH_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
+              run: |
+                  # Re-push the harness onto its dedicated branch unless it already
+                  # serves identical content: single source of truth is .github/fixtures/zerv-sandbox/, and
                   # a wiped sandbox heals itself here instead of failing with a
                   # 422. git push (not the contents API): the PAT may refuse
                   # branch auto-creation via contents PUT with a 403, while
@@ -81,36 +111,66 @@ jobs:
                   # reusable-workflow `uses` cannot take expressions.
                   sed "s/CONTRACT_UNDER_TEST_SHA/${CONTRACT_SHA}/g" \
                       "${GITHUB_WORKSPACE}/${HARNESS_SRC}" > "$WORK/${HARNESS_PATH}"
+                  BLOB_SHA="$(git hash-object "$WORK/${HARNESS_PATH}")"
+                  CONTENTS_URL="repos/${FIXTURES_REPO}/contents/${HARNESS_PATH}?ref=${HARNESS_REF}"
+                  remote_blob="$(gh api "$CONTENTS_URL" -q .sha 2>/dev/null || true)"
+                  if [ "$remote_blob" = "$BLOB_SHA" ]; then
+                      HEAD_SHA="$(gh api "repos/${FIXTURES_REPO}/commits/${HARNESS_REF}" -q .sha)"
+                      echo "harness on ${HARNESS_REF} already at zerv@${CONTRACT_SHA} (${HEAD_SHA}), push skipped"
+                      echo "head_sha=${HEAD_SHA}" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
                   git -C "$WORK" add -A
                   git -C "$WORK" -c user.email="zerv-ci@users.noreply.github.com" -c user.name="zerv-ci" \
                       commit -q -m "ci: contract harness update"
+                  HEAD_SHA="$(git -C "$WORK" rev-parse HEAD)"
                   git -C "$WORK" push -q --force "$ORIGIN_URL" "refs/heads/main:${HARNESS_REF}"
-                  echo "harness pushed to ${HARNESS_REF} at zerv@${CONTRACT_SHA}"
+                  echo "harness pushed to ${HARNESS_REF} at zerv@${CONTRACT_SHA} (${HEAD_SHA})"
+                  echo "head_sha=${HEAD_SHA}" >> "$GITHUB_OUTPUT"
+                  # A dispatch before the API serves the pushed commit evaluates a
+                  # stale or missing harness and ends in startup_failure.
+                  for _ in $(seq 1 60); do
+                      branch_head="$(gh api "repos/${FIXTURES_REPO}/commits/${HARNESS_REF}" -q .sha 2>/dev/null || true)"
+                      remote_blob="$(gh api "$CONTENTS_URL" -q .sha 2>/dev/null || true)"
+                      if [ "$branch_head" = "$HEAD_SHA" ] && [ "$remote_blob" = "$BLOB_SHA" ]; then
+                          echo "harness served by the API at ${HEAD_SHA}"
+                          exit 0
+                      fi
+                      sleep 5
+                  done
+                  echo "::warning::harness at ${HEAD_SHA} not served by the API after 5 min; dispatching anyway and relying on startup_failure retries"
 
             - name: wait-for-contract-run
               env:
                   GH_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
+                  HEAD_SHA: ${{ steps.harness.outputs.head_sha }}
               run: |
                   # Dispatch and watch. A startup_failure means GitHub evaluated
                   # the harness before the just-force-pushed commit finished
                   # indexing (seen live: dispatch succeeds, run dies with "a
                   # workflow file issue", identical re-dispatch minutes later
-                  # passes) — that one is retryable; anything else is a real
+                  # passes); that one is retryable. A failed job that never got a
+                  # runner is an infrastructure block (billing, runner
+                  # availability) and is named as such; anything else is a real
                   # contract failure.
                   if [ -z "$GH_TOKEN" ]; then
                       echo "::error::ZERV_SANDBOX_REPO_TOKEN secret is not set. Create a fine-grained PAT with Contents:RW + Actions:RW on ${FIXTURES_REPO}, then add it as a repository secret."
                       exit 1
                   fi
-                  # Backoff between startup_failure re-dispatches: 15/30/60/90s.
-                  # GitHub's workflow indexing on a just-force-pushed branch can
-                  # lag for minutes during Actions incidents (2026-10-08: 3×5s
-                  # retries all hit startup_failure while the same harness had
-                  # passed 17 min earlier); ~3 min of budget makes the race
-                  # effectively deterministic to absorb.
-                  # The completion poll allows 30 min (180×10s): a passed-but-slow
+                  # Backoff between startup_failure re-dispatches, about 10 min in
+                  # total: indexing bursts during Actions incidents lasted 2 to 16
+                  # min (2026-10 to 2026-11), so the API wait above is the main
+                  # guard and this is the fallback.
+                  # The completion poll allows 30 min (180x10s): a passed-but-slow
                   # harness run (2026-11-04: 15-min Actions scheduling gap between
                   # c3-unlock and assert) must not time out the watcher.
-                  for attempt in 1 2 3 4 5; do
+                  BACKOFFS=(15 30 60 90 120 120 120)
+                  MAX_ATTEMPTS=$((${#BACKOFFS[@]} + 1))
+                  RUNS_URL="repos/${FIXTURES_REPO}/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&head_sha=${HEAD_SHA}&per_page=20"
+                  seen=""
+                  for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+                      # 10s margin for clock skew between this runner and GitHub
+                      dispatched_after="$(date -u -d '-10 seconds' +%Y-%m-%dT%H:%M:%SZ)"
                       for _ in $(seq 1 6); do
                           if gh workflow run --repo "$FIXTURES_REPO" "$WORKFLOW" --ref "$HARNESS_REF" 2>/tmp/dispatch.err; then
                               break
@@ -120,15 +180,19 @@ jobs:
                       rid=""
                       for _ in $(seq 1 12); do
                           sleep 10
-                          rid=$(gh run list --repo "$FIXTURES_REPO" --workflow "$WORKFLOW" \
-                              --json databaseId -q '.[0].databaseId' 2>/dev/null | head -1)
+                          rid=$(gh api "$RUNS_URL" 2>/dev/null | jq -r --arg after "$dispatched_after" --arg seen "$seen" \
+                              '[.workflow_runs[] | select(.created_at >= $after and ((.id | tostring) as $id | $seen | split(" ") | index($id) | not))]
+                              | sort_by(.created_at) | .[0].id // empty' || true)
                           [ -n "$rid" ] && break
                       done
                       if [ -z "$rid" ]; then
-                          echo "::error::sandbox contract run not found after dispatch"
+                          echo "::error::sandbox contract run for ${HEAD_SHA} not found after dispatch"
+                          cat /tmp/dispatch.err 2>/dev/null || true
                           exit 1
                       fi
-                      echo "Sandbox contract run: https://github.com/${FIXTURES_REPO}/actions/runs/${rid}"
+                      seen="${seen} ${rid}"
+                      RUN_URL="https://github.com/${FIXTURES_REPO}/actions/runs/${rid}"
+                      echo "Sandbox contract run: ${RUN_URL}"
                       conc=""
                       for _ in $(seq 1 180); do
                           st=$(gh run view "$rid" --repo "$FIXTURES_REPO" --json status -q .status)
@@ -142,17 +206,53 @@ jobs:
                           echo "Sandbox lock contract passed for zerv@${CONTRACT_SHA}"
                           exit 0
                       fi
-                      if [ "$conc" = "startup_failure" ] && [ "$attempt" -lt 5 ]; then
-                          case "$attempt" in
-                              1) BACKOFF=15 ;;
-                              2) BACKOFF=30 ;;
-                              3) BACKOFF=60 ;;
-                              *) BACKOFF=90 ;;
-                          esac
-                          echo "::notice::sandbox harness startup_failure (indexing race), re-dispatching in ${BACKOFF}s (attempt $((attempt + 1))/5)"
+                      if [ "$conc" = "startup_failure" ] && [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+                          BACKOFF="${BACKOFFS[$((attempt - 1))]}"
+                          echo "::notice::sandbox harness startup_failure (indexing race), re-dispatching in ${BACKOFF}s (attempt $((attempt + 1))/${MAX_ATTEMPTS})"
                           sleep "$BACKOFF"
                           continue
                       fi
-                      echo "::error::sandbox lock contract failed (conclusion: ${conc:-timeout}). Run: https://github.com/${FIXTURES_REPO}/actions/runs/${rid}"
+                      if [ "$conc" = "failure" ]; then
+                          blocked=$(gh api "repos/${FIXTURES_REPO}/actions/runs/${rid}/jobs?per_page=100" \
+                              -q '.jobs[] | select(.conclusion == "failure" and (.steps | length) == 0 and (.runner_name // "") == "") | "\(.id) \(.name)"' || true)
+                          if [ -n "$blocked" ]; then
+                              details=""
+                              while read -r job_id job_name; do
+                                  notes=$(gh api "repos/${FIXTURES_REPO}/check-runs/${job_id}/annotations" -q '[.[].message] | join(" | ")' 2>/dev/null || true)
+                                  details="${details} [${job_name}: ${notes:-no annotations}]"
+                              done <<< "$blocked"
+                              details=$(printf '%s' "$details" | tr '\r\n' '  ')
+                              echo "::error::sandbox infrastructure block, not a lock regression: job(s) never started on a runner.${details} Run: ${RUN_URL}"
+                              exit 1
+                          fi
+                      fi
+                      echo "::error::sandbox lock contract failed (conclusion: ${conc:-timeout}). Run: ${RUN_URL}"
                       exit 1
                   done
+
+            # always() runs this on cancel too, so the dispatched run stops and releases the probe lock
+            - name: cleanup-sandbox
+              if: ${{ always() }}
+              env:
+                  GH_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
+              run: |
+                  if [ -z "$GH_TOKEN" ]; then
+                      echo "::warning::ZERV_SANDBOX_REPO_TOKEN secret is not set; sandbox reset skipped"
+                      exit 0
+                  fi
+                  stale_runs() {
+                      gh run list --repo "$FIXTURES_REPO" --workflow="$WORKFLOW" --limit 50 \
+                          --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' || true
+                  }
+                  RUNS=$(stale_runs)
+                  for rid in $RUNS; do
+                      echo "cancelling sandbox contract run $rid"
+                      gh api -X POST "repos/${FIXTURES_REPO}/actions/runs/${rid}/cancel" > /dev/null 2>&1 || true
+                  done
+                  if [ -n "$RUNS" ]; then
+                      for _ in $(seq 1 18); do
+                          [ -z "$(stale_runs)" ] && break
+                          sleep 10
+                      done
+                  fi
+                  gh api -X DELETE "repos/${FIXTURES_REPO}/git/refs/heads/${PROBE_LOCK}" > /dev/null 2>&1 || true

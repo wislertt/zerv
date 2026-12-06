@@ -2,6 +2,8 @@ import os
 import re
 import shutil
 import zipfile
+from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
@@ -9,16 +11,40 @@ import typer
 from bake import Context, command, console
 from bakelib import (
     BaseLibSpace,
+    MintlifySpace,
+    PreCommitSpace,
     PythonSpace,
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
+    ZervFlowGitHubActionsSpace,
     params,
+)
+from bakelib.spaces.github_actions import (
+    ZERV_CD_VERSIONING,
+    ZERV_CI_VERSIONING,
+    ZervFlowJob,
+    ZervFlowJobs,
+    ZervFlowSection,
+    ZervFlowWorkflow,
 )
 from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 
 from tests.python.utils import symlink_zerv_to_venv_bin
+
+SELF_REPO_USES = re.compile(
+    r"""^(?P<head>\s*(?:- +)?uses: )["']?wislertt/zerv/(?P<path>[^@\s"']+)@[^\s"']+["']?"""
+    r"""(?:[ \t]+#.*)?$""",
+    re.MULTILINE,
+)
+
+
+def _call_self_repo(jobs: Iterable[ZervFlowJob]) -> tuple[ZervFlowJob, ...]:
+    # zerv tests its shared workflows at the commit under test, not at a released pin
+    return tuple(
+        replace(job, text=SELF_REPO_USES.sub(r"\g<head>$/\g<path>", job.text)) for job in jobs
+    )
 
 
 def _wheel_build_command(target: str | None) -> tuple[str, dict[str, str] | None]:
@@ -129,17 +155,35 @@ class PyPIPublisher(_PyPIPublisher):
             ctx.run("maturin sdist --out dist/")
 
 
-class MyBakebook(RustSpace, PythonSpace, SecurityGitHubActionsSpace, RenovateSpace, BaseLibSpace):
-    bake_manage_content: bool = True
+class MyBakebook(
+    RustSpace,
+    PythonSpace,
+    ZervFlowGitHubActionsSpace,
+    SecurityGitHubActionsSpace,
+    RenovateSpace,
+    MintlifySpace,
+    PreCommitSpace,
+    BaseLibSpace,
+):
+    bake_manage_content = True
+    zerv_flow = ZervFlowJobs(
+        ci=ZervFlowWorkflow(
+            versioning=_call_self_repo(ZERV_CI_VERSIONING),
+            checks=ZervFlowSection(shown=True),
+            deploy_with_env=ZervFlowSection(shown=True),
+            deploy_without_env=ZervFlowSection(shown=True),
+        ),
+        cd=ZervFlowWorkflow(
+            versioning=_call_self_repo(ZERV_CD_VERSIONING),
+            checks=ZervFlowSection(shown=True),
+            deploy_with_env=ZervFlowSection(shown=True),
+            deploy_without_env=ZervFlowSection(shown=True),
+        ),
+    )
     zerv_test_native_git: bool = False
     zerv_test_docker: bool = True
     zerv_force_rust_log_off: bool = False
     _target: str | None = None
-
-    def _get_mise_tools(self) -> set[str]:
-        mise_tools = super()._get_mise_tools()
-        mise_tools.add("npm:mintlify")
-        return mise_tools
 
     def get_publish_registries(self) -> set[str]:
         return set(PyPIPublisher.valid_registries) | set(CratesPublisher.valid_registries)
@@ -233,14 +277,6 @@ class MyBakebook(RustSpace, PythonSpace, SecurityGitHubActionsSpace, RenovateSpa
 
         self.test_rust()
         self.test_python(build=True, durations=durations)
-
-    @command()
-    def docs(self):
-        self.ctx.run("mintlify dev", cwd=Path("docs/site"))
-
-    @command()
-    def docs_check(self):
-        self.ctx.run("mintlify broken-links", cwd=Path("docs/site"))
 
     @command()
     def open_coverage(self):

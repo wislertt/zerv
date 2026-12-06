@@ -4,7 +4,7 @@ on:
     workflow_dispatch:
     workflow_call:
 
-# queued, not cancelled: ci/cd serialize their runs instead of cancelling
+# queued, not cancelled: ci cancels superseded runs at the top level and cd must never cancel a release
 concurrency:
     group: ${{ github.workflow }}-test-shared-affected-projects-caller-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: false

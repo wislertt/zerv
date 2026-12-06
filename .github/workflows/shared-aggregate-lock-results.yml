@@ -64,7 +64,7 @@ jobs:
               id: aggregate
               run: |
                   # Check if any lock result files exist
-                  if ! find lock-results -name "lock-result.json" -type f | grep -q .; then
+                  if ! grep -q . < <(find lock-results -name "lock-result.json" -type f); then
                     echo "No lock result artifacts found - creating empty arrays"
                     echo "[]" > successful-lock-keys.json
                     echo "[]" > failed-lock-keys.json

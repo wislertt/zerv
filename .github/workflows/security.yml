@@ -1,16 +1,17 @@
 # managed by bakefile; edit only the parts marked "editable"
 name: security
 on:
-    # (editable)
+    # (editable) events
     push:
     workflow_dispatch:
     schedule:
         - cron: "0 4 * * *" # run once a day at 4 AM
 
-# (editable)
+# (editable) permissions
 permissions:
     contents: read
 
+# (editable) concurrency
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: true
@@ -28,12 +29,14 @@ jobs:
             - name: run-trivy-scan
               # (editable) pin
               uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+              # (editable) trivy-action inputs
               with:
                   scan-type: fs
                   format: table
                   exit-code: "1"
                   vuln-type: "os,library"
-                  # (editable) more trivy-action inputs
+
+            # (editable) more steps below
 
     gitleaks:
         name: gitleaks
@@ -53,6 +56,8 @@ jobs:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   # (editable) more gitleaks-action env
 
+            # (editable) more steps below
+
     # (editable) more jobs below
     cargo-audit:
         name: cargo-audit
@@ -63,7 +68,7 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: setup-mise
-              uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+              uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
             - name: run-cargo-audit
               shell: bash

@@ -1,4 +1,6 @@
 name: test-shared-lock
+# dispatch-a tells the inner subject runs apart by this title.
+run-name: ${{ inputs.subject && format('test-shared-lock {0}', inputs.subject) || 'test-shared-lock' }}
 
 # Comprehensive harness for shared-lock.yml poll/wait behavior.
 # Deterministic by design: each scenario pre-seeds a lock branch via the
@@ -33,6 +35,8 @@ name: test-shared-lock
 # to a change that broke a production caller within hours.
 #
 # The queue state log lives on a throwaway bed branch, deleted per run.
+# Safe to cancel: reset (first job) and the always() summary cleanup cancel
+# leftover dispatched runs and delete every test-owned ref.
 
 on:
     workflow_dispatch:
@@ -71,11 +75,67 @@ defaults:
         shell: bash
 
 jobs:
+    # Dispatched runs outlive a cancelled outer run, so cancel them before resetting the refs they touch.
+    reset:
+        name: reset
+        permissions:
+            contents: write # create and delete the lock branches of the tests
+            actions: write # cancel the dispatched runs a cancelled run leaves behind
+        if: ${{ inputs.subject == '' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        env:
+            GH_TOKEN: ${{ github.token }}
+        steps:
+            - name: cancel-dispatched-runs-and-delete-test-refs
+              run: |
+                  stale_runs() {
+                      gh run list --repo "$GITHUB_REPOSITORY" --workflow=test-shared-lock.yml \
+                          --branch "$BED" --event workflow_dispatch --limit 50 --json databaseId,status \
+                          --jq '.[] | select(.status != "completed") | .databaseId' || true
+                      for wf in shared-lock.yml shared-unlock.yml; do
+                          gh run list --repo "$GITHUB_REPOSITORY" --workflow="$wf" \
+                              --event workflow_dispatch --limit 50 --json databaseId,status,headBranch \
+                              --jq '.[] | select(.status != "completed" and (.headBranch | startswith("expected-fail-ref-"))) | .databaseId' || true
+                      done
+                  }
+                  del() {
+                      gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/$1" > /dev/null 2>&1 || true
+                  }
+                  RUNS=$(stale_runs)
+                  for rid in $RUNS; do
+                      echo "cancelling leftover dispatched run $rid"
+                      gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${rid}/cancel" > /dev/null 2>&1 || true
+                  done
+                  if [ -n "$RUNS" ]; then
+                      for _ in $(seq 1 30); do
+                          [ -z "$(stale_runs)" ] && break
+                          sleep 10
+                      done
+                  fi
+                  del "$BED"
+                  del "$STATE_BRANCH"
+                  del "hotfix/slock-t5-branch-deploy-lock"
+                  for k in slock-t1 slock-t2 slock-t3 slock-t6 slock-u1 slock-u2 slock-u3 slock-xref glock-t7 queue-a queue-c-1 queue-c-2 queue-d; do
+                      del "${KEY_PREFIX}${k}-branch-deploy-lock"
+                  done
+                  for s in t1 t3 t6 qd u1 u2 u3 xa xb; do
+                      del "expected-fail-ref-${s}"
+                  done
+                  # global-branch-deploy-lock is a real lock name: delete it only while it holds t7's seed
+                  GLOBAL_REASON=$(gh api -H "Accept: application/vnd.github.raw" \
+                      "repos/${GITHUB_REPOSITORY}/contents/lock.json?ref=global-branch-deploy-lock" 2>/dev/null \
+                      | jq -r '.reason // empty' 2>/dev/null || true)
+                  if [ "$GLOBAL_REASON" = "owner:global-foreign" ]; then
+                      del "global-branch-deploy-lock"
+                  fi
+
     # ---------- t1: held lock + timeout 0 -> fail fast ----------
     t1-seed:
         name: t1-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -97,6 +157,7 @@ jobs:
         name: t2-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -184,6 +245,7 @@ jobs:
         name: t3-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -205,6 +267,7 @@ jobs:
         name: t5-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -615,6 +678,7 @@ jobs:
         name: t6-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -651,6 +715,7 @@ jobs:
         name: u1-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -675,6 +740,7 @@ jobs:
         name: u2-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -699,6 +765,7 @@ jobs:
         name: u3-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -733,6 +800,7 @@ jobs:
         name: xref-seed
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -759,14 +827,21 @@ jobs:
         name: bed-setup
         permissions:
             contents: write # create and delete the lock branches of the tests
+        needs: reset
         if: ${{ inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
+        outputs:
+            since: ${{ steps.create-bed-and-init-state.outputs.since }}
         steps:
             - name: create-bed-and-init-state
+              id: create-bed-and-init-state
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
+                  # dispatch-a ignores bed runs created before this point:
+                  # leftovers of earlier outer runs are not this run's subjects.
+                  echo "since=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
                   # Start from fresh branches every run: stale leftovers from a
                   # previously failed run would leak old markers into the asserts.
                   gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BED}" > /dev/null 2>&1 || true
@@ -967,16 +1042,18 @@ jobs:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - name: dispatch-staggered-and-wait
+              env:
+                  SINCE: ${{ needs.bed-setup.outputs.since }}
               run: |
                   # Goal: every subject's start/end pair present exactly once in
                   # the state file. GitHub may cancel a still-queued run when a
                   # newer run joins the same concurrency group (pending collapse,
-                  # observed run 37437710971: qa2-lock cancelled), so subjects
-                  # are re-dispatched - but only when they show no progress:
-                  # a start marker means the run is in flight or done, and
-                  # re-dispatching then would duplicate the markers. The
-                  # cooldown also covers runs that are legitimately queued
-                  # behind the serialization wave (pending, not collapsed).
+                  # observed run 37437710971: qa2-lock cancelled), so a subject is
+                  # re-dispatched when it has no run, or all its runs ended
+                  # cancelled. Decide from run status, not markers: a subject
+                  # queued behind the lock holder has no start marker yet, and
+                  # re-dispatching it logged its critical section twice (run
+                  # 47622602321).
                   state() {
                       gh api -H "Accept: application/vnd.github.raw" \
                           "repos/${GITHUB_REPOSITORY}/contents/${STATE}?ref=${STATE_BRANCH}" 2>/dev/null || true
@@ -984,39 +1061,74 @@ jobs:
                   count_marker() {
                       printf '%s\n' "$2" | grep -c "^$1:sA$3\$" || true
                   }
+                  bed_runs() {
+                      gh run list --repo "$GITHUB_REPOSITORY" --workflow=test-shared-lock.yml \
+                          --branch "$BED" --event workflow_dispatch --limit 100 \
+                          --json databaseId,displayTitle,status,conclusion,createdAt \
+                          --jq "[.[] | select(.createdAt >= \"$SINCE\")]"
+                  }
+                  # active > success > failed > cancelled (also: no run at all)
+                  subject_status() {
+                      printf '%s' "$1" | jq -r --arg title "test-shared-lock a$2" '
+                          [.[] | select(.displayTitle == $title)]
+                          | if any(.status != "completed") then "active"
+                            elif any(.conclusion == "success") then "success"
+                            elif any(.conclusion != "cancelled") then "failed"
+                            else "cancelled" end'
+                  }
+                  : "${SINCE:?bed-setup did not publish its start time}"
                   declare -A LASTTRY
+                  RUNS="[]"
                   DEADLINE=$((SECONDS + 900))
                   while [ "$SECONDS" -lt "$DEADLINE" ]; do
-                      CONTENT=$(state)
-                      ALLDONE=1
+                      # A failed listing must not read as "no runs", or every
+                      # in-flight subject would be dispatched again.
+                      if ! LISTED=$(bed_runs); then
+                          sleep 20
+                          continue
+                      fi
+                      RUNS=$LISTED
+                      SETTLED=1
                       MISSING=""
                       for N in 1 2 3; do
-                          STARTS=$(count_marker start "$CONTENT" "$N")
-                          ENDS=$(count_marker end "$CONTENT" "$N")
-                          if [ "$STARTS" -eq 1 ] && [ "$ENDS" -eq 1 ]; then
-                              continue
-                          fi
-                          ALLDONE=0
-                          if [ "$STARTS" -eq 0 ] && [ $((SECONDS - ${LASTTRY[$N]:--9999})) -ge 120 ]; then
-                              MISSING="$MISSING $N"
-                              LASTTRY[$N]=$SECONDS
-                          fi
+                          case "$(subject_status "$RUNS" "$N")" in
+                              # A failed run is reported below, not retried: it
+                              # can be a real lock failure.
+                              success | failed) ;;
+                              active) SETTLED=0 ;;
+                              cancelled)
+                                  SETTLED=0
+                                  # A dispatched run takes a few seconds to appear
+                                  # in the list; wait before treating it as lost.
+                                  if [ $((SECONDS - ${LASTTRY[$N]:--9999})) -ge 60 ]; then
+                                      MISSING="$MISSING $N"
+                                      LASTTRY[$N]=$SECONDS
+                                  fi
+                                  ;;
+                              *) SETTLED=0 ;;
+                          esac
                       done
-                      if [ "$ALLDONE" -eq 1 ]; then
+                      if [ "$SETTLED" -eq 1 ]; then
                           break
                       fi
                       if [ -n "$MISSING" ]; then
-                          echo "dispatching subjects without start marker:$MISSING"
+                          echo "dispatching subjects with no live or successful run:$MISSING"
                           for N in $MISSING; do
                               gh workflow run --repo "$GITHUB_REPOSITORY" test-shared-lock.yml --ref "$BED" -f subject="a$N"
                               sleep 5
                           done
                       fi
-                      sleep 30
+                      sleep 20
                   done
+                  echo "--- case A subject runs ---"
+                  printf '%s' "$RUNS" | jq -r '.[] | select(.displayTitle | startswith("test-shared-lock a")) | "\(.displayTitle) \(.databaseId) \(.status) \(.conclusion)"'
                   CONTENT=$(state)
                   FAILED=0
                   for N in 1 2 3; do
+                      if [ "$(subject_status "$RUNS" "$N")" != "success" ]; then
+                          echo "::error::case A subject a$N has no successful run"
+                          FAILED=1
+                      fi
                       if [ "$(count_marker start "$CONTENT" "$N")" -ne 1 ] || [ "$(count_marker end "$CONTENT" "$N")" -ne 1 ]; then
                           echo "::error::case A subject a$N never completed (missing or duplicated markers)"
                           FAILED=1
@@ -1439,6 +1551,7 @@ jobs:
     summary:
         permissions:
             contents: write # create and delete the lock branches of the tests
+            actions: write # cancel the dispatched runs a cancelled run leaves behind
         name: test-shared-lock
         needs:
             [
@@ -1460,17 +1573,50 @@ jobs:
             GH_TOKEN: ${{ github.token }}
             SUBJECT: ${{ inputs.subject }}
         steps:
+            # summary is always(), so this also runs when the outer run is cancelled
             - name: cleanup
               if: ${{ inputs.subject == '' }}
               run: |
-                  gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BED}" 2>/dev/null || true
-                  gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${STATE_BRANCH}" 2>/dev/null || true
-                  for k in queue-a queue-c-1 queue-c-2 queue-d slock-u1 slock-u2 slock-u3 slock-xref; do
-                      gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${KEY_PREFIX}${k}-branch-deploy-lock" 2>/dev/null || true
+                  stale_runs() {
+                      gh run list --repo "$GITHUB_REPOSITORY" --workflow=test-shared-lock.yml \
+                          --branch "$BED" --event workflow_dispatch --limit 50 --json databaseId,status \
+                          --jq '.[] | select(.status != "completed") | .databaseId' || true
+                      for wf in shared-lock.yml shared-unlock.yml; do
+                          gh run list --repo "$GITHUB_REPOSITORY" --workflow="$wf" \
+                              --event workflow_dispatch --limit 50 --json databaseId,status,headBranch \
+                              --jq '.[] | select(.status != "completed" and (.headBranch | startswith("expected-fail-ref-"))) | .databaseId' || true
+                      done
+                  }
+                  del() {
+                      gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/$1" > /dev/null 2>&1 || true
+                  }
+                  RUNS=$(stale_runs)
+                  for rid in $RUNS; do
+                      echo "cancelling leftover dispatched run $rid"
+                      gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${rid}/cancel" > /dev/null 2>&1 || true
                   done
-                  for r in expected-fail-ref-u1 expected-fail-ref-u2 expected-fail-ref-u3 expected-fail-ref-xa expected-fail-ref-xb; do
-                      gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${r}" 2>/dev/null || true
+                  if [ -n "$RUNS" ]; then
+                      for _ in $(seq 1 30); do
+                          [ -z "$(stale_runs)" ] && break
+                          sleep 10
+                      done
+                  fi
+                  del "$BED"
+                  del "$STATE_BRANCH"
+                  del "hotfix/slock-t5-branch-deploy-lock"
+                  for k in slock-t1 slock-t2 slock-t3 slock-t6 slock-u1 slock-u2 slock-u3 slock-xref glock-t7 queue-a queue-c-1 queue-c-2 queue-d; do
+                      del "${KEY_PREFIX}${k}-branch-deploy-lock"
                   done
+                  for s in t1 t3 t6 qd u1 u2 u3 xa xb; do
+                      del "expected-fail-ref-${s}"
+                  done
+                  # global-branch-deploy-lock is a real lock name: delete it only while it holds t7's seed
+                  GLOBAL_REASON=$(gh api -H "Accept: application/vnd.github.raw" \
+                      "repos/${GITHUB_REPOSITORY}/contents/lock.json?ref=global-branch-deploy-lock" 2>/dev/null \
+                      | jq -r '.reason // empty' 2>/dev/null || true)
+                  if [ "$GLOBAL_REASON" = "owner:global-foreign" ]; then
+                      del "global-branch-deploy-lock"
+                  fi
             - name: report
               env:
                   NEEDS: ${{ toJson(needs) }}
