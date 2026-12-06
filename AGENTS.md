@@ -148,3 +148,19 @@ Workflow details (release pipeline, semantic-release): `docs/reference/workflows
 
 1. Try direct question first (fastest)
 2. Use agent only for complex multi-file exploration/refactoring
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown under `.tracker/` (committed), never `.scratch/`; GitHub Issues on `wislertt/zerv` only when I ask for it. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
