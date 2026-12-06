@@ -38,6 +38,7 @@ env:
     HARNESS_SRC: .github/fixtures/zerv-sandbox/zerv-lock-contract.yml
     HARNESS_PATH: .github/workflows/zerv-lock-contract.yml
     HARNESS_REF: zerv-ci/lock-contract
+    PROBE_LOCK: contract-probe-branch-deploy-lock
     # the PR merge commit often fails to resolve from the sandbox repo, so pin the PR head
     CONTRACT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -55,11 +56,37 @@ jobs:
         permissions:
             contents: write # kept from the original grant; the steps push with ZERV_SANDBOX_REPO_TOKEN
         runs-on: ubuntu-latest
-        # index wait (5 min) + startup_failure retries (~10 min) + completion poll (30 min)
-        timeout-minutes: 50
+        # index wait (5 min) + startup_failure retries (~10 min) + completion poll (30 min) + sandbox resets (2x3 min)
+        timeout-minutes: 56
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # The sandbox run outlives a cancelled outer run; with the probe lock left held, c1 fails fast.
+            - name: reset-sandbox
+              env:
+                  GH_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
+              run: |
+                  if [ -z "$GH_TOKEN" ]; then
+                      echo "::warning::ZERV_SANDBOX_REPO_TOKEN secret is not set; sandbox reset skipped"
+                      exit 0
+                  fi
+                  stale_runs() {
+                      gh run list --repo "$FIXTURES_REPO" --workflow="$WORKFLOW" --limit 50 \
+                          --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' || true
+                  }
+                  RUNS=$(stale_runs)
+                  for rid in $RUNS; do
+                      echo "cancelling sandbox contract run $rid"
+                      gh api -X POST "repos/${FIXTURES_REPO}/actions/runs/${rid}/cancel" > /dev/null 2>&1 || true
+                  done
+                  if [ -n "$RUNS" ]; then
+                      for _ in $(seq 1 18); do
+                          [ -z "$(stale_runs)" ] && break
+                          sleep 10
+                      done
+                  fi
+                  gh api -X DELETE "repos/${FIXTURES_REPO}/git/refs/heads/${PROBE_LOCK}" > /dev/null 2>&1 || true
 
             - name: ensure-harness-branch
               id: harness
@@ -202,3 +229,30 @@ jobs:
                       echo "::error::sandbox lock contract failed (conclusion: ${conc:-timeout}). Run: ${RUN_URL}"
                       exit 1
                   done
+
+            # always() runs this on cancel too, so the dispatched run stops and releases the probe lock
+            - name: cleanup-sandbox
+              if: ${{ always() }}
+              env:
+                  GH_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
+              run: |
+                  if [ -z "$GH_TOKEN" ]; then
+                      echo "::warning::ZERV_SANDBOX_REPO_TOKEN secret is not set; sandbox reset skipped"
+                      exit 0
+                  fi
+                  stale_runs() {
+                      gh run list --repo "$FIXTURES_REPO" --workflow="$WORKFLOW" --limit 50 \
+                          --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' || true
+                  }
+                  RUNS=$(stale_runs)
+                  for rid in $RUNS; do
+                      echo "cancelling sandbox contract run $rid"
+                      gh api -X POST "repos/${FIXTURES_REPO}/actions/runs/${rid}/cancel" > /dev/null 2>&1 || true
+                  done
+                  if [ -n "$RUNS" ]; then
+                      for _ in $(seq 1 18); do
+                          [ -z "$(stale_runs)" ] && break
+                          sleep 10
+                      done
+                  fi
+                  gh api -X DELETE "repos/${FIXTURES_REPO}/git/refs/heads/${PROBE_LOCK}" > /dev/null 2>&1 || true
