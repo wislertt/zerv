@@ -3,7 +3,7 @@ from typing import Annotated
 import typer
 from bake import Bakebook, command, console
 
-from scripts.codegen import generate
+from scripts.codegen import GENERATED_FILES, generate
 
 
 class CodegenMixin(Bakebook):
@@ -17,13 +17,16 @@ class CodegenMixin(Bakebook):
         describe = self.ctx.run(
             "cargo run --quiet -- describe-args", capture_output=True, stream=False
         )
-        outputs = generate(describe.stdout)
-        for path, content in outputs.items():
-            path.write_text(content, encoding="utf-8", newline="\n")
+        if self.ctx.dry_run:
+            for path in GENERATED_FILES:
+                console.echo(f"Would write {path.as_posix()}", highlight=False)
+        else:
+            for path, content in generate(describe.stdout).items():
+                path.write_text(content, encoding="utf-8", newline="\n")
 
-        paths = " ".join(str(path) for path in outputs)
-        python_paths = " ".join(str(path) for path in outputs if path.suffix == ".py")
-        ts_paths = " ".join(str(path) for path in outputs if path.suffix == ".ts")
+        paths = " ".join(str(path) for path in GENERATED_FILES)
+        python_paths = " ".join(str(path) for path in GENERATED_FILES if path.suffix == ".py")
+        ts_paths = " ".join(str(path) for path in GENERATED_FILES if path.suffix == ".ts")
         self.ctx.run(f"uv run ruff check --fix --quiet {python_paths}")
         self.ctx.run(f"uv run ruff format --quiet {python_paths}")
         self.ctx.run(f"oxfmt {ts_paths}")

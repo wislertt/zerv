@@ -8,10 +8,11 @@ from typing import Annotated, Any
 import typer
 from bake import Context, command, console
 from bakelib import BaseLibSpace, params
-from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
-from bakelib.spaces.rust.crates import CratesPublisher
 
 from bakelib_next import BunSpace, PythonSpace, RustSpace
+from bakelib_next.spaces.lib.publisher import echo_would_remove
+from bakelib_next.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
+from bakelib_next.spaces.rust.crates import CratesPublisher
 
 DIST = "dist"
 SYMLINK_ZERV_TO_VENV_BIN = (
@@ -48,7 +49,7 @@ def _build_wheel(ctx: Context, target: str | None, project_dir: str) -> None:
     cmd, env = _wheel_build_command(target, project_dir)
     ctx.run(cmd, env=env, cwd=project_dir)
 
-    if target and "-linux-" in target:
+    if target and "-linux-" in target and not ctx.dry_run:
         _check_wheel_glibc(target)
 
 
@@ -191,8 +192,14 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
             ),
         ] = None,
     ):
-        shutil.rmtree(DIST, ignore_errors=True)
+        if self.ctx.dry_run:
+            echo_would_remove(DIST)
+        else:
+            shutil.rmtree(DIST, ignore_errors=True)
         _build_wheel(self.ctx, target, self.python_project_dir)
+        if self.ctx.dry_run:
+            console.echo(f"Would extract the zerv binary from the wheel into {DIST}/")
+            return None
         return _extract_wheel_binary()
 
     def _get_version(self) -> str:
@@ -208,5 +215,9 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
         PyPIPublisher._pre_publish_setup(self.ctx)  # removes dist
 
         for p in Path(self.python_project_dir, "src").glob("*.data"):
-            if p.is_dir():
+            if not p.is_dir():
+                continue
+            if self.ctx.dry_run:
+                echo_would_remove(p)
+            else:
                 shutil.rmtree(p)

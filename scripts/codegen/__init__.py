@@ -13,8 +13,9 @@ from scripts.codegen.ts_emitter import emit_ts
 
 PYTHON_MODULE = Path("python/src/zerv/_generated.py")
 TS_MODULE = Path("nodejs/src/generated.ts")
+GENERATED_FILES = (PYTHON_MODULE, TS_MODULE)
 
 
 def generate(describe_args_json: str) -> dict[Path, str]:
     model = load_model(describe_args_json)
-    return {PYTHON_MODULE: emit_python(model), TS_MODULE: emit_ts(model)}
+    return dict(zip(GENERATED_FILES, (emit_python(model), emit_ts(model)), strict=True))

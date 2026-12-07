@@ -52,6 +52,23 @@ class TestVersion:
         with context(chdir=manifests):
             assert root_bakefile.MyBakebook()._version == "1.2.3"
 
+    def test_dry_run_leaves_every_manifest_unchanged(
+        self, root_bakefile: ModuleType, manifests: Path
+    ) -> None:
+        paths = ("rust/Cargo.toml", "python/pyproject.toml", "nodejs/package.json")
+        before = {path: (manifests / path).read_text() for path in paths}
+
+        with context(chdir=manifests, dry_run=True):
+            root_bakefile.MyBakebook().version("9.9.9")
+
+        assert {path: (manifests / path).read_text() for path in paths} == before
+
+    def test_sets_every_manifest(self, root_bakefile: ModuleType, manifests: Path) -> None:
+        with context(chdir=manifests):
+            root_bakefile.MyBakebook().version("9.9.9")
+
+            assert root_bakefile.MyBakebook()._version == "9.9.9"
+
     def test_npm_package_at_another_version_fails(
         self, root_bakefile: ModuleType, manifests: Path
     ) -> None:
