@@ -94,16 +94,8 @@ mod tests {
             .with_directory(&fixture.path().to_string_lossy())
             .build();
 
-        // Process the git source
         let result = process_git_source(fixture.path(), &args);
-
-        // Should succeed and return a ZervDraft object
-        assert!(
-            result.is_ok(),
-            "process_git_source should succeed for basic git repo"
-        );
-
-        let draft = result.unwrap();
+        let draft = result.expect("basic git repo processes");
 
         // Verify basic structure
         assert!(draft.vars.major.is_some(), "Should have major version");
@@ -145,6 +137,18 @@ mod tests {
         };
         let base = resolve_untagged_base(&vcs_data, &overrides(tag_version, fallback));
         assert_eq!(base, Ok(expected.to_string()));
+    }
+
+    #[test]
+    fn test_resolve_untagged_base_fallback_logs_at_debug() {
+        let vcs_data = VcsData {
+            distance: 3,
+            unparsed_tag_count: 1,
+            ..Default::default()
+        };
+        let _guard = tracing::subscriber::set_default(tracing_subscriber::registry());
+        let base = resolve_untagged_base(&vcs_data, &overrides(None, Some("0.1.0")));
+        assert_eq!(base, Ok("0.1.0".to_string()));
     }
 
     #[rstest]

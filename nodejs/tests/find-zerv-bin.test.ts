@@ -10,6 +10,15 @@ import { envWithoutZervBin, fakePlatformPackageRoot } from "./helpers.ts"
 
 const PRINT_ZERV_BIN = 'import { findZervBin } from "zerv-version"; console.log(findZervBin())'
 
+const PRINT_ZERV_BIN_ERROR = `
+const { findZervBin } = await import("zerv-version")
+try {
+    findZervBin()
+} catch (error) {
+    console.log(error.kind)
+}
+`
+
 const UNSUPPORTED_PLATFORM_ERROR = `
 Object.defineProperty(process, "platform", { value: "aix" })
 const { findZervBin } = await import("zerv-version")
@@ -83,6 +92,16 @@ describe("findZervBin", () => {
         ).trim()
         assert.ok(resolved.startsWith(root), `${resolved} is not under ${root}`)
         assert.equal(basename(resolved), `zerv${EXE}`)
+    })
+
+    test("an installed platform package without its binary is not used", () => {
+        const root = fakePlatformPackageRoot()
+        const output = execFileSync(
+            process.execPath,
+            ["--input-type=module", "--eval", PRINT_ZERV_BIN_ERROR],
+            { env: envWithoutZervBin({ NODE_PATH: root }), encoding: "utf8" }
+        ).trim()
+        assert.equal(output, "BinaryNotFound")
     })
 
     test("unsupported platform without ZERV_BIN asks for ZERV_BIN", () => {

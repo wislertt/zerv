@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::time::{
     SystemTime,
     UNIX_EPOCH,
@@ -210,6 +211,12 @@ impl GitRepoFixture {
             .map_err(|e| format!("git {args:?} failed in {}: {e}", self.path().display()).into())
     }
 
+    /// Make a depth-1 clone named `name` inside the repository and return its path
+    pub fn shallow_clone(&self, name: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
+        self.execute_git(&["clone", "--no-local", "--depth", "1", ".", name])?;
+        Ok(self.path().join(name))
+    }
+
     /// Checkout to a specific commit (preserves commit history)
     pub fn checkout(self, commit: &str) -> Self {
         self.git_impl
@@ -345,13 +352,10 @@ mod tests {
 
         let fixture = GitRepoFixture::untagged().expect("Failed to create untagged fixture");
 
-        let count = fixture
-            .execute_git(&["rev-list", "--count", "HEAD"])
-            .expect("Failed to count commits");
+        let count_args = ["rev-list", "--count", "HEAD"];
+        let count = fixture.execute_git(&count_args).expect("count commits");
         assert_eq!(count.trim(), "3");
-        let tags = fixture
-            .execute_git(&["tag", "-l"])
-            .expect("Failed to list tags");
+        let tags = fixture.execute_git(&["tag", "-l"]).expect("list tags");
         assert_eq!(tags.trim(), "");
     }
 

@@ -14,11 +14,11 @@ use crate::schema::schema_preset_names::{
     CALVER_PRESETS,
     STANDARD_PRESETS,
 };
+use crate::utils::constants::pre_release_labels::OVERRIDE_LABELS;
 use crate::utils::constants::{
     arg_ids,
     commands,
     formats,
-    pre_release_labels,
 };
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -169,9 +169,7 @@ fn validated_values(cmd_name: &str, arg_id: &str) -> Option<Vec<&'static str>> {
     match (cmd_name, arg_id) {
         (commands::VERSION, arg_ids::SCHEMA) => Some([STANDARD_PRESETS, CALVER_PRESETS].concat()),
         (commands::FLOW, arg_ids::SCHEMA) => Some(STANDARD_PRESETS.to_vec()),
-        (commands::VERSION, arg_ids::PRE_RELEASE_LABEL) => {
-            Some(pre_release_labels::OVERRIDE_LABELS.to_vec())
-        }
+        (commands::VERSION, arg_ids::PRE_RELEASE_LABEL) => Some(OVERRIDE_LABELS.to_vec()),
         (commands::CHECK, arg_ids::FORMAT) => Some(formats::CHECK_FORMATS.to_vec()),
         _ => None,
     }

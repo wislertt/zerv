@@ -25,7 +25,15 @@ use crate::utils::constants::{
 
 pub fn run_with_args<W: Write>(
     args: Vec<String>,
+    writer: W,
+) -> Result<(), Box<dyn std::error::Error>> {
+    run_with_stdin(args, writer, extract_stdin_once)
+}
+
+fn run_with_stdin<W: Write>(
+    args: Vec<String>,
     mut writer: W,
+    read_stdin: impl FnOnce() -> Result<Option<String>, Box<dyn std::error::Error>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Hand-parse to retain ArgMatches — the merge layer reads value_source to
     // tell CLI flags from clap defaults.
@@ -45,7 +53,7 @@ pub fn run_with_args<W: Write>(
     let Some(command) = cli.command else {
         return Err(Box::new(NoSubcommand));
     };
-    let stdin_content = extract_stdin_once()?;
+    let stdin_content = read_stdin()?;
     let output = run_command(command, &matches, stdin_content.as_deref())?;
     writeln!(writer, "{output}")?;
     Ok(())
@@ -103,10 +111,7 @@ pub fn run() -> i32 {
             return clap_err.exit_code();
         }
         if json_errors {
-            let (kind, message) = match e.downcast_ref::<ZervError>() {
-                Some(zerv_err) => (zerv_err.kind(), zerv_err.to_string()),
-                None => (ZervErrorKind::Io.into(), e.to_string()),
-            };
+            let (kind, message) = json_error_fields(e.as_ref());
             eprintln!("{}", json_error_line(kind, &message));
         } else {
             eprintln!("Error: {e}");
@@ -114,6 +119,13 @@ pub fn run() -> i32 {
         return 1;
     }
     0
+}
+
+fn json_error_fields(e: &(dyn std::error::Error + 'static)) -> (&'static str, String) {
+    match e.downcast_ref::<ZervError>() {
+        Some(zerv_err) => (zerv_err.kind(), zerv_err.to_string()),
+        None => (ZervErrorKind::Io.into(), e.to_string()),
+    }
 }
 
 fn json_error_line(kind: &str, message: &str) -> serde_json::Value {
@@ -127,8 +139,15 @@ mod tests {
     fn run(args: Vec<&str>) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         let mut buf = Vec::new();
         let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
-        run_with_args(args, &mut buf)?;
+        run_without_stdin(args, &mut buf)?;
         Ok(buf)
+    }
+
+    fn run_without_stdin<W: Write>(
+        args: Vec<String>,
+        writer: W,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        run_with_stdin(args, writer, || Ok(None))
     }
 
     #[test]
@@ -201,7 +220,7 @@ mod tests {
         .map(|s| s.to_string())
         .collect();
         let mut buf = Vec::new();
-        run_with_args(args, &mut buf).expect("version --source none must succeed");
+        run_without_stdin(args, &mut buf).expect("version --source none must succeed");
         assert_eq!(
             String::from_utf8(buf).unwrap().trim(),
             "v1",
@@ -230,11 +249,31 @@ mod tests {
         .map(|s| s.to_string())
         .collect();
         let mut buf = Vec::new();
-        run_with_args(args, &mut buf).expect("flow --source none must succeed");
+        run_without_stdin(args, &mut buf).expect("flow --source none must succeed");
         assert!(
             !buf.is_empty(),
             "flow must emit output after the merge layer applies"
         );
+    }
+
+    mod json_error_fields {
+        use super::*;
+
+        #[test]
+        fn zerv_error_keeps_its_kind() {
+            let err = ZervError::InvalidPreReleaseLabel("gamma".to_string());
+            let (kind, message) = json_error_fields(&err);
+            assert_eq!(kind, err.kind());
+            assert_eq!(message, "Invalid pre-release label: gamma");
+        }
+
+        #[test]
+        fn other_errors_are_io() {
+            let err = std::io::Error::other("stdin closed");
+            let (kind, message) = json_error_fields(&err);
+            assert_eq!(kind, <&str>::from(ZervErrorKind::Io));
+            assert_eq!(message, "stdin closed");
+        }
     }
 
     mod run_exit_code {
@@ -246,14 +285,14 @@ mod tests {
                 .iter()
                 .map(|s| s.to_string())
                 .collect();
-            let result = run_with_args(args, Vec::new());
+            let result = run_without_stdin(args, Vec::new());
             assert!(result.is_ok());
         }
 
         #[test]
         fn no_subcommand_returns_two() {
             let args: Vec<String> = vec!["zerv".to_string()];
-            let result = run_with_args(args, Vec::new());
+            let result = run_without_stdin(args, Vec::new());
             assert!(result.is_err());
             assert!(result.unwrap_err().downcast_ref::<NoSubcommand>().is_some());
         }

@@ -375,14 +375,9 @@ mod shallow {
             .expect("Failed to create tagged origin fixture")
             .commit("second")
             .commit("third");
-        origin
-            .git_impl
-            .execute_git(
-                &origin.test_dir,
-                &["clone", "--no-local", "--depth", "1", ".", "shallow"],
-            )
+        let clone = origin
+            .shallow_clone("shallow")
             .expect("Failed to make a depth-1 clone");
-        let clone = origin.path().join("shallow");
         (origin, clone)
     }
 

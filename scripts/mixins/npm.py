@@ -25,12 +25,23 @@ console.log(JSON.stringify({
 """
 
 
-def _prefix_lcov_paths(lcov: Path, package: Path) -> None:
+def _normalize_lcov(lcov: Path, package: Path) -> None:
     # node writes paths relative to the package; Codecov needs them relative to the repo root
-    lines = [
-        f"SF:{(package / line[3:]).as_posix()}" if line.startswith("SF:") else line
-        for line in lcov.read_text().splitlines()
-    ]
+    lines: list[str] = []
+    shebang = dropped = False
+    for line in lcov.read_text().splitlines():
+        if line.startswith("SF:"):
+            source = package / line[3:]
+            shebang = source.read_text().startswith("#!")
+            dropped = False
+            line = f"SF:{source.as_posix()}"
+        elif shebang and line == "DA:1,0":
+            # V8 reports a shebang line as unexecuted code
+            dropped = True
+            continue
+        elif dropped and line.startswith("LF:"):
+            line = f"LF:{int(line[3:]) - 1}"
+        lines.append(line)
     lcov.write_text("\n".join(lines) + "\n")
 
 
@@ -59,7 +70,7 @@ class NpmMixin(BunSpace):
         lcov.parent.mkdir(parents=True, exist_ok=True)
         self._node_run("bun run test:coverage", env={"ZERV_BIN": str(_debug_zerv_bin())})
         if not self.ctx.dry_run:
-            _prefix_lcov_paths(lcov, Path(self.node_project_dir))
+            _normalize_lcov(lcov, Path(self.node_project_dir))
 
     @command(help="Pack zerv-version with the host platform package, install both, run the bin")
     def smoke_js(self):

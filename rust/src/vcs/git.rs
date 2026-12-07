@@ -262,13 +262,7 @@ impl GitVcs {
     }
 
     fn count_commits_from_head(&self) -> Result<u32> {
-        let output = self.run_git_command(&["rev-list", "--count", "HEAD"])?;
-        output.parse::<u32>().map_err(|e| {
-            ZervError::CommandFailed(format!(
-                "Failed to parse commit count from 'git rev-list --count HEAD' \
-                 output '{output}': {e}"
-            ))
-        })
+        parse_commit_count(&self.run_git_command(&["rev-list", "--count", "HEAD"])?)
     }
 
     fn count_reachable_tags(&self) -> Result<usize> {
@@ -278,6 +272,14 @@ impl GitVcs {
             .filter(|line| !line.trim().is_empty())
             .count())
     }
+}
+
+fn parse_commit_count(output: &str) -> Result<u32> {
+    output.parse::<u32>().map_err(|e| {
+        ZervError::CommandFailed(format!(
+            "Failed to parse commit count from 'git rev-list --count HEAD' output '{output}': {e}"
+        ))
+    })
 }
 
 impl Vcs for GitVcs {
@@ -464,11 +466,33 @@ mod tests {
             "Tag version should be None for commit without tags. Got: {:?}. Check if tags were created unexpectedly.",
             data.tag_version
         );
-        assert_eq!(
-            data.distance, 1,
-            "With no tag, distance counts every commit reachable from HEAD (one here). Got: {}.",
-            data.distance
-        );
+        assert_eq!(data.distance, 1, "counts every commit from HEAD");
+    }
+
+    #[test]
+    fn test_get_vcs_data_detects_shallow_clone() {
+        if !should_run_docker_tests() {
+            return;
+        }
+        let origin = GitRepoFixture::with_distance("v1.0.0", 1).expect("origin");
+        let clone = origin.shallow_clone("shallow").expect("depth-1 clone");
+        let git_vcs = GitVcs::new(&clone).expect("clone is a git repo");
+        let data = git_vcs.get_vcs_data("auto").expect("vcs data");
+        assert!(data.is_shallow, "a depth-1 clone is shallow");
+        assert_eq!(data.tag_version, None, "the clone cuts the tag off");
+    }
+
+    #[test]
+    fn test_parse_commit_count_reads_a_number() {
+        assert_eq!(parse_commit_count("42"), Ok(42));
+    }
+
+    #[test]
+    fn test_parse_commit_count_rejects_non_numeric_output() {
+        let err = parse_commit_count("forty-two").expect_err("non-numeric output must fail");
+        let expected = "Failed to parse commit count from 'git rev-list --count HEAD' output \
+                        'forty-two': invalid digit found in string";
+        assert_eq!(err, ZervError::CommandFailed(expected.to_string()));
     }
 
     #[test]

@@ -29,7 +29,7 @@ export function label(value: unknown): string {
  * A `node_modules`-style directory holding the host's platform package, with `binary` copied
  * in as its zerv executable. Put it on `NODE_PATH` so `zerv-version` resolves it.
  */
-export function fakePlatformPackageRoot(binary: string): string {
+export function fakePlatformPackageRoot(binary?: string): string {
     const target = platformTarget(process.platform, process.arch, hostLibc())
     if (target === undefined) {
         throw new Error(`no platform package for ${process.platform}-${process.arch}`)
@@ -41,7 +41,9 @@ export function fakePlatformPackageRoot(binary: string): string {
         join(packageDir, "package.json"),
         JSON.stringify({ name: target.packageName, version: "0.0.0" })
     )
-    copyFileSync(binary, join(packageDir, target.binary))
+    if (binary !== undefined) {
+        copyFileSync(binary, join(packageDir, target.binary))
+    }
     return root
 }
 
