@@ -5,6 +5,7 @@ bakelib rather than hooked live in `bakelib_next._compat`.
 """
 
 from bakelib_next.spaces.node import BunSpace
+from bakelib_next.spaces.python import PythonSpace
 from bakelib_next.spaces.rust import RustSpace
 
-__all__ = ["BunSpace", "RustSpace"]
+__all__ = ["BunSpace", "PythonSpace", "RustSpace"]

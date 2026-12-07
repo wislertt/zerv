@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.python.utils import symlink_zerv_to_venv_bin as _symlink_zerv_to_venv_bin
+from tests.utils import symlink_zerv_to_venv_bin as _symlink_zerv_to_venv_bin
 
 
 @pytest.fixture(scope="session", autouse=True)

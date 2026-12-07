@@ -3,6 +3,8 @@ from __future__ import annotations
 import pytest
 from zerv import version
 
+from tests.utils import REPO_ROOT
+
 
 @pytest.mark.parametrize(
     "kwargs",
@@ -12,7 +14,7 @@ from zerv import version
         # Input options
         {"source": "git"},
         {"input_format": "semver"},
-        {"repo_path": "."},
+        {"repo_path": str(REPO_ROOT)},
         # Output options
         {"output_format": "semver"},
         {"output_template": "{version}"},

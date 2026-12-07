@@ -126,7 +126,7 @@ rust/tests/
 Ported examples keep pointing at the test that already covers them (`flow/docs/`,
 `version/docs/`, …). Only examples introduced by a docs-site page get a new test in
 `rust/tests/integration_tests/docs/`, mirroring the site's page structure. Python API examples
-are tested under `tests/python/`.
+are tested under `python/tests/`.
 
 ### Naming Conventions
 

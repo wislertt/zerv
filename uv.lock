@@ -8,6 +8,10 @@ resolution-markers = [
 ]
 
 [manifest]
+members = [
+    "zerv-dev",
+    "zerv-version",
+]
 constraints = [{ name = "ziglang", specifier = "<0.17" }]
 
 [[package]]
@@ -1378,9 +1382,9 @@ wheels = [
 ]
 
 [[package]]
-name = "zerv-version"
+name = "zerv-dev"
 version = "0.0.0"
-source = { editable = "." }
+source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
@@ -1395,6 +1399,7 @@ dev = [
     { name = "pytest-cov" },
     { name = "tenacity" },
     { name = "toml-sort" },
+    { name = "zerv-version" },
 ]
 
 [package.metadata]
@@ -1412,7 +1417,13 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.0.0" },
     { name = "tenacity", specifier = ">=9.1.2" },
     { name = "toml-sort", specifier = ">=0.24.3" },
+    { name = "zerv-version", editable = "python" },
 ]
+
+[[package]]
+name = "zerv-version"
+version = "0.0.0"
+source = { editable = "python" }
 
 [[package]]
 name = "ziglang"

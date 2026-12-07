@@ -1,31 +1,9 @@
 [project]
-name = "zerv-version"
-version = "0.0.0" # Use git tag
-description = "Dynamic versioning from git. Every commit gets its version. Keep semantic-release on main. Let zerv prerelease every other branch."
-readme = "README.md"
+name = "zerv-dev"
+version = "0.0.0"
+description = "Not published: the environment for zerv's bakefile tooling and the uv workspace root."
 requires-python = ">=3.11"
-license = "Apache-2.0"
-keywords = ["cli", "git", "semver", "versioning"]
-classifiers = [
-  "Development Status :: 5 - Production/Stable",
-  "Intended Audience :: Developers",
-  "License :: OSI Approved :: Apache Software License",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
-  "Programming Language :: Python :: 3.15",
-  "Programming Language :: Rust",
-  "Topic :: Software Development :: Version Control"
-]
-
-[project.urls]
-Changelog = "https://github.com/wislertt/zerv/releases"
-Documentation = "https://zerv.wisl.dev"
-Homepage = "https://zerv.wisl.dev"
-Issues = "https://github.com/wislertt/zerv/issues"
-Repository = "https://github.com/wislertt/zerv"
+classifiers = ["Private :: Do Not Upload"]
 
 [dependency-groups]
 dev = [
@@ -39,37 +17,19 @@ dev = [
   "pytest-cov>=7.0.0",
   "pytest>=9.0.2",
   "tenacity>=9.1.2", # bakefile[lib]
-  "toml-sort>=0.24.3"
-]
-
-[build-system]
-requires = ["maturin>=1.0,<2.0"]
-build-backend = "maturin"
-
-[tool.coverage.run]
-omit = [
-  "python/zerv/__main__.py"
+  "toml-sort>=0.24.3",
+  "zerv-version"
 ]
 
 [tool.deptry]
 known_first_party = ["bakelib_next", "gen_wordmark", "scripts", "zerv"]
-extend_exclude = ["bakefile.py", "bakelib_next", "scripts/mixins"]
+extend_exclude = ["bakefile.py", "bakelib_next", "python", "scripts/mixins"]
 
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]
 
 [tool.deptry.per_rule_ignores]
 DEP004 = ["fontTools"]
-
-[tool.maturin]
-bindings = "bin"
-manifest-path = "rust/Cargo.toml"
-module-name = "zerv"
-python-source = "python"
-include = [
-  { path = "python/zerv/**/*.py", format = ["wheel"] },
-  { path = "python/zerv/py.typed", format = ["wheel"] }
-]
 
 [tool.ruff]
 line-length = 100
@@ -96,6 +56,7 @@ select = [
 # maturin[zig] only needs it for optional cross builds.
 # TODO(2027-01): recheck ziglang PyPI for restored Windows wheels and remove this constraint.
 constraint-dependencies = ["ziglang<0.17"]
+package = false
 
 [[tool.uv.index]]
 name = "test-pypi"
@@ -103,10 +64,15 @@ url = "https://test.pypi.org/simple/"
 publish-url = "https://test.pypi.org/legacy/"
 explicit = true
 
+[tool.uv.sources]
+zerv-version = { workspace = true }
+
+[tool.uv.workspace]
+members = ["python"]
+
 # Debug bakefile
 # =============================================
-# # Debug
-# [tool.uv.sources]
+# # Debug: add one of these under [tool.uv.sources]
 # bakefile = {path = "../bakefile", editable = true}
 # bakefile = {index = "test-pypi"}
 # =============================================

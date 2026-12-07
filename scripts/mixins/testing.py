@@ -2,11 +2,12 @@ from typing import Annotated
 
 import typer
 from bake import command
-from bakelib import PythonSpace, params
+from bakelib import params
 
-from bakelib_next import RustSpace
+from bakelib_next import PythonSpace, RustSpace
 from scripts.mixins.npm import NpmMixin
-from tests.python.utils import symlink_zerv_to_venv_bin
+
+ROOT_TESTS = "tests"
 
 
 class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
@@ -63,17 +64,14 @@ class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
         ] = False,
         durations: params.DurationsOption = None,
     ):
+        # the package tests' conftest links the freshly built binary into the venv
         if build:
-            self.ctx.run("maturin develop")
-            if not self.ctx.dry_run:
-                symlink_zerv_to_venv_bin()
-        tests_path = ["tests/python", "tests/unit"]
-        coverage_path = "python/zerv"
-        self._test(
-            tests_paths=tests_path,
-            coverage_path=coverage_path,
-            durations=durations,
-        )
+            self._python_run("maturin develop")
+        self._test(tests_paths="tests", coverage_path="src/zerv", durations=durations)
+        root_tests = f"uv run pytest {ROOT_TESTS}"
+        if durations is not None:
+            root_tests += f" --durations={durations}"
+        self.ctx.run(root_tests)
 
     def test(
         self,

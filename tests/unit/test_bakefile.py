@@ -29,6 +29,10 @@ def manifests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "rust").mkdir()
     (tmp_path / "rust" / "Cargo.toml").write_text('[package]\nname = "zerv"\nversion = "1.2.3"\n')
     (tmp_path / "pyproject.toml").write_text(
+        '[tool.uv]\npackage = false\n\n[tool.uv.workspace]\nmembers = ["python"]\n'
+    )
+    (tmp_path / "python").mkdir()
+    (tmp_path / "python" / "pyproject.toml").write_text(
         '[project]\nname = "zerv-version"\nversion = "1.2.3"\nrequires-python = ">=3.11"\n'
     )
     (tmp_path / "nodejs").mkdir()

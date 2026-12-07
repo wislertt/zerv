@@ -530,7 +530,7 @@ rust-project.json
 # (editable) more entries below
 .vscode/*
 *.profraw
-python/*.data/
+python/src/*.data/
 
 # macOS debug symbol directories
 *.dSYM/

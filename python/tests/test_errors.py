@@ -4,7 +4,7 @@ import pytest
 import zerv
 from zerv import ZervError, check, flow, render, version
 
-from tests.python.utils import git_repo_without_tags
+from tests.utils import git_repo_without_tags
 
 
 def test_zerv_error_is_exported():

@@ -7,16 +7,28 @@ from typing import Annotated, Any
 
 import typer
 from bake import Context, command, console
-from bakelib import BaseLibSpace, PythonSpace, params
+from bakelib import BaseLibSpace, params
 from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 
-from bakelib_next import BunSpace, RustSpace
-from tests.python.utils import symlink_zerv_to_venv_bin
+from bakelib_next import BunSpace, PythonSpace, RustSpace
+
+DIST = "dist"
+SYMLINK_ZERV_TO_VENV_BIN = (
+    'uv run --no-sync python -c "from tests.utils import symlink_zerv_to_venv_bin; '
+    'symlink_zerv_to_venv_bin()"'
+)
 
 
-def _wheel_build_command(target: str | None) -> tuple[str, dict[str, str] | None]:
-    cmd = "maturin build --release --strip --out dist/"
+def _dist_from(project_dir: str) -> str:
+    # maturin runs in the package folder, but the wheels and sdist land in the root's dist/
+    return f"{Path(os.path.relpath(DIST, project_dir)).as_posix()}/"
+
+
+def _wheel_build_command(
+    target: str | None, project_dir: str = "."
+) -> tuple[str, dict[str, str] | None]:
+    cmd = f"maturin build --release --strip --out {_dist_from(project_dir)}"
     env: dict[str, str] | None = None
 
     if target:
@@ -32,16 +44,16 @@ def _wheel_build_command(target: str | None) -> tuple[str, dict[str, str] | None
     return cmd, env
 
 
-def _build_wheel(ctx: Context, target: str | None) -> None:
-    cmd, env = _wheel_build_command(target)
-    ctx.run(cmd, env=env)
+def _build_wheel(ctx: Context, target: str | None, project_dir: str) -> None:
+    cmd, env = _wheel_build_command(target, project_dir)
+    ctx.run(cmd, env=env, cwd=project_dir)
 
     if target and "-linux-" in target:
         _check_wheel_glibc(target)
 
 
 def _extract_wheel_binary() -> Path:
-    wheels = list(Path("dist").glob("*.whl"))
+    wheels = list(Path(DIST).glob("*.whl"))
     if len(wheels) != 1:
         console.error(f"Expected exactly one wheel in dist/, found: {[w.name for w in wheels]}")
         raise typer.Exit(1)
@@ -55,7 +67,7 @@ def _extract_wheel_binary() -> Path:
         if len(bins) != 1:
             console.error(f"Expected one bundled binary in {wheels[0].name}, found: {bins}")
             raise typer.Exit(1)
-        binary_path = Path("dist") / Path(bins[0]).name
+        binary_path = Path(DIST) / Path(bins[0]).name
         binary_path.write_bytes(zf.read(bins[0]))
 
     binary_path.chmod(0o755)
@@ -65,7 +77,7 @@ def _extract_wheel_binary() -> Path:
 
 def _check_wheel_glibc(target: str | None) -> None:
     """maturin tags the wheel from --compatibility, not the binary's symbols; enforce the claim."""
-    wheels = list(Path("dist").glob("*.whl"))
+    wheels = list(Path(DIST).glob("*.whl"))
     if len(wheels) != 1:
         console.error(f"Expected exactly one wheel in dist/, found: {[w.name for w in wheels]}")
         raise typer.Exit(1)
@@ -114,13 +126,14 @@ class PyPIPublisher(_PyPIPublisher):
     """Custom PyPI publisher for zerv that uses maturin instead of uv build."""
 
     _target: str | None = None
+    _project_dir: str = "."
 
     def _build_for_publish(self, ctx: Context) -> None:
-        _build_wheel(ctx, self._target)
+        _build_wheel(ctx, self._target, self._project_dir)
 
         # One designated leg also ships the sdist so non-matrix platforms have a fallback
         if self._target == "x86_64-unknown-linux-gnu":
-            ctx.run("maturin sdist --out dist/")
+            ctx.run(f"maturin sdist --out {_dist_from(self._project_dir)}", cwd=self._project_dir)
 
 
 class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
@@ -149,6 +162,7 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
         if registry in PyPIPublisher.valid_registries:
             publisher = PyPIPublisher(registry)
             publisher._target = self._target
+            publisher._project_dir = self.python_project_dir
             return publisher
         if registry in CratesPublisher.valid_registries:
             return CratesPublisher(registry)
@@ -188,8 +202,8 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
             ),
         ] = None,
     ):
-        shutil.rmtree("dist", ignore_errors=True)
-        _build_wheel(self.ctx, target)
+        shutil.rmtree(DIST, ignore_errors=True)
+        _build_wheel(self.ctx, target, self.python_project_dir)
         return _extract_wheel_binary()
 
     def _get_version(self) -> str:
@@ -198,15 +212,14 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
     def _pre_publish_setup(self) -> None:
         """Custom pre-publish setup for zerv - handles both Rust and Python."""
         # zerv uses itself for versioning in _version_bump_context, so build and symlink it first
-        self.ctx.run("maturin develop")
-        if not self.ctx.dry_run:
-            symlink_zerv_to_venv_bin()
+        self._python_run("maturin develop")
+        self._python_run(SYMLINK_ZERV_TO_VENV_BIN)
 
         # Call BOTH publishers' setup (zerv is multi-lang)
         CratesPublisher._pre_publish_setup(self.ctx)  # removes target/package
         PyPIPublisher._pre_publish_setup(self.ctx)  # removes dist
 
         # maturin
-        for p in Path("python").glob("*.data"):
+        for p in Path(self.python_project_dir, "src").glob("*.data"):
             if p.is_dir():
                 shutil.rmtree(p)

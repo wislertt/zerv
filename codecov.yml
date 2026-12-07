@@ -13,6 +13,7 @@ coverage:
         - "rust/src/main.rs"
         - "rust/tests/"
         - "tests/"
+        - "python/tests/"
         - "target/"
         - ".dev/"
         - "scripts/"

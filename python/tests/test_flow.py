@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from zerv import ZervError, flow
 
-from tests.python.utils import git_repo_without_tags
+from tests.utils import REPO_ROOT, git_repo_without_tags
 
 
 @pytest.mark.parametrize(
@@ -12,7 +12,7 @@ from tests.python.utils import git_repo_without_tags
         # Basic
         {},
         # Input options
-        {"repo_path": "."},
+        {"repo_path": str(REPO_ROOT)},
         {"source": "git"},
         {"verbose": True},
         {"input_format": "semver"},

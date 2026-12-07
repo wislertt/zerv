@@ -4,6 +4,7 @@ Each copy names the bakelib version it came from and what it changes. Upstream, 
 in the original method and the copy here is deleted.
 """
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -12,8 +13,12 @@ from typing import Any
 import typer
 import zerv
 from bake import CmdType, StrOrNoneCompletedProcess, console, style
+from bake._params import VerboseBoolOption
+from bake.ui.logger import strip_ansi
+from bakelib._params import DurationsOption
 from bakelib.spaces.node.space import LOCKFILES, PACKAGE_JSON
 from bakelib.spaces.node.space import BaseNodeSpace as _BaseNodeSpace
+from bakelib.spaces.python.space import PythonSpace as _PythonSpace
 from bakelib.spaces.rust.space import RustSpace as _RustSpace
 
 
@@ -85,6 +90,104 @@ class RustSpaceCompat(_RustSpace):
             f"{cargo_toml.as_posix()}: update [bold cyan]{self._package_name}[/bold cyan] "
             f"version {original_version} => {version}",
             highlight=False,
+        )
+
+
+class PythonSpaceCompat(_PythonSpace):
+    def _python_run(self, cmd: str, **kwargs: Any) -> StrOrNoneCompletedProcess:
+        raise NotImplementedError
+
+    def _python_tests_path(self, name: str) -> Path:
+        raise NotImplementedError
+
+    def _uv_version_command(self, value: str) -> str:
+        raise NotImplementedError
+
+    # copied from bakelib 0.0.96 PythonSpace._test; changes: runs pytest in the project dir
+    def _test(
+        self,
+        *,
+        tests_paths: str | list[str],
+        verbose: bool = False,
+        coverage_report: bool = True,
+        coverage_path: str = "src",
+        markers: str | None = None,
+        extra_args: str = "",
+        parallel: bool = False,
+        durations: int | None = None,
+    ) -> None:
+        paths = tests_paths if isinstance(tests_paths, str) else " ".join(tests_paths)
+
+        cmd = f"uv run pytest {paths}"
+
+        if coverage_report:
+            cmd += (
+                f" --cov={coverage_path} --cov-report=html"
+                " --cov-report=term-missing --cov-report=xml"
+            )
+
+        if parallel and importlib.util.find_spec("xdist") is not None:
+            cmd += " -n auto"
+
+        if verbose:
+            cmd += " -s -v"
+
+        if markers:
+            cmd += f' -m "{markers}"'
+
+        if durations is not None:
+            cmd += f" --durations={durations}"
+
+        if extra_args:
+            cmd += f" {extra_args}"
+
+        self._python_run(cmd)
+
+    # copied from bakelib 0.0.96 PythonSpace.test_integration, test and test_all; changes: look
+    # for the tests folders in the project dir
+    def test_integration(
+        self,
+        verbose: VerboseBoolOption = False,
+    ) -> None:
+        integration_tests_path = "tests/integration/"
+        if self._python_tests_path(integration_tests_path).exists():
+            self._test(tests_paths=integration_tests_path, verbose=verbose)
+        else:
+            self._command_not_available("test_integration")
+
+    def test(self, durations: DurationsOption = None) -> None:
+        unit_tests_path = "tests/unit/"
+        tests_path = (
+            unit_tests_path if self._python_tests_path(unit_tests_path).exists() else "tests/"
+        )
+        self._test(tests_paths=tests_path, durations=durations)
+
+    def test_all(self) -> None:
+        if self._python_tests_path("tests/unit/").exists():
+            self._test(tests_paths="tests/")
+        else:
+            self._command_not_available("test_all")
+
+    # copied from bakelib 0.0.96 PythonSpace._uv_version; changes: reads the project dir's
+    # pyproject.toml
+    def _uv_version(self) -> tuple[str, str]:
+        result = self._python_run(
+            "uv version",
+            stream=False,
+            dry_run=False,
+            echo=False,
+            capture_output=True,
+            clean_capture_output=False,
+        )
+        package_name, version = strip_ansi((result.stdout or "").strip()).split()
+        return package_name, version
+
+    # copied from bakelib 0.0.96 PythonSpace._set_version; changes: sets the project dir's
+    # version without syncing a workspace member alone
+    def _set_version(self, value: str) -> None:
+        super(_PythonSpace, self)._set_version(value)
+        self._python_run(
+            self._uv_version_command(zerv.render(version=value, output_format="pep440"))
         )
 
 

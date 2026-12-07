@@ -5,23 +5,25 @@ import subprocess
 import sys
 from pathlib import Path
 
+# `repo_path` (-C) looks for .git in that folder only, and the tests run from python/
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
 
 def find_zerv_bin_from_target() -> Path:
     """Find the zerv binary in target/release or target/debug."""
-    project_root = Path(__file__).parent.parent.parent
 
     binary_name = "zerv.exe" if sys.platform == "win32" else "zerv"
 
     for path in [
-        project_root / "target" / "release" / binary_name,
-        project_root / "target" / "debug" / binary_name,
+        REPO_ROOT / "target" / "release" / binary_name,
+        REPO_ROOT / "target" / "debug" / binary_name,
     ]:
         if path.exists() and path.is_file():
             return path
 
     raise FileNotFoundError(
         f"Could not find zerv binary (searched for '{binary_name}'). Searched in: "
-        f"{project_root / 'target' / 'release'}, {project_root / 'target' / 'debug'}"
+        f"{REPO_ROOT / 'target' / 'release'}, {REPO_ROOT / 'target' / 'debug'}"
     )
 
 

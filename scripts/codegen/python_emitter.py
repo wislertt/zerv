@@ -1,4 +1,4 @@
-"""Emit the Python wrapper module (`python/zerv/_generated.py`) from the model."""
+"""Emit the Python wrapper module (`python/src/zerv/_generated.py`) from the model."""
 
 from __future__ import annotations
 
