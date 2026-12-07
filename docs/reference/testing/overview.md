@@ -7,7 +7,7 @@
 
 ## Configuration
 
-Centralized config in `rust/src/config.rs`:
+Centralized config in `rust/src/config/env.rs`:
 
 - Loads environment variables (`ZERV_TEST_NATIVE_GIT`, `ZERV_TEST_DOCKER`)
 - Single source of truth for environment configuration
