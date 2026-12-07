@@ -144,7 +144,7 @@ mod plain_mode {
 mod kind_docs {
     use super::*;
 
-    const DOC_PATH: &str = "docs/site/cli/zerv.mdx";
+    const DOC_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/site/cli/zerv.mdx");
     const SECTION: &str = "## Error kinds";
     const WRAPPER_ONLY_KINDS: &[&str] = &["BinaryNotFound"];
 

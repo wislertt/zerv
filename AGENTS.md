@@ -6,6 +6,8 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 Zerv is a dynamic versioning CLI tool written in Rust that generates versions for any commit from git and other version control systems. It supports multiple version formats (SemVer, PEP440, CalVer) and is designed for CI/CD builds.
 
+The crate lives in `rust/` (`rust/src/`, `rust/tests/`); the root `Cargo.toml` is a virtual workspace, and `Cargo.lock`, `target/` and the toolchain, rustfmt and clippy configs stay at the root. Run cargo and `bake` from the root.
+
 ---
 
 ## 🎯 Critical Rules (Quick Reference)
@@ -20,7 +22,7 @@ Zerv is a dynamic versioning CLI tool written in Rust that generates versions fo
 5. ✅ **Never reuse Git implementations** across different directories
 6. ✅ **Include detailed error context** in all error messages
 7. ✅ **NO useless comments** - only comment when code cannot explain itself
-8. ✅ **Check existing utilities** in `src/test_utils/` before creating new ones
+8. ✅ **Check existing utilities** in `rust/src/test_utils/` before creating new ones
 9. ✅ **Place `use` statements at top of file/module** - never inside functions
 10. ✅ **Use `mod` blocks for test organization** - not comment dividers
 11. ✅ **Use `bake test` for testing** - never create ad-hoc Git repositories or manual test scripts
@@ -88,7 +90,7 @@ Input → VCS Detection → Version Parsing → Transformation → Format Output
 ### Reference Comment Format
 
 ```html
-<!-- Corresponding test: tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_documentation_examples -->
+<!-- Corresponding test: rust/tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_documentation_examples -->
 ```
 
 **Detailed docs-maintenance guidelines** (read before large docs edits or releases): `docs/reference/documentation-maintenance.md`
@@ -104,7 +106,7 @@ Input → VCS Detection → Version Parsing → Transformation → Format Output
 - **Docker tests**: Always use `should_run_docker_tests()` gating
 - **CRITICAL**: For Git-related tests, **ALWAYS use `ZERV_TEST_NATIVE_GIT=false ZERV_TEST_DOCKER=true`**
 - **Integration tests**: Prefer `TestCommand::run_with_stdin()` (90% of cases)
-- **Docs-site examples**: Tests for `.mdx` page examples live in `tests/integration_tests/docs/`; README-ported examples keep their existing `flow/docs/`, `version/docs/` tests
+- **Docs-site examples**: Tests for `.mdx` page examples live in `rust/tests/integration_tests/docs/`; README-ported examples keep their existing `flow/docs/`, `version/docs/` tests
 
 ### Test Cadence (avoid slow full runs)
 

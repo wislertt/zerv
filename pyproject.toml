@@ -63,6 +63,7 @@ DEP004 = ["fontTools"]
 
 [tool.maturin]
 bindings = "bin"
+manifest-path = "rust/Cargo.toml"
 module-name = "zerv"
 python-source = "python"
 include = [

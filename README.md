@@ -73,7 +73,7 @@ zerv flow
 # → 1.0.1-alpha.17015.post.1.dev.1764382150+feature.dirty.work.1.g54c499a (on dirty feature branch)
 ```
 
-<!-- Corresponding test: tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_documentation_examples -->
+<!-- Corresponding test: rust/tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_documentation_examples -->
 
 Fan one ZERV RON payload out to every format your pipelines need in the [quickstart](https://zerv.wisl.dev/getting-started/quickstart).
 

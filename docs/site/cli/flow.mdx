@@ -60,7 +60,7 @@ zerv flow --schema standard-context
 # → 1.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24 (dirty feature branch - test case 20)
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/schema_variants.rs:test_schema_variants_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/schema_variants.rs:test_schema_variants_documentation_examples */}
 
 ## Branch rules
 
@@ -78,7 +78,7 @@ generation.
 ]
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/branch_rules.rs:test_beta_wildcard_default_branch_rules */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/branch_rules.rs:test_beta_wildcard_default_branch_rules */}
 
 **Pattern matching**:
 
@@ -108,8 +108,8 @@ zerv flow --branch-rules '[
 # → 1.0.1-alpha.20460.post.1+feature.new.feature.1.g1d2e3f4 (feature branch - test case 7)
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_documentation_examples */}
-{/* Corresponding test: tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_custom_rules */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_custom_rules */}
 
 **Configuration**:
 
@@ -175,7 +175,7 @@ zerv flow --post-mode commit                     # Set distance calculation meth
 # → 1.0.1-alpha.17003.post.1+feature.post.mode.1.g1d2e3f4
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/override_controls.rs:test_individual_override_options */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_individual_override_options */}
 
 **Untagged repositories**: `--fallback-tag-version` counts from the given version when git
 finds no tag, with distance as every commit reachable from `HEAD` (see
@@ -187,7 +187,7 @@ zerv flow --fallback-tag-version 1.0.0 --schema standard-base-prerelease-post
 # → 1.0.1-alpha.14467.post.3
 ```
 
-{/* Corresponding test: tests/integration_tests/docs/fallback_tag_version.rs:test_fallback_tag_version_cli_examples */}
+{/* Corresponding test: rust/tests/integration_tests/docs/fallback_tag_version.rs:test_fallback_tag_version_cli_examples */}
 
 **Combined usage**:
 
@@ -213,7 +213,7 @@ zerv flow --tag-version "v1.5.0-rc.1" --bumped-commit-hash "f4a8b9c" --major 1 -
 # → 1.6.0-alpha.11178.post.2+dev.branch.2.f4a8b9c
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_documentation_examples */}
 
 ## Input and output
 

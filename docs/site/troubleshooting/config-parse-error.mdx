@@ -21,7 +21,7 @@ A top-level key that belongs to a section, or does not exist at all:
 bump_minor = true
 ```
 
-{/* Corresponding test: tests/integration_tests/config_file/mod.rs:unknown_field_errors_loud */}
+{/* Corresponding test: rust/tests/integration_tests/config_file/mod.rs:unknown_field_errors_loud */}
 
 Broken TOML syntax fails the same way, with the error naming `zerv.toml`:
 
@@ -30,7 +30,7 @@ Broken TOML syntax fails the same way, with the error naming `zerv.toml`:
 not = valid = toml
 ```
 
-{/* Corresponding test: tests/integration_tests/config_file/mod.rs:malformed_config_errors_loud */}
+{/* Corresponding test: rust/tests/integration_tests/config_file/mod.rs:malformed_config_errors_loud */}
 
 ## Fix
 

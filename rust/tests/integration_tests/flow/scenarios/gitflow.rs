@@ -13,7 +13,7 @@ use zerv::test_utils::should_run_docker_tests;
 use crate::flow::scenarios::FlowIntegrationTestScenario;
 
 /// Test GitFlow development flow - exactly matching the unit test structure
-/// Converted from src/cli/flow/pipeline.rs::test_gitflow_development_flow()
+/// Converted from rust/src/cli/flow/pipeline.rs::test_gitflow_development_flow()
 #[test]
 fn test_gitflow_development_flow() {
     test_info!("Starting GitFlow development flow test (exactly matching Mermaid diagram)");

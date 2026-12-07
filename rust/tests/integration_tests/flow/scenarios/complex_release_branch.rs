@@ -10,7 +10,7 @@ use zerv::test_utils::should_run_docker_tests;
 use crate::flow::scenarios::FlowIntegrationTestScenario;
 
 /// Test complex release branch abandonment scenario - exactly matching the unit test structure
-/// Converted from src/cli/flow/pipeline.rs::test_complex_release_branch_abandonment()
+/// Converted from rust/src/cli/flow/pipeline.rs::test_complex_release_branch_abandonment()
 #[test]
 fn test_complex_release_branch_abandonment() {
     test_info!("Starting complex release branch abandonment test");

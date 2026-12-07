@@ -18,7 +18,7 @@ zerv version --source git
 # Error: VCS not found: Not in a git repository (--source git)
 ```
 
-{/* Corresponding test: tests/integration_tests/version/main/sources/git.rs:test_git_source_not_a_git_repo */}
+{/* Corresponding test: rust/tests/integration_tests/version/main/sources/git.rs:test_git_source_not_a_git_repo */}
 
 ## Fix
 
@@ -30,6 +30,6 @@ zerv version --source git
 zerv version --source none --tag-version 1.2.3 --distance 5
 ```
 
-{/* Corresponding test: tests/integration_tests/version/main/sources/none.rs:test_none_source_with_distance */}
+{/* Corresponding test: rust/tests/integration_tests/version/main/sources/none.rs:test_none_source_with_distance */}
 
 Not this error? Every fix lives on [zerv errors and troubleshooting](/troubleshooting).

@@ -21,7 +21,7 @@ zerv version --source git
 # Error: No version tags are reachable from HEAD
 ```
 
-{/* Corresponding test: tests/integration_tests/version/main/sources/git.rs:test_git_source_no_tag_version */}
+{/* Corresponding test: rust/tests/integration_tests/version/main/sources/git.rs:test_git_source_no_tag_version */}
 
 ## Fix
 
@@ -63,10 +63,10 @@ zerv version --source git
   # Error: Shallow repository: no version tag is reachable from HEAD, ... fetch-depth: 0 ...
   ```
 
-{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_create_first_tag */}
-{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_fallback_tag_version */}
-{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_seed_tag_version */}
-{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_shallow_clone */}
+{/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_create_first_tag */}
+{/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_fallback_tag_version */}
+{/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_seed_tag_version */}
+{/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_shallow_clone */}
 
 See the [version CLI](/cli/version) for every override that can stand in for VCS-detected
 values. Not this error? Every fix lives on

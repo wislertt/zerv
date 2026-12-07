@@ -4,7 +4,7 @@ on:
     workflow_call:
         inputs:
             version:
-                description: "Version to set in Cargo.toml (e.g., '1.0.0'). If not provided, version update is skipped"
+                description: "Version to set in rust/Cargo.toml (e.g., '1.0.0'). If not provided, version update is skipped"
                 type: string
                 required: false
             tag:

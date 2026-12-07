@@ -1,5 +1,5 @@
 // Test utilities for flow scenario integration tests
-// Reuses utilities from src/cli/flow/test_utils.rs
+// Reuses utilities from rust/src/cli/flow/test_utils.rs
 
 use std::path::PathBuf;
 use std::{

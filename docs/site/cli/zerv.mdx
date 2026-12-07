@@ -71,7 +71,7 @@ zerv render 1.2.3 --output-prefix release-
 
 These examples ship in `zerv --help` output.
 
-{/* Corresponding test: tests/integration_tests/help_flags.rs:test_main_help_contains_examples */}
+{/* Corresponding test: rust/tests/integration_tests/help_flags.rs:test_main_help_contains_examples */}
 
 ## Machine-readable errors
 
@@ -85,7 +85,7 @@ $ ZERV_ERROR_FORMAT=json zerv version --source git    # outside a git repository
 {"kind":"VcsNotFound","message":"VCS not found: Not in a git repository (--source git)"}
 ```
 
-{/* Corresponding test: tests/integration_tests/error_format.rs:test_vcs_not_found */}
+{/* Corresponding test: rust/tests/integration_tests/error_format.rs:test_vcs_not_found */}
 
 `message` is the same text as the plain output and may change between releases. Match on
 `kind` instead. Command-line usage errors from argument parsing (an unknown flag, a missing
@@ -126,7 +126,7 @@ zerv binary. In the same situation the Python package's `find_zerv_bin` raises
 | `Regex`                  | A regular expression error                                      |
 | `BinaryNotFound`         | JavaScript package only: no zerv binary was found               |
 
-{/* Corresponding test: tests/integration_tests/error_format.rs:test_every_kind_is_documented */}
+{/* Corresponding test: rust/tests/integration_tests/error_format.rs:test_every_kind_is_documented */}
 
 ## AI-friendly docs
 

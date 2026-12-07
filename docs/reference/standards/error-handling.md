@@ -32,5 +32,5 @@ return Err(ZervError::Io(io::Error::new(io::ErrorKind::Other, "failed")));
 Each `ZervError` variant name is its `kind` (`ZervError::kind()`, derived by strum through `ZervErrorKind`, so new variants are covered automatically). With `ZERV_ERROR_FORMAT=json` the CLI writes `{"kind": ..., "message": ...}` to stderr, and the Python wrapper raises `zerv.ZervError` with that `kind`.
 
 - Renaming or removing a variant is a breaking change for the wrappers.
-- Adding a variant needs a row in the `## Error kinds` table of `docs/site/cli/zerv.mdx`. `tests/integration_tests/error_format.rs:test_every_kind_is_documented` fails until it is there.
+- Adding a variant needs a row in the `## Error kinds` table of `docs/site/cli/zerv.mdx`. `rust/tests/integration_tests/error_format.rs:test_every_kind_is_documented` fails until it is there.
 - Clap usage errors are reported as `InvalidArgument`. Any other non-`ZervError` reaching the CLI exit path (stdin or stdout IO) is reported as `Io`.

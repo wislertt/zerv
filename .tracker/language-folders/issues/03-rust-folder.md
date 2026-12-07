@@ -6,15 +6,20 @@ This ticket also adds `bakelib_next` (Staging package, mirroring bakelib's paths
 
 **Blocked by:** 02 (bakefile.py composes zerv mixins)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `cargo build`, `cargo test` and `cargo run -- --version` work from the root
-- [ ] `cargo package --list` shows only the allowlisted files, and a check fails if anything else appears
-- [ ] `bake version` agrees across the crate and the wheel
-- [ ] A fixture Bakebook over a virtual Cargo workspace with a member lints, tests, reads and sets the version, and generates CI with the right cache paths and hash keys
-- [ ] A Space with no project dir set behaves as before (regression test)
-- [ ] `bakelib_next` tests live in the root tests folder, laid out like bakefile's bakelib unit tests
-- [ ] No stale references to the old Rust paths outside the tracker archive
-- [ ] `bake -c lint test` and `bake codegen --check` pass
+- [x] `cargo build`, `cargo test` and `cargo run -- --version` work from the root
+- [x] `cargo package --list` shows only the allowlisted files, and a check fails if anything else appears
+- [x] `bake version` agrees across the crate and the wheel
+- [x] A fixture Bakebook over a virtual Cargo workspace with a member lints, tests, reads and sets the version, and generates CI with the right cache paths and hash keys
+- [x] A Space with no project dir set behaves as before (regression test)
+- [x] `bakelib_next` tests live in the root tests folder, laid out like bakefile's bakelib unit tests
+- [x] No stale references to the old Rust paths outside the tracker archive
+- [x] `bake -c lint test` and `bake codegen --check` pass
 
 ## Comments
+
+- 2026-12-07: The crate is in `rust/` (`git mv` of `src/`, `tests/integration_tests/`, `tests/integration.rs`, `Cargo.toml`); the root `Cargo.toml` is a virtual workspace (`members = ["rust"]`). `rust/Cargo.toml` keeps the version (not inherited), `readme = "../README.md"`, `rust/LICENSE` is a symlink, and `include` is the allowlist. The `crate-files` lint step (`scripts/mixins/crate.py`, `CrateMixin`) runs `cargo package --list` in `rust/` and fails on anything else. Integration tests now spawn `env!("CARGO_BIN_EXE_zerv")` (the old `CARGO_MANIFEST_DIR/target` lookup would fall back to `cargo run` per test), and the docs-table test reads `CARGO_MANIFEST_DIR/../docs/...`. Integration tests run with cwd `rust/`. maturin finds the crate through `manifest-path = "rust/Cargo.toml"` in the root `pyproject.toml`; the sdist builds a wheel. `cargo publish --dry-run` and `cargo tarpaulin --features test-utils` work from the root as before; tarpaulin's excludes and codecov/sonar now name `rust/`.
+- `bakelib_next` additions: `spaces/base/_lint.py` (`_LintSpace._command_lint_step(..., cwd=)`), `utils/project_dir.py` (`in_project_dir`, `project_cwd`, `find_up` for lockfile, `target/`, `.venv`), and `RustSpace.rust_project_dir` (a `ClassVar`, like bakelib's other Space settings, so a bakebook sets it without an annotation) with `_rust_run`, member-manifest reads, inherited `version.workspace = true` read and written in the workspace root's `[workspace.package]`, lint/`cargo update` in the folder, and CI cache path/key found by walking up. The copied version setter in `_compat.py` now writes whichever manifest holds the version. Tests: `tests/unit/bakelib_next/{spaces/base,spaces/rust,utils}/`, plus `tests/unit/scripts/mixins/test_crate.py`. bakelib's RustSpace has no `test` command, so the fixture covers lint, update, version and CI hooks; zerv's `test-rust` still runs tarpaulin from the root.
+- For 05/06: `python_project_dir`/`node_project_dir` can reuse `bakelib_next.utils` and the `cwd=` lint helper. `tests/` now holds only `__init__.py`, `python/` and `unit/`; `sonar.tests` lists `rust/tests,tests` until the Python tests move. The `uv run` warning about `VIRTUAL_ENV` pointing at the main checkout's `.venv` is harmless noise in worktrees.
+- `vcs::tests::test_find_vcs_root_relative_paths` resolved a bare `..` against the test's cwd; with cwd now `rust/`, `..` is the repo root, so the test now builds its `..` paths inside temp dirs.

@@ -37,7 +37,7 @@ let v = zerv::version(zerv::VersionOptions {
 assert_eq!(v, "1.0.0");
 ```
 
-{/* Corresponding test: tests/integration_tests/docs/rust_api.rs:test_rust_api_page_version_from_repo_example */}
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_version_from_repo_example */}
 
 Without git, pass the version facts directly with `source: "none"`:
 
@@ -53,7 +53,7 @@ let v = zerv::version(zerv::VersionOptions {
 assert_eq!(v, "1.2.3+main.3.abc1234");
 ```
 
-{/* Corresponding test: tests/integration_tests/docs/rust_api.rs:test_rust_api_page_version_without_git_example */}
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_version_without_git_example */}
 
 ## flow
 
@@ -72,7 +72,7 @@ let v = zerv::flow(zerv::FlowOptions {
 assert_eq!(v, "1.0.1-alpha.15096.post.2");
 ```
 
-{/* Corresponding test: tests/integration_tests/docs/rust_api.rs:test_rust_api_page_flow_example */}
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_flow_example */}
 
 ## check
 
@@ -91,7 +91,7 @@ assert_eq!(
 );
 ```
 
-{/* Corresponding test: tests/integration_tests/docs/rust_api.rs:test_rust_api_page_check_example */}
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_check_example */}
 
 ## render
 
@@ -106,7 +106,7 @@ let v = zerv::render(zerv::RenderOptions {
 assert_eq!(v, "1.2.3a1");
 ```
 
-{/* Corresponding test: tests/integration_tests/docs/rust_api.rs:test_rust_api_page_render_example */}
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_render_example */}
 
 ## Errors
 
@@ -126,4 +126,4 @@ assert_eq!(err.kind(), "InvalidVersion");
 assert_eq!(err.to_string(), "Invalid version: invalid - Invalid SemVer format");
 ```
 
-{/* Corresponding test: tests/integration_tests/docs/rust_api.rs:test_rust_api_page_error_example */}
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_error_example */}

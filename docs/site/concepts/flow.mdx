@@ -183,7 +183,7 @@ gitGraph
 - **Nested branches**: `feature-3` branches from `feature-2` with independent versioning
 - **Clean releases**: main branch maintains semantic versions on merges
 
-{/* Corresponding test: tests/integration_tests/flow/scenarios/trunk_based.rs:test_trunk_based_development_flow */}
+{/* Corresponding test: rust/tests/integration_tests/flow/scenarios/trunk_based.rs:test_trunk_based_development_flow */}
 
 ### GitFlow
 
@@ -260,7 +260,7 @@ gitGraph
 - **Hotfix flow**: emergency fixes from main with proper version propagation
 - **Branch synchronization**: develop branch syncs with main releases
 
-{/* Corresponding test: tests/integration_tests/flow/scenarios/gitflow.rs:test_gitflow_development_flow */}
+{/* Corresponding test: rust/tests/integration_tests/flow/scenarios/gitflow.rs:test_gitflow_development_flow */}
 
 ### Complex release management
 
@@ -324,7 +324,7 @@ gitGraph
 - **Clean main branch**: main only receives versions from successfully merged releases,
   maintaining clean semantic versioning
 
-{/* Corresponding test: tests/integration_tests/flow/scenarios/complex_release_branch.rs:test_complex_release_branch_abandonment */}
+{/* Corresponding test: rust/tests/integration_tests/flow/scenarios/complex_release_branch.rs:test_complex_release_branch_abandonment */}
 
 ## Where to go next
 

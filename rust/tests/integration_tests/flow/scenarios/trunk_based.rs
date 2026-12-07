@@ -17,7 +17,7 @@ use zerv::version::zerv::PreReleaseLabel;
 use crate::flow::scenarios::FlowIntegrationTestScenario;
 
 /// Test trunk-based development flow - exactly matching the unit test structure
-/// Converted from src/cli/flow/pipeline.rs::test_trunk_based_development_flow()
+/// Converted from rust/src/cli/flow/pipeline.rs::test_trunk_based_development_flow()
 #[test]
 fn test_trunk_based_development_flow() {
     test_info!("Starting trunk-based development flow test (exactly matching Mermaid diagram)");

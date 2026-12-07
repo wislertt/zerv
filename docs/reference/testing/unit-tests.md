@@ -85,7 +85,7 @@ fn test_example() {
 
 ## Docker Flaky Test Troubleshooting
 
-If you encounter flaky Docker-related Git test failures, check the retry logic at `src/test_utils/git/docker.rs:208-227`.
+If you encounter flaky Docker-related Git test failures, check the retry logic at `rust/src/test_utils/git/docker.rs:208-227`.
 
 **Common transient error patterns** (should auto-retry):
 

@@ -241,13 +241,15 @@ mod tests {
         let sub_dir = temp_dir.path().join("subdir");
         fs::create_dir(&sub_dir).unwrap();
 
-        // Test with relative path ".." from subdir with depth limit 0 - should fail
-        let result = find_vcs_root_with_limit(Path::new(".."), Some(0));
-        // This should fail because we're not in a git repo when starting from current dir
-        assert!(result.is_err());
+        let result = find_vcs_root_with_limit(&sub_dir.join(".."), Some(0));
+        assert!(result.is_ok());
 
-        // Test with relative path "." with depth limit 0 - should work if we're in a git repo
-        // But this test might be flaky depending on where it runs, so we'll test the logic differently
+        // a bare ".." would resolve against the test's cwd, which sits inside this repo
+        let plain_dir = TempDir::new().unwrap();
+        let nested = plain_dir.path().join("nested");
+        fs::create_dir(&nested).unwrap();
+        let result = find_vcs_root_with_limit(&nested.join(".."), Some(0));
+        assert!(result.is_err());
     }
 
     #[test]

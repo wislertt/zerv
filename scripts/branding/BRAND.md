@@ -53,7 +53,7 @@ Two versions, one voice. Locked 2026-08-20 (screens v30–v31, category survey: 
 Dynamic versioning from git. Every commit gets its version.
 ```
 
-**Metadata** (`Cargo.toml`/`pyproject.toml` description, GitHub About):
+**Metadata** (`rust/Cargo.toml`/`pyproject.toml` description, GitHub About):
 
 ```
 Dynamic versioning from git. Every commit gets its version. Keep semantic-release on main. Let zerv prerelease every other branch.

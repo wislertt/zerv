@@ -25,7 +25,7 @@ broken links with `bake docs-check`.
 
 - Code examples must carry a `{/* Corresponding test: ... */}` comment and a
   backing test; see `docs/reference/documentation-maintenance.md` and
-  `tests/integration_tests/docs/`.
+  `rust/tests/integration_tests/docs/`.
 - Adding a page: create the `.mdx` file and register its path under
   `navigation.groups` in `docs.json`.
 - `skill.md` is hand-written and served at `/skill.md`; it overrides the
