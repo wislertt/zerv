@@ -1,15 +1,15 @@
 use rstest::rstest;
-use zerv::FlowOptions;
-use zerv::schema::schema_preset_names;
 use zerv::test_utils::{
     GitRepoFixture,
     should_run_docker_tests,
 };
-use zerv::utils::constants::{
-    formats,
-    post_modes,
-    pre_release_labels,
-    sources,
+use zerv::{
+    FlowOptions,
+    OutputFormat,
+    PostMode,
+    PreReleaseLabel,
+    Schema,
+    Source,
 };
 
 use crate::util::TestCommand;
@@ -19,12 +19,12 @@ use crate::util::TestCommand;
     "flow --source none --tag-version 1.0.0 --distance 2 --bumped-branch feature/login \
      --bumped-commit-hash abc1234 --schema standard-base-prerelease-post",
     FlowOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("1.0.0".to_string()),
         distance: Some(2),
         bumped_branch: Some("feature/login".to_string()),
         bumped_commit_hash: Some("abc1234".to_string()),
-        schema: Some(schema_preset_names::STANDARD_BASE_PRERELEASE_POST.to_string()),
+        schema: Some(Schema::StandardBasePrereleasePost),
         ..Default::default()
     }
 )]
@@ -32,14 +32,14 @@ use crate::util::TestCommand;
     "flow --source none --tag-version 1.0.0 --distance 3 --bumped-branch develop \
      --pre-release-label beta --pre-release-num 2 --post-mode commit --output-format pep440",
     FlowOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("1.0.0".to_string()),
         distance: Some(3),
         bumped_branch: Some("develop".to_string()),
-        pre_release_label: Some(pre_release_labels::BETA.to_string()),
+        pre_release_label: Some(PreReleaseLabel::Beta),
         pre_release_num: Some(2),
-        post_mode: Some(post_modes::COMMIT.to_string()),
-        output_format: Some(formats::PEP440.to_string()),
+        post_mode: Some(PostMode::Commit),
+        output_format: Some(OutputFormat::Pep440),
         ..Default::default()
     }
 )]
@@ -47,12 +47,12 @@ use crate::util::TestCommand;
     "flow --source none --tag-version 2.1.0 --distance 1 --bumped-branch feature/x \
      --hash-branch-len 3 --schema standard-base-prerelease",
     FlowOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("2.1.0".to_string()),
         distance: Some(1),
         bumped_branch: Some("feature/x".to_string()),
         hash_branch_len: Some(3),
-        schema: Some(schema_preset_names::STANDARD_BASE_PRERELEASE.to_string()),
+        schema: Some(Schema::StandardBasePrerelease),
         ..Default::default()
     }
 )]
@@ -72,9 +72,9 @@ fn flow_stdin_matches_cli() {
         TestCommand::run_with_stdin("flow --source stdin --schema standard-base", ron.clone());
 
     let actual = zerv::flow(FlowOptions {
-        source: Some(sources::STDIN.to_string()),
+        source: Some(Source::Stdin),
         stdin: Some(ron),
-        schema: Some(schema_preset_names::STANDARD_BASE.to_string()),
+        schema: Some(Schema::StandardBase),
         ..Default::default()
     })
     .expect("library flow must read the stdin option");
@@ -89,9 +89,9 @@ fn flow_error_matches_cli() {
     );
 
     let err = zerv::flow(FlowOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("1.0.0".to_string()),
-        schema: Some(schema_preset_names::STANDARD.to_string()),
+        schema: Some(Schema::Standard),
         schema_ron: Some("(core:[])".to_string()),
         ..Default::default()
     })
@@ -118,7 +118,7 @@ mod git {
             TestCommand::run(&format!("flow -C {dir} --schema standard-base-prerelease"));
         let actual = zerv::flow(FlowOptions {
             repo_path: Some(dir),
-            schema: Some(schema_preset_names::STANDARD_BASE_PRERELEASE.to_string()),
+            schema: Some(Schema::StandardBasePrerelease),
             ..Default::default()
         })
         .expect("library flow must read the git repo");
@@ -142,7 +142,7 @@ mod git {
         let actual = zerv::flow(FlowOptions {
             repo_path: Some(dir),
             fallback_tag_version: Some("0.0.0".to_string()),
-            schema: Some(schema_preset_names::STANDARD_BASE_PRERELEASE_POST.to_string()),
+            schema: Some(Schema::StandardBasePrereleasePost),
             ..Default::default()
         })
         .expect("library flow must count from the fallback in an untagged repo");

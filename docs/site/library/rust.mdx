@@ -17,13 +17,41 @@ cargo add zerv
 ## Options
 
 Each function has a matching options struct (`VersionOptions`, `FlowOptions`, `CheckOptions`,
-`RenderOptions`). Field names follow the long CLI flags in snake_case (`fallback_tag_version` is
+`RenderOptions`). `check` and `render` take the version string as their first argument, as in the
+Python and JavaScript packages. Field names follow the long CLI flags in snake_case
+(`fallback_tag_version` is
 [`--fallback-tag-version`](/troubleshooting/no-version-tags-reachable)), with two exceptions:
 `repo_path` maps to `--directory`, and `stdin` holds the Zerv RON that the CLI would read from
-standard input when `source` is `"stdin"`.
+standard input when `source` is `Source::Stdin`.
 
 Unset fields fall back to the CLI defaults and to any discovered `zerv.toml`. Always finish the
 struct with `..Default::default()`: new fields may be added in minor releases.
+
+Flags with a fixed set of values take an enum: `Source`, `InputFormat`, `OutputFormat`,
+`CheckFormat`, `PreReleaseLabel`, `PostMode` and `Schema`. A few variants are accepted by one
+command only (for example `PreReleaseLabel::None` by `version`, not `flow`); the others return
+`ZervError::InvalidArgument`, as the CLI does.
+
+Flags that also accept a template, such as `major` or `bump_minor`, take `Templated<T>`. Pass a
+plain value with `.into()`, or a template that zerv renders against the version being built:
+
+```rust
+use zerv::{Schema, Source, Templated, VersionOptions};
+
+let v = zerv::version(VersionOptions {
+    source: Some(Source::None),
+    tag_version: Some("1.2.3".to_string()),
+    major: Some(Templated::Template("{{ major + 1 }}".to_string())),
+    bump_minor: Some(1.into()),
+    schema: Some(Schema::StandardBase),
+    ..Default::default()
+})?;
+assert_eq!(v, "2.3.0");
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_templated_example */}
+
+`Some(1.into())` on a `bump_*` field is the same as the bare CLI flag (`--bump-minor`).
 
 ## version
 
@@ -39,11 +67,11 @@ assert_eq!(v, "1.0.0");
 
 {/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_version_from_repo_example */}
 
-Without git, pass the version facts directly with `source: "none"`:
+Without git, pass the version facts directly with `Source::None`:
 
 ```rust
 let v = zerv::version(zerv::VersionOptions {
-    source: Some("none".to_string()),
+    source: Some(zerv::Source::None),
     tag_version: Some("v1.2.3".to_string()),
     distance: Some(3),
     bumped_branch: Some("main".to_string()),
@@ -61,12 +89,12 @@ Get a branch-aware pre-release version, as [`zerv flow`](/cli/flow) does:
 
 ```rust
 let v = zerv::flow(zerv::FlowOptions {
-    source: Some("none".to_string()),
+    source: Some(zerv::Source::None),
     tag_version: Some("1.0.0".to_string()),
     distance: Some(2),
     bumped_branch: Some("feature/login".to_string()),
     bumped_commit_hash: Some("abc1234".to_string()),
-    schema: Some("standard-base-prerelease-post".to_string()),
+    schema: Some(zerv::Schema::StandardBasePrereleasePost),
     ..Default::default()
 })?;
 assert_eq!(v, "1.0.1-alpha.15096.post.2");
@@ -79,10 +107,7 @@ assert_eq!(v, "1.0.1-alpha.15096.post.2");
 Validate a version string. The result is the same report [`zerv check`](/cli/check) prints:
 
 ```rust
-let report = zerv::check(zerv::CheckOptions {
-    version: "1.2.3-rc.2".to_string(),
-    ..Default::default()
-})?;
+let report = zerv::check("1.2.3-rc.2", zerv::CheckOptions::default())?;
 assert_eq!(
     report,
     "Version: 1.2.3-rc.2\n\
@@ -98,9 +123,8 @@ assert_eq!(
 Convert a version between formats, as [`zerv render`](/cli/render) does:
 
 ```rust
-let v = zerv::render(zerv::RenderOptions {
-    version: "1.2.3-alpha.1".to_string(),
-    output_format: Some("pep440".to_string()),
+let v = zerv::render("1.2.3-alpha.1", zerv::RenderOptions {
+    output_format: Some(zerv::OutputFormat::Pep440),
     ..Default::default()
 })?;
 assert_eq!(v, "1.2.3a1");
@@ -116,9 +140,9 @@ case. `kind()` returns the variant name, the same stable `kind` the CLI writes w
 prefix:
 
 ```rust
-let err = zerv::check(zerv::CheckOptions {
-    version: "invalid".to_string(),
-    format: Some("semver".to_string()),
+let err = zerv::check("invalid", zerv::CheckOptions {
+    format: Some(zerv::CheckFormat::Semver),
+    ..Default::default()
 })
 .unwrap_err();
 assert!(matches!(err, zerv::ZervError::InvalidVersion(_)));
@@ -127,3 +151,11 @@ assert_eq!(err.to_string(), "Invalid version: invalid - Invalid SemVer format");
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_error_example */}
+
+## Logging
+
+zerv logs through [`tracing`](https://docs.rs/tracing). If your program installs a subscriber,
+zerv's events reach it like any other crate's. Set `verbose: true` on any options struct to get
+zerv's debug logs on standard error for that one call, as `--verbose` does on the CLI. It applies
+to the calling thread only and leaves your global subscriber unchanged. `RUST_LOG`, when set,
+picks the level instead.

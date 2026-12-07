@@ -16,8 +16,37 @@ use crate::config::EnvVars;
 /// 2. --verbose flag - enables debug level
 /// 3. Default - error level only (Rust standard)
 pub fn init_logging(verbose: bool) {
+    let _result = subscriber_builder(verbose).try_init();
+}
+
+/// Run `f` with zerv's stderr logging active for this thread only, as the
+/// library's `verbose` option. Unlike [`init_logging`], it leaves the global
+/// subscriber alone, so it never clashes with the caller's own `tracing` setup.
+pub fn with_scoped_logging<T>(verbose: bool, f: impl FnOnce() -> T) -> T {
+    if !verbose {
+        return f();
+    }
+    tracing::subscriber::with_default(subscriber_builder(verbose).finish(), f)
+}
+
+fn subscriber_builder(
+    verbose: bool,
+) -> fmt::SubscriberBuilder<
+    fmt::format::DefaultFields,
+    fmt::format::Format<fmt::format::Compact>,
+    EnvFilter,
+    fn() -> std::io::Stderr,
+> {
+    fmt()
+        .with_writer(std::io::stderr as fn() -> std::io::Stderr)
+        .with_env_filter(log_filter(verbose))
+        .with_target(false)
+        .compact()
+}
+
+fn log_filter(verbose: bool) -> EnvFilter {
     let config = crate::config::ZervRuntimeConfig::load().unwrap_or_default();
-    let filter = if config.should_force_rust_log_off() {
+    if config.should_force_rust_log_off() {
         // ZERV_FORCE_RUST_LOG_OFF is set to true/1 - force logging off for CI
         EnvFilter::new("off")
     } else if let Ok(rust_log) = std::env::var(EnvVars::RUST_LOG) {
@@ -26,14 +55,7 @@ pub fn init_logging(verbose: bool) {
         EnvFilter::new("zerv=debug")
     } else {
         EnvFilter::new("error")
-    };
-
-    let _result = fmt()
-        .with_writer(std::io::stderr)
-        .with_env_filter(filter)
-        .with_target(false)
-        .compact()
-        .try_init();
+    }
 }
 
 #[cfg(test)]

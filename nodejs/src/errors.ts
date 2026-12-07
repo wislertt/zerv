@@ -22,26 +22,43 @@ export class ZervError extends Error {
     }
 }
 
-function lastJsonLine(stderr: string): unknown {
-    const lines = stderr.split(/\r?\n/).filter((line) => line.trim() !== "")
-    const last = lines.at(-1)
-    if (last === undefined) {
-        return undefined
-    }
+function lastLine(stderr: string): string | undefined {
+    return stderr
+        .split(/\r?\n/)
+        .filter((line) => line.trim() !== "")
+        .at(-1)
+}
+
+function errorPayload(line: string): { kind: string; message?: unknown } | undefined {
+    let payload: unknown
     try {
-        return JSON.parse(last)
+        payload = JSON.parse(line)
     } catch {
         return undefined
     }
-}
-
-export function parseError(stderr: string): ZervError {
-    const payload = lastJsonLine(stderr)
     if (typeof payload === "object" && payload !== null && "kind" in payload) {
         const { kind, message } = payload as { kind: unknown; message?: unknown }
         if (typeof kind === "string") {
-            return new ZervError(kind, String(message ?? ""))
+            return { kind, message }
         }
     }
+    return undefined
+}
+
+export function parseError(stderr: string): ZervError {
+    const last = lastLine(stderr)
+    const payload = last === undefined ? undefined : errorPayload(last)
+    if (payload !== undefined) {
+        return new ZervError(payload.kind, String(payload.message ?? ""))
+    }
     return new ZervError(UNKNOWN_KIND, stderr.trim())
+}
+
+/** The binary's log output without its trailing JSON error line. */
+export function stripErrorLine(stderr: string): string {
+    const last = lastLine(stderr)
+    if (last === undefined || errorPayload(last) === undefined) {
+        return stderr
+    }
+    return stderr.slice(0, stderr.lastIndexOf(last))
 }

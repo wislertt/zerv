@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError
 import pytest
 import zerv
 from zerv import ZervError, check, flow, render, version
-from zerv._errors import parse_error
+from zerv._errors import BinaryNotFoundError, parse_error, strip_error_line
 
 from tests.utils import git_repo_without_tags
 
@@ -73,6 +73,35 @@ def test_str_is_message(tmp_path):
 def test_parse_error(stderr, kind, message):
     err = parse_error(stderr)
     assert (err.kind, err.message) == (kind, message)
+
+
+def test_binary_not_found_error():
+    err = BinaryNotFoundError("no zerv")
+    assert (err.kind, err.message) == ("BinaryNotFound", "no zerv")
+    assert isinstance(err, ZervError)
+    assert isinstance(err, FileNotFoundError)
+
+
+def test_binary_not_found_error_caught_as_file_not_found():
+    with pytest.raises(FileNotFoundError):
+        raise BinaryNotFoundError("no zerv")
+
+
+@pytest.mark.parametrize(
+    ("stderr", "expected"),
+    [
+        (
+            'DEBUG one\nDEBUG two\n{"kind": "NoTagsFound", "message": "no tags"}\n',
+            "DEBUG one\nDEBUG two\n",
+        ),
+        ('{"kind": "NoTagsFound", "message": "no tags"}', ""),
+        ("DEBUG one\nDEBUG two\n", "DEBUG one\nDEBUG two\n"),
+        ('DEBUG one\n{"message": "no kind"}\n', 'DEBUG one\n{"message": "no kind"}\n'),
+        ("", ""),
+    ],
+)
+def test_strip_error_line(stderr, expected):
+    assert strip_error_line(stderr) == expected
 
 
 def test_version_without_installed_metadata(monkeypatch):
