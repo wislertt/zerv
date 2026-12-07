@@ -71,6 +71,8 @@ fn resolve_untagged_base(
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::*;
     use crate::test_utils::{
         GitRepoFixture,
@@ -117,6 +119,62 @@ mod tests {
         assert!(
             draft.schema.is_none(),
             "Git source should not have schema initially"
+        );
+    }
+
+    fn overrides(tag_version: Option<&str>, fallback: Option<&str>) -> CommonOverridesConfig {
+        CommonOverridesConfig {
+            tag_version: tag_version.map(str::to_string),
+            fallback_tag_version: fallback.map(str::to_string),
+            ..Default::default()
+        }
+    }
+
+    #[rstest]
+    #[case(Some("2.0.0"), Some("0.1.0"), true, "2.0.0")]
+    #[case(None, Some("0.1.0"), false, "0.1.0")]
+    fn test_resolve_untagged_base_picks_override(
+        #[case] tag_version: Option<&str>,
+        #[case] fallback: Option<&str>,
+        #[case] is_shallow: bool,
+        #[case] expected: &str,
+    ) {
+        let vcs_data = VcsData {
+            is_shallow,
+            ..Default::default()
+        };
+        let base = resolve_untagged_base(&vcs_data, &overrides(tag_version, fallback));
+        assert_eq!(base, Ok(expected.to_string()));
+    }
+
+    #[rstest]
+    #[case(false)]
+    #[case(true)]
+    fn test_resolve_untagged_base_without_fallback_is_no_tags_found(#[case] is_shallow: bool) {
+        let vcs_data = VcsData {
+            is_shallow,
+            ..Default::default()
+        };
+        let base = resolve_untagged_base(&vcs_data, &overrides(None, None));
+        assert_eq!(
+            base,
+            Err(ZervError::NoTagsFound {
+                shallow: is_shallow
+            })
+        );
+    }
+
+    #[test]
+    fn test_resolve_untagged_base_refuses_fallback_on_shallow_clone() {
+        let vcs_data = VcsData {
+            is_shallow: true,
+            ..Default::default()
+        };
+        let err = resolve_untagged_base(&vcs_data, &overrides(None, Some("0.1.0")))
+            .expect_err("a shallow clone must not count from the fallback");
+        assert!(
+            matches!(&err, ZervError::ShallowRepository(msg) if msg.contains("'0.1.0'")),
+            "expected ShallowRepository naming the fallback, got {err:?}"
         );
     }
 }

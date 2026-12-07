@@ -472,3 +472,54 @@ fn long_flag(command: &Command, id: &str) -> Result<String, ZervError> {
             ))
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_invalid_argument(result: Result<impl std::fmt::Debug, ZervError>, needle: &str) {
+        match result {
+            Err(ZervError::InvalidArgument(msg)) => {
+                assert!(msg.contains(needle), "expected {needle:?} in {msg:?}");
+            }
+            other => panic!("expected InvalidArgument containing {needle:?}, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn test_long_flag_rejects_unknown_arg_id() {
+        let root = Cli::command();
+        let version = root
+            .find_subcommand(commands::VERSION)
+            .expect("version subcommand exists");
+        assert_invalid_argument(
+            long_flag(version, "no-such-arg"),
+            "no long flag for arg id 'no-such-arg' on command 'version'",
+        );
+    }
+
+    #[test]
+    fn test_argv_rejects_unknown_subcommand() {
+        assert_invalid_argument(
+            Argv::new("no-such-command", None).map(|argv| argv.finish(None)),
+            "unknown subcommand no-such-command",
+        );
+    }
+
+    #[test]
+    fn test_execute_without_subcommand_is_invalid_argument() {
+        assert_invalid_argument(
+            execute(vec!["zerv".to_string()], None),
+            "no subcommand in arguments",
+        );
+    }
+
+    #[test]
+    fn test_run_command_without_subcommand_matches_is_invalid_argument() {
+        let matches = Cli::command().get_matches_from(["zerv"]);
+        assert_invalid_argument(
+            run_command(Commands::Version(Box::default()), &matches, None),
+            "missing subcommand matches",
+        );
+    }
+}

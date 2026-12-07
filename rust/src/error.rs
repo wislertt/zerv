@@ -233,6 +233,14 @@ mod tests {
     #[case(ZervError::VcsNotFound("git".to_string()), "VCS not found: git")]
     #[case(ZervError::NoTagsFound { shallow: false }, "No version tags are reachable from HEAD")]
     #[case(ZervError::InvalidFormat("bad".to_string()), "Invalid version format: bad")]
+    #[case(
+        ZervError::NoTagsFound { shallow: true },
+        "No version tags are reachable from HEAD (this is a shallow clone, so tags may be cut off; \
+         fetch full history, e.g. actions/checkout with fetch-depth: 0)"
+    )]
+    #[case(ZervError::ShallowRepository("cut off".to_string()), "Shallow repository: cut off")]
+    #[case(ZervError::InvalidPreReleaseLabel("gamma".to_string()), "Invalid pre-release label: gamma")]
+    #[case(ZervError::MissingSchema("none given".to_string()), "Missing schema: none given")]
     #[case(ZervError::InvalidVersion("1.0.0-invalid".to_string()), "Invalid version: 1.0.0-invalid")]
     #[case(ZervError::CommandFailed("exit 1".to_string()), "Command execution failed: exit 1")]
     #[case(ZervError::Regex("invalid".to_string()), "Regex error: invalid")]
@@ -394,6 +402,16 @@ mod tests {
     #[case(
         ZervError::InvalidArgument("invalid value".to_string()),
         ZervError::InvalidArgument("invalid value".to_string()),
+        true
+    )]
+    #[case(
+        ZervError::ShallowRepository("cut off".to_string()),
+        ZervError::ShallowRepository("cut off".to_string()),
+        true
+    )]
+    #[case(
+        ZervError::InvalidPreReleaseLabel("gamma".to_string()),
+        ZervError::InvalidPreReleaseLabel("gamma".to_string()),
         true
     )]
     #[case(

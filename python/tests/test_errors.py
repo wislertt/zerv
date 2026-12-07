@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from importlib.metadata import PackageNotFoundError
+
 import pytest
 import zerv
 from zerv import ZervError, check, flow, render, version
+from zerv._errors import parse_error
 
 from tests.utils import git_repo_without_tags
 
@@ -56,3 +59,25 @@ def test_str_is_message(tmp_path):
     with pytest.raises(ZervError) as exc_info:
         version(source="git", repo_path=str(tmp_path))
     assert str(exc_info.value) == exc_info.value.message
+
+
+@pytest.mark.parametrize(
+    ("stderr", "kind", "message"),
+    [
+        ('{"kind": "NoTagsFound", "message": "no tags"}\n', "NoTagsFound", "no tags"),
+        ("thread 'main' panicked\n", "Unknown", "thread 'main' panicked"),
+        ('{"message": "no kind"}\n', "Unknown", '{"message": "no kind"}'),
+        ("", "Unknown", ""),
+    ],
+)
+def test_parse_error(stderr, kind, message):
+    err = parse_error(stderr)
+    assert (err.kind, err.message) == (kind, message)
+
+
+def test_version_without_installed_metadata(monkeypatch):
+    def missing(name):
+        raise PackageNotFoundError(name)
+
+    monkeypatch.setattr(zerv, "_version", missing)
+    assert zerv._get_version() == "0.0.0"
