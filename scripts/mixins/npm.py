@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from bake import command, console
+from bake import bake_settings, command, console
 
 from bakelib_next import BunSpace
 
@@ -21,6 +21,11 @@ console.log(JSON.stringify({
     assets: p.PLATFORM_TARGETS.map(asset),
 }))
 """
+
+
+def _debug_zerv_bin() -> Path:
+    exe = ".exe" if sys.platform == "win32" else ""
+    return (Path("target") / "debug" / f"zerv{exe}").resolve()
 
 
 def _sh(path: Path) -> str:
@@ -38,15 +43,12 @@ class NpmMixin(BunSpace):
     ):
         if build:
             self.ctx.run("cargo build")
-        exe = ".exe" if sys.platform == "win32" else ""
-        zerv_bin = Path("target") / "debug" / f"zerv{exe}"
-        self.ctx.run(self._bun_install())
-        self._node_run("bun run test", env={"ZERV_BIN": str(zerv_bin.resolve())})
+        self.ctx.run(self._bun_install(ci=bake_settings.ci))
+        self._node_run("bun run test", env={"ZERV_BIN": str(_debug_zerv_bin())})
 
     @command(help="Pack zerv-version with the host platform package, install both, run the bin")
     def smoke_js(self):
-        exe = ".exe" if sys.platform == "win32" else ""
-        zerv_bin = (Path("target") / "debug" / f"zerv{exe}").resolve()
+        zerv_bin = _debug_zerv_bin()
         package = Path(self.node_project_dir).resolve()
         self._node_run("bun run build")
         listing = self.ctx.run(

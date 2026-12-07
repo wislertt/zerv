@@ -12,7 +12,7 @@ from bakelib.spaces.rust.space import run_rustup_update as _bakelib_run_rustup_u
 
 from bakelib_next._compat import RustSpaceCompat
 from bakelib_next.spaces.base import _LintSpace
-from bakelib_next.utils import find_up, in_project_dir, project_cwd, swap
+from bakelib_next.utils import find_up, folder_and_parents, in_project_dir, project_cwd, swap
 
 CARGO_LOCK = "Cargo.lock"
 TARGET = "target"
@@ -57,7 +57,7 @@ class RustSpace(RustSpaceCompat, _LintSpace):
 
     def _workspace_cargo_toml(self) -> Path:
         # cargo's own lookup: the nearest manifest above the member that declares [workspace]
-        for directory in self._cargo_toml().resolve().parent.parents:
+        for directory in folder_and_parents(self._cargo_toml().resolve().parent.parent):
             manifest = directory / CARGO_TOML
             if manifest.exists() and "workspace" in tomllib.loads(manifest.read_text()):
                 return _relative_to_cwd(manifest)

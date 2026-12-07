@@ -9,7 +9,7 @@ from bakelib.spaces.base import LintSteps, UpdateSteps
 
 from bakelib_next._compat import PythonSpaceCompat
 from bakelib_next.spaces.base import _LintSpace
-from bakelib_next.utils import in_project_dir, project_cwd, swap
+from bakelib_next.utils import folder_and_parents, in_project_dir, project_cwd, swap
 
 PYPROJECT_TOML = "pyproject.toml"
 UV_LOCK = "uv.lock"
@@ -26,19 +26,18 @@ class PythonSpace(PythonSpaceCompat, _LintSpace):
     def _python_run(self, cmd: str, **kwargs: Any) -> StrOrNoneCompletedProcess:
         return self.ctx.run(cmd, cwd=project_cwd(self.python_project_dir), **kwargs)
 
-    def _python_tests_path(self, name: str) -> Path:
+    def _python_path(self, name: str) -> Path:
         return Path(in_project_dir(self.python_project_dir, name))
 
     def _uv_root(self) -> str:
         # uv's own lookup: the nearest pyproject.toml at or above the project with a workspace
-        project = Path(self.python_project_dir or ".")
-        for directory in (project, *project.parents):
+        for directory in folder_and_parents(self.python_project_dir):
             pyproject = directory / PYPROJECT_TOML
             if not pyproject.exists():
                 continue
             if "workspace" in tomllib.loads(pyproject.read_text()).get("tool", {}).get("uv", {}):
                 return directory.as_posix()
-        return project.as_posix()
+        return Path(self.python_project_dir or ".").as_posix()
 
     def _is_uv_workspace_member(self) -> bool:
         return Path(self._uv_root()) != Path(self.python_project_dir or ".")

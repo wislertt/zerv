@@ -128,7 +128,7 @@ Resolution (local, fast):
 cargo binstall --dry-run --no-confirm "zerv@$VER"
 ```
 
-Expected: resolves, downloads the right asset for the host triple from github.com, `Dry-run: Not proceeding`. Pure defaults, no flags — `[package.metadata.binstall] pkg-fmt = "bin"` in rust/Cargo.toml + default pkg-url probing the versionless asset name do all the work.
+Expected: resolves, downloads the right asset for the host triple from github.com, `Dry-run: Not proceeding`. Pure defaults, no flags: `[package.metadata.binstall] pkg-fmt = "bin"` in rust/Cargo.toml + default pkg-url probing the versionless asset name do all the work.
 
 Real install (container):
 

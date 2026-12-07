@@ -52,31 +52,7 @@ def _build_wheel(ctx: Context, target: str | None, project_dir: str) -> None:
         _check_wheel_glibc(target)
 
 
-def _extract_wheel_binary() -> Path:
-    wheels = list(Path(DIST).glob("*.whl"))
-    if len(wheels) != 1:
-        console.error(f"Expected exactly one wheel in dist/, found: {[w.name for w in wheels]}")
-        raise typer.Exit(1)
-
-    with zipfile.ZipFile(wheels[0]) as zf:
-        bins = [
-            name
-            for name in zf.namelist()
-            if name.endswith((".data/scripts/zerv", ".data/scripts/zerv.exe"))
-        ]
-        if len(bins) != 1:
-            console.error(f"Expected one bundled binary in {wheels[0].name}, found: {bins}")
-            raise typer.Exit(1)
-        binary_path = Path(DIST) / Path(bins[0]).name
-        binary_path.write_bytes(zf.read(bins[0]))
-
-    binary_path.chmod(0o755)
-    console.success(f"Extracted {binary_path} from {wheels[0].name}")
-    return binary_path
-
-
-def _check_wheel_glibc(target: str | None) -> None:
-    """maturin tags the wheel from --compatibility, not the binary's symbols; enforce the claim."""
+def _read_wheel_binary() -> tuple[Path, str, bytes]:
     wheels = list(Path(DIST).glob("*.whl"))
     if len(wheels) != 1:
         console.error(f"Expected exactly one wheel in dist/, found: {[w.name for w in wheels]}")
@@ -92,7 +68,21 @@ def _check_wheel_glibc(target: str | None) -> None:
         if len(bins) != 1:
             console.error(f"Expected one bundled binary in {wheels[0].name}, found: {bins}")
             raise typer.Exit(1)
-        binary = zf.read(bins[0])
+        return wheels[0], Path(bins[0]).name, zf.read(bins[0])
+
+
+def _extract_wheel_binary() -> Path:
+    wheel, name, binary = _read_wheel_binary()
+    binary_path = Path(DIST) / name
+    binary_path.write_bytes(binary)
+    binary_path.chmod(0o755)
+    console.success(f"Extracted {binary_path} from {wheel.name}")
+    return binary_path
+
+
+def _check_wheel_glibc(target: str | None) -> None:
+    """maturin tags the wheel from --compatibility, not the binary's symbols; enforce the claim."""
+    wheel, _, binary = _read_wheel_binary()
 
     text = binary.decode("ascii", errors="ignore")
     versions = {
@@ -103,21 +93,20 @@ def _check_wheel_glibc(target: str | None) -> None:
     if target and target.endswith("-musl"):
         if versions:
             console.error(
-                f"musl wheel {wheels[0].name} must be static but references glibc: "
-                f"{sorted(versions)}"
+                f"musl wheel {wheel.name} must be static but references glibc: {sorted(versions)}"
             )
             raise typer.Exit(1)
-        console.success(f"{wheels[0].name}: static, no glibc references")
+        console.success(f"{wheel.name}: static, no glibc references")
     else:
         highest = max(versions, default=(0,))
         if highest > (2, 17):
             console.error(
-                f"{wheels[0].name} claims manylinux_2_17 but binary requires "
+                f"{wheel.name} claims manylinux_2_17 but binary requires "
                 f"glibc {'.'.join(map(str, highest))}"
             )
             raise typer.Exit(1)
         console.success(
-            f"{wheels[0].name}: max glibc reference "
+            f"{wheel.name}: max glibc reference "
             f"{'.'.join(map(str, highest)) if versions else 'none'}"
         )
 
@@ -215,11 +204,9 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
         self._python_run("maturin develop")
         self._python_run(SYMLINK_ZERV_TO_VENV_BIN)
 
-        # Call BOTH publishers' setup (zerv is multi-lang)
         CratesPublisher._pre_publish_setup(self.ctx)  # removes target/package
         PyPIPublisher._pre_publish_setup(self.ctx)  # removes dist
 
-        # maturin
         for p in Path(self.python_project_dir, "src").glob("*.data"):
             if p.is_dir():
                 shutil.rmtree(p)

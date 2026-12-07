@@ -32,19 +32,18 @@ class BaseNodeSpaceCompat(_BaseNodeSpace):
     def _lockfile_dirs(self) -> list[Path]:
         raise NotImplementedError
 
-    # copied from bakelib 0.0.96 BaseNodeSpace._scripts; changes: reads the package's folder
+    # copied from bakelib 0.0.96 BaseNodeSpace._scripts: reads the package's folder
     def _scripts(self) -> dict[str, str]:
         package_json = self._node_path(PACKAGE_JSON)
         if not package_json.exists():
             return {}
         return json.loads(package_json.read_text()).get("scripts", {})
 
-    # copied from bakelib 0.0.96 BaseNodeSpace._run_script; changes: runs in the package's folder
+    # copied from bakelib 0.0.96 BaseNodeSpace._run_script: runs in the package's folder
     def _run_script(self, name: str) -> None:
         self._node_run(f"{self._package_manager()} run {name}")
 
-    # copied from bakelib 0.0.96 BaseNodeSpace._fail_on_stray_lockfiles; changes: looks in the
-    # package's folder and every folder above it up to the bakebook, not only in ./
+    # copied from bakelib 0.0.96 BaseNodeSpace._fail_on_stray_lockfiles: also checks folders above
     def _fail_on_stray_lockfiles(self) -> None:
         package_manager = self._package_manager()
         stray = [
@@ -68,9 +67,7 @@ class RustSpaceCompat(_RustSpace):
     def _version_cargo_toml(self) -> tuple[Path, str | None]:
         raise NotImplementedError
 
-    # copied from bakelib 0.0.96 RustSpace._set_version_in_cargo_toml; changes: honours dry run,
-    # writes the manifest that holds the version (the member's, or the workspace root's when
-    # inherited) instead of ./Cargo.toml
+    # copied from bakelib 0.0.96 RustSpace._set_version_in_cargo_toml: dry run, version's manifest
     def _set_version_in_cargo_toml(self, version: str) -> None:
         version = zerv.render(version=version, output_format="semver")
         cargo_toml, section = self._version_cargo_toml()
@@ -97,13 +94,13 @@ class PythonSpaceCompat(_PythonSpace):
     def _python_run(self, cmd: str, **kwargs: Any) -> StrOrNoneCompletedProcess:
         raise NotImplementedError
 
-    def _python_tests_path(self, name: str) -> Path:
+    def _python_path(self, name: str) -> Path:
         raise NotImplementedError
 
     def _uv_version_command(self, value: str) -> str:
         raise NotImplementedError
 
-    # copied from bakelib 0.0.96 PythonSpace._test; changes: runs pytest in the project dir
+    # copied from bakelib 0.0.96 PythonSpace._test: runs pytest in the project dir
     def _test(
         self,
         *,
@@ -143,33 +140,29 @@ class PythonSpaceCompat(_PythonSpace):
 
         self._python_run(cmd)
 
-    # copied from bakelib 0.0.96 PythonSpace.test_integration, test and test_all; changes: look
-    # for the tests folders in the project dir
+    # copied from bakelib 0.0.96 PythonSpace.test_integration/test/test_all: tests in project dir
     def test_integration(
         self,
         verbose: VerboseBoolOption = False,
     ) -> None:
         integration_tests_path = "tests/integration/"
-        if self._python_tests_path(integration_tests_path).exists():
+        if self._python_path(integration_tests_path).exists():
             self._test(tests_paths=integration_tests_path, verbose=verbose)
         else:
             self._command_not_available("test_integration")
 
     def test(self, durations: DurationsOption = None) -> None:
         unit_tests_path = "tests/unit/"
-        tests_path = (
-            unit_tests_path if self._python_tests_path(unit_tests_path).exists() else "tests/"
-        )
+        tests_path = unit_tests_path if self._python_path(unit_tests_path).exists() else "tests/"
         self._test(tests_paths=tests_path, durations=durations)
 
     def test_all(self) -> None:
-        if self._python_tests_path("tests/unit/").exists():
+        if self._python_path("tests/unit/").exists():
             self._test(tests_paths="tests/")
         else:
             self._command_not_available("test_all")
 
-    # copied from bakelib 0.0.96 PythonSpace._uv_version; changes: reads the project dir's
-    # pyproject.toml
+    # copied from bakelib 0.0.96 PythonSpace._uv_version: reads the project dir's pyproject.toml
     def _uv_version(self) -> tuple[str, str]:
         result = self._python_run(
             "uv version",
@@ -182,8 +175,7 @@ class PythonSpaceCompat(_PythonSpace):
         package_name, version = strip_ansi((result.stdout or "").strip()).split()
         return package_name, version
 
-    # copied from bakelib 0.0.96 PythonSpace._set_version; changes: sets the project dir's
-    # version without syncing a workspace member alone
+    # copied from bakelib 0.0.96 PythonSpace._set_version: no lone sync of a workspace member
     def _set_version(self, value: str) -> None:
         super(_PythonSpace, self)._set_version(value)
         self._python_run(

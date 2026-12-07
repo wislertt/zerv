@@ -7,6 +7,8 @@ from types import ModuleType
 import pytest
 from bake import context
 
+from tests.unit.bakelib_next.conftest import Run
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -66,3 +68,13 @@ class TestBuild:
         self, root_bakefile: ModuleType
     ) -> None:
         assert "target" in inspect.signature(root_bakefile.MyBakebook().build).parameters
+
+
+class TestLint:
+    def test_lint_checks_the_crate_allowlist(
+        self, root_bakefile: ModuleType, manifests: Path, runs: list[Run]
+    ) -> None:
+        with context(chdir=manifests, dry_run=True):
+            root_bakefile.MyBakebook().lint(include=["crate-files"])
+
+        assert runs == [Run("cargo package --list --allow-dirty --quiet", "rust")]

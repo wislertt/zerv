@@ -11,13 +11,26 @@ from bakelib.spaces.node.space import BUN_INSTALL, PACKAGE_JSON
 from bakelib.spaces.node.space import BunSpace as _BunSpace
 
 from bakelib_next._compat import BaseNodeSpaceCompat
-from bakelib_next.utils import find_up, in_project_dir, project_cwd, swap
+from bakelib_next.utils import find_up, folder_and_parents, in_project_dir, project_cwd, swap
 
 BUN_LOCK = "bun.lock"
 NODE_MODULES = "node_modules"
 
 IGNORE_SCRIPTS = "--ignore-scripts"
 _VERSION_FIELD = re.compile(r'^(?P<head>\s*"version"\s*:\s*)"[^"]*"', re.MULTILINE)
+_BUN_INSTALL_SEGMENT = re.compile(
+    r"(?P<install>(?<![\w./-])bun\s+(?:install|i|add)(?![\w-])[^;&|\n]*?)(?P<end>\s*(?:[;&|\n]|$))"
+)
+
+
+def _skipping_lifecycle_scripts(command: str) -> str:
+    # a compromised dependency's lifecycle scripts would run with the CI runner's secrets
+    def add_flag(match: re.Match[str]) -> str:
+        if IGNORE_SCRIPTS in match["install"].split():
+            return match[0]
+        return f"{match['install']} {IGNORE_SCRIPTS}{match['end']}"
+
+    return _BUN_INSTALL_SEGMENT.sub(add_flag, command)
 
 
 class BaseNodeSpace(BaseNodeSpaceCompat):
@@ -32,8 +45,7 @@ class BaseNodeSpace(BaseNodeSpaceCompat):
 
     def _lockfile_dirs(self) -> list[Path]:
         # a workspace keeps its lockfile above the package, so a stray one there counts too
-        package = Path(self.node_project_dir or ".")
-        return [package, *package.parents]
+        return folder_and_parents(self.node_project_dir)
 
     def _get_version_from_package_json(self) -> str:
         return json.loads(self._node_path(PACKAGE_JSON).read_text())["version"]
@@ -64,7 +76,6 @@ class BunSpace(BaseNodeSpace, _BunSpace):
         return [*BUN_INSTALL.split(), *(["--cwd", cwd] if cwd else [])]
 
     def _bun_install(self, *, ci: bool = False) -> str:
-        # a compromised dependency's lifecycle scripts would run with the CI runner's secrets
         return " ".join([*self._bun_install_args(), *([IGNORE_SCRIPTS] if ci else [])])
 
     def _get_install_commands(self) -> list[str]:
@@ -74,10 +85,9 @@ class BunSpace(BaseNodeSpace, _BunSpace):
         ]
 
     def _get_ci_install_commands(self) -> list[str]:
-        local = self._bun_install()
+        # any bun install, even one a subclass spelled out itself, so an override cannot drop it
         return [
-            self._bun_install(ci=True) if command == local else command
-            for command in super()._get_ci_install_commands()
+            _skipping_lifecycle_scripts(command) for command in super()._get_ci_install_commands()
         ]
 
     def _get_ci_cache_paths(self) -> set[str]:

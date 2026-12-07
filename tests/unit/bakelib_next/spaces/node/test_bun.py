@@ -38,7 +38,46 @@ class TestCiInstall:
 
         assert installs == ["bun install --frozen-lockfile --cwd nodejs --ignore-scripts"]
 
-    def test_keeps_ignore_scripts_when_a_subclass_changes_the_install(
+    @pytest.mark.parametrize(
+        ("install", "ci_install"),
+        [
+            (
+                "bun install --frozen-lockfile --cwd nodejs",
+                "bun install --frozen-lockfile --cwd nodejs --ignore-scripts",
+            ),
+            (
+                "bun i --cwd nodejs --frozen-lockfile",
+                "bun i --cwd nodejs --frozen-lockfile --ignore-scripts",
+            ),
+            (
+                "cd nodejs && bun install --frozen-lockfile && bun run build",
+                "cd nodejs && bun install --frozen-lockfile --ignore-scripts && bun run build",
+            ),
+        ],
+    )
+    def test_keeps_ignore_scripts_when_a_subclass_overrides_the_install_commands(
+        self, bun_package: Path, install: str, ci_install: str
+    ) -> None:
+        class _CustomInstall(BunSpace):
+            def _get_install_commands(self) -> list[str]:
+                return [install]
+
+        with context(chdir=bun_package.parent):
+            ci = _CustomInstall()._get_ci_install_commands()
+
+        assert ci == [ci_install]
+
+    def test_does_not_repeat_ignore_scripts(self, bun_package: Path) -> None:
+        class _AlreadySkipping(BunSpace):
+            def _get_install_commands(self) -> list[str]:
+                return ["bun install --ignore-scripts --frozen-lockfile"]
+
+        with context(chdir=bun_package.parent):
+            ci = _AlreadySkipping()._get_ci_install_commands()
+
+        assert ci == ["bun install --ignore-scripts --frozen-lockfile"]
+
+    def test_keeps_ignore_scripts_when_a_subclass_changes_the_install_args(
         self, bun_package: Path
     ) -> None:
         class _ProductionInstall(_SubfolderBunSpace):
