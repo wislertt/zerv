@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import subprocess
+import sys
+
+import pytest
 from zerv import flow, version
 
 SAMPLE_ZERV_INPUT = """(
@@ -90,3 +94,31 @@ def test_flow_with_stdin_basic():
 def test_flow_with_stdin_and_output_format():
     result = flow(source="stdin", stdin=SAMPLE_ZERV_INPUT, output_format="pep440")
     assert result
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        'version(source="none", tag_version="1.2.3")',
+        'flow(source="none", tag_version="1.2.3")',
+        'check("1.2.3")',
+        'render("1.2.3")',
+    ],
+)
+def test_api_returns_when_inherited_stdin_never_closes(call):
+    script = f"from zerv import check, flow, render, version; print({call})"
+    with subprocess.Popen(
+        [sys.executable, "-c", script],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as proc:
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            pytest.fail(f"{call} hung waiting on the inherited stdin")
+        stdout, stderr = proc.communicate()
+    assert proc.returncode == 0, stderr
+    assert stdout.strip()

@@ -4,12 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A test calls the Python API in a process whose stdin is a pipe that never closes, and the call returns within a short timeout
-- [ ] Passing `stdin=` still reaches the binary (existing stdin tests pass)
-- [ ] `python -m zerv` still reads piped stdin
-- [ ] The Rust library API is checked, with a test if it needed a fix
-- [ ] `bake -c lint test` passes
+- [x] A test calls the Python API in a process whose stdin is a pipe that never closes, and the call returns within a short timeout
+- [x] Passing `stdin=` still reaches the binary (existing stdin tests pass)
+- [x] `python -m zerv` still reads piped stdin
+- [x] The Rust library API is checked, with a test if it needed a fix
+- [x] `bake -c lint test` passes
 
 ## Comments
+
+- 2026-12-07: `python/zerv/_runner.py` now runs the binary with `input=stdin or ""`, so it gets an empty, closed stdin unless the caller passes `stdin=`. New test `test_api_returns_when_inherited_stdin_never_closes` (in `tests/python/test_stdin.py`) runs `version`, `flow`, `check` and `render` in a child whose stdin is a pipe left open; all four hung before the fix. `test_python_m_zerv_reads_piped_stdin` (in `tests/python/test_main.py`) guards that `python -m zerv` still passes piped stdin through (unchanged `execvp`/`subprocess.run` inheritance). Rust library API: no fix needed. Only `cli/app.rs::extract_stdin_once` reads the process stdin, and only the binary's `run_with_args` calls it; `api::execute` takes stdin solely from `VersionOptions.stdin`/`FlowOptions.stdin` and passes `None` for check and render. Note the binary reads stdin for every subcommand, check and render included, which is why all four API calls hung.

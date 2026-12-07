@@ -49,3 +49,31 @@ def test_python_m_zerv_invalid_arg_returns_error():
     )
     # Should fail (non-zero exit code)
     assert result.returncode != 0
+
+
+def test_python_m_zerv_reads_piped_stdin():
+    zerv_ron = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "zerv",
+            "version",
+            "--source",
+            "none",
+            "--tag-version",
+            "1.2.3",
+            "--output-format",
+            "zerv",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    result = subprocess.run(
+        [sys.executable, "-m", "zerv", "version", "--source", "stdin"],
+        input=zerv_ron,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "1.2.3"

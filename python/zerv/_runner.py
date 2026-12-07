@@ -57,7 +57,7 @@ def _run_zerv_command(args: list[str], stdin: str | None = None) -> str:
     zerv_bin = find_zerv_bin()
     result = subprocess.run(
         [zerv_bin, *args],
-        input=stdin,
+        input=stdin or "",
         capture_output=True,
         text=True,
         check=False,
