@@ -1,6 +1,6 @@
 # One folder per language: rust/, python/, nodejs/
 
-Status: ready-for-agent
+Status: resolved
 
 Decision record: ADR 0002 (one folder per language, driven by one root Bakebook). Grilled with the user on 2026-12-07 and backed by two proofs of concept, whose findings are in the ADR and in bakefile's backlog note "zerv-poc-findings".
 
