@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sysconfig
 from pathlib import Path
 from unittest.mock import patch
@@ -53,7 +54,7 @@ def test_find_zerv_bin_uses_zerv_bin_env(monkeypatch, tmp_path):
 def test_find_zerv_bin_zerv_bin_env_missing_raises(monkeypatch, tmp_path):
     missing = tmp_path / "missing-zerv"
     monkeypatch.setenv(ZERV_BIN_ENV, str(missing))
-    with pytest.raises(BinaryNotFoundError, match=str(missing)) as exc_info:
+    with pytest.raises(BinaryNotFoundError, match=re.escape(str(missing))) as exc_info:
         find_zerv_bin()
     assert exc_info.value.kind == "BinaryNotFound"
 
