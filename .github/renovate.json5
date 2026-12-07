@@ -4,4 +4,12 @@
     // (editable) presets
     extends: ["config:recommended"],
     // (editable) more entries below
+    packageRules: [
+        {
+            // @types/node tracks the oldest supported Node (engines.node), raised by hand
+            matchPackageNames: ["@types/node"],
+            matchUpdateTypes: ["major"],
+            enabled: false,
+        },
+    ],
 }

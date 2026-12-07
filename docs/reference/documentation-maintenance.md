@@ -266,7 +266,7 @@ cargo install zerv
 
 ## Resources
 
-- [Test Documentation Guidelines](./testing-overview.md)
-- [Code Standards](../standards/)
-- [Integration Test Patterns](./integration-testing.md)
+- [Test Documentation Guidelines](./testing/overview.md)
+- [Code Standards](./standards/)
+- [Integration Test Patterns](./testing/integration-tests.md)
 ```

@@ -45,9 +45,17 @@ pub mod vcs;
 pub mod version;
 
 pub use api::{
+    CheckFormat,
     CheckOptions,
     FlowOptions,
+    InputFormat,
+    OutputFormat,
+    PostMode,
+    PreReleaseLabel,
     RenderOptions,
+    Schema,
+    Source,
+    Templated,
     VersionOptions,
     check,
     flow,

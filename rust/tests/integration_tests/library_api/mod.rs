@@ -4,4 +4,5 @@
 pub mod check;
 pub mod flow;
 pub mod render;
+pub mod values;
 pub mod version;

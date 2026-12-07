@@ -15,8 +15,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/wislertt/zerv@main/docs/img/brand/zerv-lockup-dark.svg">
-    <img src="https://cdn.jsdelivr.net/gh/wislertt/zerv@main/docs/img/brand/zerv-lockup.svg" width="360" alt="zerv logo">
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/wislertt/zerv@main/docs/site/img/brand/zerv-lockup-dark.svg">
+    <img src="https://cdn.jsdelivr.net/gh/wislertt/zerv@main/docs/site/img/brand/zerv-lockup.svg" width="360" alt="zerv logo">
   </picture>
 </p>
 
@@ -27,7 +27,7 @@ Dynamic versioning from git. Every commit gets its version. Keep semantic-releas
 Documentation: **[zerv.wisl.dev](https://zerv.wisl.dev)**
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/wislertt/zerv@main/docs/img/preview/zerv-preview.gif" width="720" alt="zerv flow on tagged main, develop, a feature branch, and a dirty working directory">
+  <img src="https://cdn.jsdelivr.net/gh/wislertt/zerv@main/docs/site/img/preview/zerv-preview.gif" width="720" alt="zerv flow on tagged main, develop, a feature branch, and a dirty working directory">
 </p>
 
 ## Why zerv?

@@ -1,15 +1,15 @@
 use rstest::rstest;
 use tempfile::TempDir;
-use zerv::VersionOptions;
-use zerv::schema::schema_preset_names;
 use zerv::test_utils::{
     GitRepoFixture,
     should_run_docker_tests,
 };
-use zerv::utils::constants::{
-    formats,
-    pre_release_labels,
-    sources,
+use zerv::{
+    OutputFormat,
+    PreReleaseLabel,
+    Schema,
+    Source,
+    VersionOptions,
 };
 
 use crate::util::TestCommand;
@@ -25,12 +25,12 @@ fn zerv_ron(tag_version: &str) -> String {
     "version --source none --tag-version v1.2.3 --distance 3 --bumped-branch main \
      --bumped-commit-hash abc1234 --output-format pep440",
     VersionOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("v1.2.3".to_string()),
         distance: Some(3),
         bumped_branch: Some("main".to_string()),
         bumped_commit_hash: Some("abc1234".to_string()),
-        output_format: Some(formats::PEP440.to_string()),
+        output_format: Some(OutputFormat::Pep440),
         ..Default::default()
     }
 )]
@@ -38,13 +38,22 @@ fn zerv_ron(tag_version: &str) -> String {
     "version --source none --tag-version 1.2.3 --bump-minor 2 --patch 9 \
      --pre-release-label rc --pre-release-num 4 --schema standard-base-prerelease",
     VersionOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("1.2.3".to_string()),
-        bump_minor: Some(2),
-        patch: Some(9),
-        pre_release_label: Some(pre_release_labels::RC.to_string()),
-        pre_release_num: Some(4),
-        schema: Some(schema_preset_names::STANDARD_BASE_PRERELEASE.to_string()),
+        bump_minor: Some(2.into()),
+        patch: Some(9.into()),
+        pre_release_label: Some(PreReleaseLabel::Rc.into()),
+        pre_release_num: Some(4.into()),
+        schema: Some(Schema::StandardBasePrerelease),
+        ..Default::default()
+    }
+)]
+#[case::bump_pre_release_label(
+    "version --source none --tag-version 1.2.3-alpha.2 --bump-pre-release-label beta",
+    VersionOptions {
+        source: Some(Source::None),
+        tag_version: Some("1.2.3-alpha.2".to_string()),
+        bump_pre_release_label: Some(PreReleaseLabel::Beta.into()),
         ..Default::default()
     }
 )]
@@ -52,9 +61,9 @@ fn zerv_ron(tag_version: &str) -> String {
     "version --source none --tag-version 1.2.3 --schema standard-base \
      --core 0=5 --core 2=7 --output-prefix v",
     VersionOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("1.2.3".to_string()),
-        schema: Some(schema_preset_names::STANDARD_BASE.to_string()),
+        schema: Some(Schema::StandardBase),
         core: vec!["0=5".to_string(), "2=7".to_string()],
         output_prefix: Some("v".to_string()),
         ..Default::default()
@@ -63,7 +72,7 @@ fn zerv_ron(tag_version: &str) -> String {
 #[case::dirty_with_bump_context(
     "version --source none --tag-version 2.0.0 --distance 4 --dirty --bump-context",
     VersionOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("2.0.0".to_string()),
         distance: Some(4),
         dirty: true,
@@ -84,9 +93,9 @@ fn version_stdin_matches_cli() {
         TestCommand::run_with_stdin("version --source stdin --output-format pep440", ron.clone());
 
     let actual = zerv::version(VersionOptions {
-        source: Some(sources::STDIN.to_string()),
+        source: Some(Source::Stdin),
         stdin: Some(ron),
-        output_format: Some(formats::PEP440.to_string()),
+        output_format: Some(OutputFormat::Pep440),
         ..Default::default()
     })
     .expect("library version must read the stdin option");
@@ -113,7 +122,7 @@ fn version_config_file_matches_cli() {
 
     let actual = zerv::version(VersionOptions {
         config_file: Some(config),
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("3.1.4".to_string()),
         ..Default::default()
     })
@@ -130,7 +139,7 @@ fn version_error_matches_cli() {
     );
 
     let err = zerv::version(VersionOptions {
-        source: Some(sources::NONE.to_string()),
+        source: Some(Source::None),
         tag_version: Some("1.0.0".to_string()),
         dirty: true,
         no_dirty: true,
@@ -148,7 +157,7 @@ fn version_outside_repo_matches_cli() {
     let cli_stderr = TestCommand::run_expect_fail(&format!("version --source git -C {dir}"));
 
     let err = zerv::version(VersionOptions {
-        source: Some(sources::GIT.to_string()),
+        source: Some(Source::Git),
         repo_path: Some(dir),
         ..Default::default()
     })
@@ -173,8 +182,8 @@ mod git {
         ));
         let actual = zerv::version(VersionOptions {
             repo_path: Some(dir),
-            output_format: Some(formats::PEP440.to_string()),
-            schema: Some(schema_preset_names::STANDARD.to_string()),
+            output_format: Some(OutputFormat::Pep440),
+            schema: Some(Schema::Standard),
             ..Default::default()
         })
         .expect("library version must read the git repo");

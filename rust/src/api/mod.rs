@@ -12,6 +12,16 @@ use clap::{
     CommandFactory,
     FromArgMatches,
 };
+pub use values::{
+    CheckFormat,
+    InputFormat,
+    OutputFormat,
+    PostMode,
+    PreReleaseLabel,
+    Schema,
+    Source,
+    Templated,
+};
 
 use crate::cli::check::run_check_command;
 use crate::cli::flow::run_flow_pipeline;
@@ -23,10 +33,15 @@ use crate::cli::render::run_render;
 use crate::cli::version::run_version_pipeline;
 use crate::config::merge;
 use crate::error::ZervError;
+use crate::logging::with_scoped_logging;
 use crate::utils::constants::{
     arg_ids,
     commands,
 };
+
+#[cfg(test)]
+mod parity_tests;
+mod values;
 
 /// Options for [`version`], mirroring `zerv version`.
 ///
@@ -35,33 +50,37 @@ use crate::utils::constants::{
 /// since new fields may be added in minor releases.
 ///
 /// ```no_run
-/// let v = zerv::version(zerv::VersionOptions {
+/// use zerv::{OutputFormat, VersionOptions};
+///
+/// let v = zerv::version(VersionOptions {
 ///     repo_path: Some("/path/to/repo".to_string()),
-///     output_format: Some("pep440".to_string()),
+///     output_format: Some(OutputFormat::Pep440),
 ///     ..Default::default()
 /// })?;
 /// # Ok::<(), zerv::ZervError>(())
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VersionOptions {
-    /// `--source`: `git`, `stdin` or `none`.
-    pub source: Option<String>,
+    /// `--source`
+    pub source: Option<Source>,
     /// Zerv RON fed to the `stdin` source (the CLI reads it from its stdin).
     pub stdin: Option<String>,
-    /// `--input-format`: `auto`, `semver` or `pep440`.
-    pub input_format: Option<String>,
+    /// `--input-format`: [`InputFormat::Zerv`] is rejected here.
+    pub input_format: Option<InputFormat>,
     /// `--directory` / `-C`: repository to read.
     pub repo_path: Option<String>,
     /// `--config-file`: explicit config file instead of `zerv.toml` discovery.
     pub config_file: Option<String>,
-    /// `--output-format`: `semver`, `pep440` or `zerv`.
-    pub output_format: Option<String>,
+    /// `--verbose`: debug logs to stderr for this call.
+    pub verbose: bool,
+    /// `--output-format`
+    pub output_format: Option<OutputFormat>,
     /// `--output-template`
     pub output_template: Option<String>,
     /// `--output-prefix`
     pub output_prefix: Option<String>,
-    /// `--schema`: preset name.
-    pub schema: Option<String>,
+    /// `--schema`
+    pub schema: Option<Schema>,
     /// `--schema-ron`: custom schema in RON.
     pub schema_ron: Option<String>,
     /// `--tag-version`
@@ -83,21 +102,21 @@ pub struct VersionOptions {
     /// `--bumped-timestamp`
     pub bumped_timestamp: Option<i64>,
     /// `--major`
-    pub major: Option<u32>,
+    pub major: Option<Templated<u32>>,
     /// `--minor`
-    pub minor: Option<u32>,
+    pub minor: Option<Templated<u32>>,
     /// `--patch`
-    pub patch: Option<u32>,
+    pub patch: Option<Templated<u32>>,
     /// `--epoch`
-    pub epoch: Option<u32>,
+    pub epoch: Option<Templated<u32>>,
     /// `--post`
-    pub post: Option<u32>,
+    pub post: Option<Templated<u32>>,
     /// `--dev`
-    pub dev: Option<u32>,
-    /// `--pre-release-label`: `alpha`, `beta`, `rc` or `none`.
-    pub pre_release_label: Option<String>,
+    pub dev: Option<Templated<u32>>,
+    /// `--pre-release-label`
+    pub pre_release_label: Option<Templated<PreReleaseLabel>>,
     /// `--pre-release-num`
-    pub pre_release_num: Option<u32>,
+    pub pre_release_num: Option<Templated<u32>>,
     /// `--custom`: custom variables as JSON.
     pub custom: Option<String>,
     /// `--core`: `INDEX=VALUE` entries.
@@ -106,22 +125,22 @@ pub struct VersionOptions {
     pub extra_core: Vec<String>,
     /// `--build`: `INDEX=VALUE` entries.
     pub build: Vec<String>,
-    /// `--bump-major`
-    pub bump_major: Option<u32>,
-    /// `--bump-minor`
-    pub bump_minor: Option<u32>,
-    /// `--bump-patch`
-    pub bump_patch: Option<u32>,
-    /// `--bump-post`
-    pub bump_post: Option<u32>,
-    /// `--bump-dev`
-    pub bump_dev: Option<u32>,
-    /// `--bump-pre-release-num`
-    pub bump_pre_release_num: Option<u32>,
-    /// `--bump-epoch`
-    pub bump_epoch: Option<u32>,
-    /// `--bump-pre-release-label`
-    pub bump_pre_release_label: Option<String>,
+    /// `--bump-major`: `Some(1.into())` is the bare flag.
+    pub bump_major: Option<Templated<u32>>,
+    /// `--bump-minor`: `Some(1.into())` is the bare flag.
+    pub bump_minor: Option<Templated<u32>>,
+    /// `--bump-patch`: `Some(1.into())` is the bare flag.
+    pub bump_patch: Option<Templated<u32>>,
+    /// `--bump-post`: `Some(1.into())` is the bare flag.
+    pub bump_post: Option<Templated<u32>>,
+    /// `--bump-dev`: `Some(1.into())` is the bare flag.
+    pub bump_dev: Option<Templated<u32>>,
+    /// `--bump-pre-release-num`: `Some(1.into())` is the bare flag.
+    pub bump_pre_release_num: Option<Templated<u32>>,
+    /// `--bump-epoch`: `Some(1.into())` is the bare flag.
+    pub bump_epoch: Option<Templated<u32>>,
+    /// `--bump-pre-release-label`: also resets the pre-release number to 0.
+    pub bump_pre_release_label: Option<Templated<PreReleaseLabel>>,
     /// `--bump-core`: `INDEX[=VALUE]` entries.
     pub bump_core: Vec<String>,
     /// `--bump-extra-core`: `INDEX[=VALUE]` entries.
@@ -140,8 +159,10 @@ pub struct VersionOptions {
 /// in minor releases.
 ///
 /// ```no_run
-/// let v = zerv::flow(zerv::FlowOptions {
-///     schema: Some("standard".to_string()),
+/// use zerv::{FlowOptions, Schema};
+///
+/// let v = zerv::flow(FlowOptions {
+///     schema: Some(Schema::Standard),
 ///     ..Default::default()
 /// })?;
 /// # Ok::<(), zerv::ZervError>(())
@@ -150,26 +171,28 @@ pub struct VersionOptions {
 pub struct FlowOptions {
     /// `--directory` / `-C`: repository to read.
     pub repo_path: Option<String>,
-    /// `--source`: `git`, `stdin` or `none`.
-    pub source: Option<String>,
+    /// `--source`
+    pub source: Option<Source>,
     /// Zerv RON fed to the `stdin` source (the CLI reads it from its stdin).
     pub stdin: Option<String>,
     /// `--config-file`: explicit config file instead of `zerv.toml` discovery.
     pub config_file: Option<String>,
-    /// `--input-format`: `auto`, `semver` or `pep440`.
-    pub input_format: Option<String>,
-    /// `--output-format`: `semver`, `pep440` or `zerv`.
-    pub output_format: Option<String>,
+    /// `--verbose`: debug logs to stderr for this call.
+    pub verbose: bool,
+    /// `--input-format`: [`InputFormat::Zerv`] is rejected here.
+    pub input_format: Option<InputFormat>,
+    /// `--output-format`
+    pub output_format: Option<OutputFormat>,
     /// `--output-template`
     pub output_template: Option<String>,
     /// `--output-prefix`
     pub output_prefix: Option<String>,
-    /// `--pre-release-label`: `alpha`, `beta` or `rc`.
-    pub pre_release_label: Option<String>,
+    /// `--pre-release-label`: [`PreReleaseLabel::None`] is rejected here.
+    pub pre_release_label: Option<PreReleaseLabel>,
     /// `--pre-release-num`
     pub pre_release_num: Option<u32>,
-    /// `--post-mode`: `tag` or `commit`.
-    pub post_mode: Option<String>,
+    /// `--post-mode`
+    pub post_mode: Option<PostMode>,
     /// `--branch-rules`: branch rules in RON.
     pub branch_rules: Option<String>,
     /// `--tag-version`
@@ -191,19 +214,19 @@ pub struct FlowOptions {
     /// `--bumped-timestamp`
     pub bumped_timestamp: Option<i64>,
     /// `--major`
-    pub major: Option<u32>,
+    pub major: Option<Templated<u32>>,
     /// `--minor`
-    pub minor: Option<u32>,
+    pub minor: Option<Templated<u32>>,
     /// `--patch`
-    pub patch: Option<u32>,
+    pub patch: Option<Templated<u32>>,
     /// `--epoch`
-    pub epoch: Option<u32>,
+    pub epoch: Option<Templated<u32>>,
     /// `--post`
-    pub post: Option<u32>,
+    pub post: Option<Templated<u32>>,
     /// `--hash-branch-len`
     pub hash_branch_len: Option<u32>,
-    /// `--schema`: preset name.
-    pub schema: Option<String>,
+    /// `--schema`: the `Calver*` presets are rejected here.
+    pub schema: Option<Schema>,
     /// `--schema-ron`: custom schema in RON.
     pub schema_ron: Option<String>,
 }
@@ -211,27 +234,27 @@ pub struct FlowOptions {
 /// Options for [`check`], mirroring `zerv check <VERSION>`.
 ///
 /// ```
-/// let out = zerv::check(zerv::CheckOptions {
-///     version: "1.2.3".to_string(),
-///     ..Default::default()
-/// })?;
+/// let out = zerv::check("1.2.3", zerv::CheckOptions::default())?;
 /// assert!(out.contains("Valid SemVer format"));
 /// # Ok::<(), zerv::ZervError>(())
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CheckOptions {
-    /// Version string to validate.
-    pub version: String,
-    /// `--format`: `semver` or `pep440`; auto-detected when unset.
-    pub format: Option<String>,
+    /// `--format`: auto-detected when unset.
+    pub format: Option<CheckFormat>,
+    /// `--config-file`: accepted for parity with the CLI; `check` reads no config.
+    pub config_file: Option<String>,
+    /// `--verbose`: debug logs to stderr for this call.
+    pub verbose: bool,
 }
 
 /// Options for [`render`], mirroring `zerv render <VERSION>`.
 ///
 /// ```
-/// let out = zerv::render(zerv::RenderOptions {
-///     version: "1.2.3-alpha.1".to_string(),
-///     output_format: Some("pep440".to_string()),
+/// use zerv::{OutputFormat, RenderOptions};
+///
+/// let out = zerv::render("1.2.3-alpha.1", RenderOptions {
+///     output_format: Some(OutputFormat::Pep440),
 ///     ..Default::default()
 /// })?;
 /// assert_eq!(out, "1.2.3a1");
@@ -239,21 +262,54 @@ pub struct CheckOptions {
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RenderOptions {
-    /// Version string to render.
-    pub version: String,
-    /// `--input-format`: `auto`, `semver`, `pep440` or `zerv`.
-    pub input_format: Option<String>,
-    /// `--output-format`: `semver`, `pep440` or `zerv`.
-    pub output_format: Option<String>,
+    /// `--input-format`
+    pub input_format: Option<InputFormat>,
+    /// `--output-format`
+    pub output_format: Option<OutputFormat>,
     /// `--output-template`
     pub output_template: Option<String>,
     /// `--output-prefix`
     pub output_prefix: Option<String>,
+    /// `--config-file`: accepted for parity with the CLI; `render` reads no config.
+    pub config_file: Option<String>,
+    /// `--verbose`: debug logs to stderr for this call.
+    pub verbose: bool,
 }
 
 /// Generate a version from VCS data, like `zerv version`.
 pub fn version(options: VersionOptions) -> Result<String, ZervError> {
-    let argv = Argv::new(commands::VERSION, options.config_file.as_deref())?
+    let verbose = options.verbose;
+    let stdin = options.stdin.clone();
+    let argv = version_argv(options)?;
+    with_scoped_logging(verbose, || execute(argv, stdin.as_deref()))
+}
+
+/// Generate a branch-aware version, like `zerv flow`.
+pub fn flow(options: FlowOptions) -> Result<String, ZervError> {
+    let verbose = options.verbose;
+    let stdin = options.stdin.clone();
+    let argv = flow_argv(options)?;
+    with_scoped_logging(verbose, || execute(argv, stdin.as_deref()))
+}
+
+/// Validate a version string, like `zerv check`.
+pub fn check(version: &str, options: CheckOptions) -> Result<String, ZervError> {
+    let verbose = options.verbose;
+    let argv = check_argv(version, options)?;
+    with_scoped_logging(verbose, || execute(argv, None))
+}
+
+/// Parse and re-render a version string, like `zerv render`.
+pub fn render(version: &str, options: RenderOptions) -> Result<String, ZervError> {
+    let verbose = options.verbose;
+    let argv = render_argv(version, options)?;
+    with_scoped_logging(verbose, || execute(argv, None))
+}
+
+fn version_argv(options: VersionOptions) -> Result<Vec<String>, ZervError> {
+    Ok(Argv::new(commands::VERSION)?
+        .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
+        .global_flag(arg_ids::VERBOSE, options.verbose)?
         .opt(arg_ids::SOURCE, options.source)?
         .opt(arg_ids::INPUT_FORMAT, options.input_format)?
         .opt(arg_ids::DIRECTORY, options.repo_path)?
@@ -299,13 +355,13 @@ pub fn version(options: VersionOptions) -> Result<String, ZervError> {
         .many(arg_ids::BUMP_BUILD, options.bump_build)?
         .flag(arg_ids::BUMP_CONTEXT, options.bump_context)?
         .flag(arg_ids::NO_BUMP_CONTEXT, options.no_bump_context)?
-        .finish(None);
-    execute(argv, options.stdin.as_deref())
+        .finish(None))
 }
 
-/// Generate a branch-aware version, like `zerv flow`.
-pub fn flow(options: FlowOptions) -> Result<String, ZervError> {
-    let argv = Argv::new(commands::FLOW, options.config_file.as_deref())?
+fn flow_argv(options: FlowOptions) -> Result<Vec<String>, ZervError> {
+    Ok(Argv::new(commands::FLOW)?
+        .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
+        .global_flag(arg_ids::VERBOSE, options.verbose)?
         .opt(arg_ids::DIRECTORY, options.repo_path)?
         .opt(arg_ids::SOURCE, options.source)?
         .opt(arg_ids::INPUT_FORMAT, options.input_format)?
@@ -333,27 +389,26 @@ pub fn flow(options: FlowOptions) -> Result<String, ZervError> {
         .opt(arg_ids::HASH_BRANCH_LEN, options.hash_branch_len)?
         .opt(arg_ids::SCHEMA, options.schema)?
         .opt(arg_ids::SCHEMA_RON, options.schema_ron)?
-        .finish(None);
-    execute(argv, options.stdin.as_deref())
+        .finish(None))
 }
 
-/// Validate a version string, like `zerv check`.
-pub fn check(options: CheckOptions) -> Result<String, ZervError> {
-    let argv = Argv::new(commands::CHECK, None)?
+fn check_argv(version: &str, options: CheckOptions) -> Result<Vec<String>, ZervError> {
+    Ok(Argv::new(commands::CHECK)?
+        .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
+        .global_flag(arg_ids::VERBOSE, options.verbose)?
         .opt(arg_ids::FORMAT, options.format)?
-        .finish(Some(options.version));
-    execute(argv, None)
+        .finish(Some(version)))
 }
 
-/// Parse and re-render a version string, like `zerv render`.
-pub fn render(options: RenderOptions) -> Result<String, ZervError> {
-    let argv = Argv::new(commands::RENDER, None)?
+fn render_argv(version: &str, options: RenderOptions) -> Result<Vec<String>, ZervError> {
+    Ok(Argv::new(commands::RENDER)?
+        .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
+        .global_flag(arg_ids::VERBOSE, options.verbose)?
         .opt(arg_ids::INPUT_FORMAT, options.input_format)?
         .opt(arg_ids::OUTPUT_FORMAT, options.output_format)?
         .opt(arg_ids::OUTPUT_TEMPLATE, options.output_template)?
         .opt(arg_ids::OUTPUT_PREFIX, options.output_prefix)?
-        .finish(Some(options.version));
-    execute(argv, None)
+        .finish(Some(version)))
 }
 
 /// Run one parsed subcommand. The CLI binary and every library function end
@@ -405,26 +460,42 @@ fn clap_to_zerv_error(err: clap::Error) -> ZervError {
 
 /// Builds CLI arguments from option fields, resolving each long flag from the
 /// clap definition by arg id so the library never hard-codes flag spellings.
+/// Global flags go before the subcommand, as clap documents them.
 struct Argv {
+    root: Command,
     subcommand: Command,
+    globals: Vec<String>,
     args: Vec<String>,
 }
 
 impl Argv {
-    fn new(subcommand: &str, config_file: Option<&str>) -> Result<Self, ZervError> {
+    fn new(subcommand: &str) -> Result<Self, ZervError> {
         let root = Cli::command();
-        let mut args = vec![root.get_name().to_string()];
-        if let Some(path) = config_file {
-            args.push(format!(
-                "{}={path}",
-                long_flag(&root, arg_ids::CONFIG_FILE)?
-            ));
-        }
-        args.push(subcommand.to_string());
         let subcommand = root.find_subcommand(subcommand).cloned().ok_or_else(|| {
             ZervError::InvalidArgument(format!("unknown subcommand {subcommand}"))
         })?;
-        Ok(Self { subcommand, args })
+        Ok(Self {
+            root,
+            subcommand,
+            globals: Vec::new(),
+            args: Vec::new(),
+        })
+    }
+
+    fn global_opt<T: Display>(mut self, id: &str, value: Option<T>) -> Result<Self, ZervError> {
+        if let Some(value) = value {
+            let flag = long_flag(&self.root, id)?;
+            self.globals.push(format!("{flag}={value}"));
+        }
+        Ok(self)
+    }
+
+    fn global_flag(mut self, id: &str, set: bool) -> Result<Self, ZervError> {
+        if set {
+            let flag = long_flag(&self.root, id)?;
+            self.globals.push(flag);
+        }
+        Ok(self)
     }
 
     fn opt<T: Display>(mut self, id: &str, value: Option<T>) -> Result<Self, ZervError> {
@@ -450,12 +521,16 @@ impl Argv {
         Ok(self)
     }
 
-    fn finish(mut self, positional: Option<String>) -> Vec<String> {
+    fn finish(self, positional: Option<&str>) -> Vec<String> {
+        let mut argv = vec![self.root.get_name().to_string()];
+        argv.extend(self.globals);
+        argv.push(self.subcommand.get_name().to_string());
+        argv.extend(self.args);
         if let Some(value) = positional {
-            self.args.push("--".to_string());
-            self.args.push(value);
+            argv.push("--".to_string());
+            argv.push(value.to_string());
         }
-        self.args
+        argv
     }
 }
 
@@ -497,7 +572,7 @@ mod tests {
     #[test]
     fn test_argv_rejects_unknown_subcommand() {
         assert_invalid_argument(
-            Argv::new("no-such-command", None).map(|argv| argv.finish(None)),
+            Argv::new("no-such-command").map(|argv| argv.finish(None)),
             "unknown subcommand no-such-command",
         );
     }

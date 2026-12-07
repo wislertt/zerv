@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 
-import { ERROR_FORMAT_ENV, ERROR_FORMAT_JSON, parseError } from "./errors.js"
+import { ERROR_FORMAT_ENV, ERROR_FORMAT_JSON, parseError, stripErrorLine } from "./errors.js"
 import { findZervBin } from "./find-zerv-bin.js"
 
 export type FlagKind = "switch" | "value" | "optional_value" | "repeated"
@@ -18,7 +18,7 @@ export function buildArgs(
     positionals: readonly string[],
     options: object
 ): string[] {
-    const args = [command, ...positionals]
+    const args = [command]
     for (const [name, value] of Object.entries(options)) {
         if (!Object.hasOwn(flags, name)) {
             throw new TypeError(`zerv ${command}: unknown option ${JSON.stringify(name)}`)
@@ -39,7 +39,17 @@ export function buildArgs(
             args.push(`${flag}=${String(value)}`)
         }
     }
+    if (positionals.length > 0) {
+        // `--` keeps a version like "-1.2.3" from being read as a flag
+        args.push("--", ...positionals)
+    }
     return args
+}
+
+function forwardLogs(options: object, stderr: string): void {
+    if ((options as { verbose?: unknown }).verbose) {
+        process.stderr.write(stripErrorLine(stderr))
+    }
 }
 
 function env(): NodeJS.ProcessEnv {
@@ -62,6 +72,7 @@ export function run(
         child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk))
         child.on("error", reject)
         child.on("close", (code) => {
+            forwardLogs(options, stderr)
             if (code === 0) {
                 resolve(stdout.trim())
             } else {
@@ -88,6 +99,7 @@ export function runSync(
     if (result.error) {
         throw result.error
     }
+    forwardLogs(options, result.stderr)
     if (result.status !== 0) {
         throw parseError(result.stderr)
     }

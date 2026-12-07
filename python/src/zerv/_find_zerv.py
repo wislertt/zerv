@@ -3,6 +3,10 @@ from __future__ import annotations
 import os
 import sysconfig
 
+from zerv._errors import BinaryNotFoundError
+
+ZERV_BIN_ENV = "ZERV_BIN"
+
 
 def find_bin(name: str) -> str:
     """Return the binary path for the given name."""
@@ -58,8 +62,22 @@ def find_bin(name: str) -> str:
             if os.path.isfile(candidate):
                 return candidate
 
-    raise FileNotFoundError(scripts_path)
+    raise BinaryNotFoundError(
+        f"No {exe} binary found (looked in {scripts_path}, {user_path} and {target_path}): "
+        f"reinstall zerv-version or set {ZERV_BIN_ENV} to its path",
+        scripts_path,
+    )
 
 
 def find_zerv_bin() -> str:
+    """Return the zerv binary: ``ZERV_BIN`` if set, otherwise the one installed with this package.
+
+    Raises ``ZervError`` with kind ``"BinaryNotFound"`` (also a ``FileNotFoundError``) if no
+    binary is found.
+    """
+    path = os.environ.get(ZERV_BIN_ENV)
+    if path:
+        if not os.path.isfile(path):
+            raise BinaryNotFoundError(f"{ZERV_BIN_ENV} is set to {path}, which is not a file", path)
+        return path
     return find_bin("zerv")

@@ -26,7 +26,7 @@ uv run python3 gen_lockup.py
 python3 gen_favicons.py
 uv run python3 gen_og.py
 cp .cache/zerv-*.svg .cache/zerv-mark-*.png .cache/favicon* \
-  .cache/apple-touch-icon.png .cache/og-card-*.png ../../docs/img/brand/
+  .cache/apple-touch-icon.png .cache/og-card-*.png ../../docs/site/img/brand/
 ```
 
 Generated files land in `.cache/` (gitignored). Dependency chain: `gen_mark.py` writes the mark SVG, lockup imports wordmark parts and reads the mark, `gen_og.py` reads the generated lockups. Run in the order above.
@@ -35,4 +35,4 @@ Generated files land in `.cache/` (gitignored). Dependency chain: `gen_mark.py` 
 
 ## Font license
 
-`fonts/Sora.ttf` is [Sora](https://fonts.google.com/specimen/Sora) by Sora Type Foundry / Jonathan Barnbrook, licensed under the [SIL Open Font License 1.1](./OFL.txt). Bundling the font with its license file satisfies the license terms. The committed assets contain outlined paths only.
+`fonts/Sora.ttf` is [Sora](https://fonts.google.com/specimen/Sora) by Sora Type Foundry / Jonathan Barnbrook, licensed under the [SIL Open Font License 1.1](./fonts/OFL.txt). Bundling the font with its license file satisfies the license terms. The committed assets contain outlined paths only.

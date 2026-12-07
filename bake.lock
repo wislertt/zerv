@@ -3,7 +3,8 @@ revision = 1
 
 [managed-content.".github/renovate.json5"]
 template = "bakelib.spaces.misc:renovate.json5"
-hash = "sha256:59eb99629084464ad3ac90c5e105bbcd2f0d6cf7e84f32d07e5b95a263bd97fb"
+hash = "sha256:a75455baceb5b6dc819a30ffa7ccc3b61b7721333412c4d5b354cde277c654bf"
+editable.repo = "    packageRules: [\n        {\n            // @types/node tracks the oldest supported Node (engines.node), raised by hand\n            matchPackageNames: [\"@types/node\"],\n            matchUpdateTypes: [\"major\"],\n            enabled: false,\n        },\n    ],\n"
 
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"

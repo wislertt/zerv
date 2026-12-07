@@ -18,7 +18,7 @@ pub mod pre_release_labels {
     pub const NONE: &str = "none";
 
     pub const VALID_LABELS: &[&str] = &[ALPHA, BETA, RC];
-    /// Labels `version --pre-release-label` accepts besides templates
+    /// Non-template labels for `version --pre-release-label` and `--bump-pre-release-label`
     pub const OVERRIDE_LABELS: &[&str] = &[ALPHA, BETA, RC, NONE];
 }
 
@@ -184,6 +184,7 @@ pub mod arg_ids {
     pub const INPUT_FORMAT: &str = "input_format";
     pub const DIRECTORY: &str = "directory";
     pub const CONFIG_FILE: &str = "config_file";
+    pub const VERBOSE: &str = "verbose";
     pub const OUTPUT_FORMAT: &str = "output_format";
     pub const OUTPUT_TEMPLATE: &str = "output_template";
     pub const OUTPUT_PREFIX: &str = "output_prefix";
