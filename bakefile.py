@@ -19,7 +19,6 @@ from bakelib import (
     PreCommitSpace,
     PythonSpace,
     RenovateSpace,
-    RustSpace,
     SecurityGitHubActionsSpace,
     ZervFlowGitHubActionsSpace,
     params,
@@ -35,6 +34,7 @@ from bakelib.spaces.github_actions import (
 from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 
+from bakelib_next import RustSpace
 from scripts.codegen import generate
 from tests.python.utils import symlink_zerv_to_venv_bin
 
@@ -276,7 +276,7 @@ class MyBakebook(
             self.ctx.run("maturin develop")
             if not self.ctx.dry_run:
                 symlink_zerv_to_venv_bin()
-        tests_path = "tests/python"
+        tests_path = ["tests/python", "tests/unit"]
         coverage_path = "python/zerv"
         self._test(
             tests_paths=tests_path,
