@@ -108,10 +108,7 @@ mod tests {
         assert_eq!(draft.vars.patch, Some(3), "Patch version should be 3");
 
         // Verify no schema initially (git source)
-        assert!(
-            draft.schema.is_none(),
-            "Git source should not have schema initially"
-        );
+        assert!(draft.schema.is_none(), "git source has no schema");
     }
 
     fn overrides(tag_version: Option<&str>, fallback: Option<&str>) -> CommonOverridesConfig {

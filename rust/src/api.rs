@@ -478,12 +478,8 @@ mod tests {
     use super::*;
 
     fn assert_invalid_argument(result: Result<impl std::fmt::Debug, ZervError>, needle: &str) {
-        match result {
-            Err(ZervError::InvalidArgument(msg)) => {
-                assert!(msg.contains(needle), "expected {needle:?} in {msg:?}");
-            }
-            other => panic!("expected InvalidArgument containing {needle:?}, got {other:?}"),
-        }
+        let ok = matches!(&result, Err(ZervError::InvalidArgument(msg)) if msg.contains(needle));
+        assert!(ok, "{result:?} is not InvalidArgument with {needle:?}");
     }
 
     #[test]
