@@ -35,7 +35,7 @@ zerv version --output-template "release-{{ major }}"
 # → release-1
 ```
 
-{/* Corresponding test: tests/integration_tests/config_file/docs.rs:test_config_file_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/config_file/docs.rs:test_config_file_documentation_examples */}
 
 ## Precedence
 
@@ -66,7 +66,7 @@ zerv --config-file /dev/null version
 # → 1.2.3
 ```
 
-{/* Corresponding test: tests/integration_tests/config_file/docs.rs:test_config_file_overrides_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/config_file/docs.rs:test_config_file_overrides_documentation_examples */}
 
 ## File structure
 
@@ -89,13 +89,29 @@ pre_release_label = "beta"
 hash_branch_len   = 7
 ```
 
-{/* Corresponding test: src/config/merge.rs:version_section_schema_overrides_shared_top */}
+{/* Corresponding test: rust/src/config/merge.rs:version_section_schema_overrides_shared_top */}
 
 <Note>
 `output_prefix` and `output_template` conflict: they cannot both be set. Put the prefix
 directly in the template (`"v{{ major }}..."`), or use `output_prefix` with `output_format`
 and no template.
 </Note>
+
+`fallback_tag_version` (shared top) is the file form of `--fallback-tag-version`: the base
+version to count from while the repo has no tag. It applies to the git source only and is
+skipped, not an error, when the source is `stdin` or `none`. A CLI `--tag-version` wins over it.
+
+```toml
+fallback_tag_version = "0.5.0"
+```
+
+```bash
+# a repo with three commits and no tag
+zerv version --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
+# → 0.5.0+3
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/fallback_tag_version.rs:test_fallback_tag_version_config_file_example */}
 
 Ephemeral per-build fields (`--dirty`, `--bump-minor`, `--major`, …) are **not** allowed in
 the file: a typo'd or stale key fails loud at parse (`deny_unknown_fields`) rather than

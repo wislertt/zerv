@@ -25,7 +25,7 @@
 
 ### Single Cache Step (Fast Dependencies)
 
-For dependencies that are quick to reinstall (Python venv, npm):
+For dependencies that are quick to reinstall (Python venv, bun):
 
 **Use step-level env vars to reduce repetition and keep lines short:**
 
@@ -130,7 +130,7 @@ jobs:
 | Rust cargo   | ✅ Yes     | Compilation is expensive - save partial progress |
 | Large builds | ✅ Yes     | Don't waste hours of build time                  |
 | Python venv  | ❌ No      | `uv sync` is fast enough                         |
-| npm deps     | ❌ No      | `npm install` is relatively fast                 |
+| bun deps     | ❌ No      | `bun install` is fast enough                     |
 
 ### Cache Step Placement
 

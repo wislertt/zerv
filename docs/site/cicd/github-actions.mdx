@@ -107,7 +107,7 @@ echo $ZERV_RON | zerv version --source stdin --output-template "v{{ major | defa
 # → v1.0
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_shared_zerv_versioning_github_actions_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_shared_zerv_versioning_github_actions_documentation_examples */}
 
 One payload feeds all of them. Every artifact in a CI run carries a version derived from the
 same resolved state, so a docker image and its deploy manifest can never disagree, and the

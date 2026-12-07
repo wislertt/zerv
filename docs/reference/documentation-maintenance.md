@@ -54,7 +54,7 @@ zerv flow
 ```
 ````
 
-<!-- Corresponding test: tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_documentation_examples -->
+<!-- Corresponding test: rust/tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_documentation_examples -->
 
 ````
 
@@ -112,7 +112,7 @@ Place comments after:
 ### Test Directory Structure
 
 ```
-tests/
+rust/tests/
 ├── integration_tests/
 │   ├── docs/                    # tests for examples that only exist in docs-site pages
 │   │   ├── mod.rs
@@ -125,8 +125,8 @@ tests/
 
 Ported examples keep pointing at the test that already covers them (`flow/docs/`,
 `version/docs/`, …). Only examples introduced by a docs-site page get a new test in
-`tests/integration_tests/docs/`, mirroring the site's page structure. Python API examples
-are tested under `tests/python/`.
+`rust/tests/integration_tests/docs/`, mirroring the site's page structure. Python API examples
+are tested under `python/tests/`.
 
 ### Naming Conventions
 
@@ -172,7 +172,7 @@ cargo install zerv
 ```
 ````
 
-<!-- Corresponding test: tests/integration_tests/docs/installation.rs:test_cargo_install -->
+<!-- Corresponding test: rust/tests/integration_tests/docs/installation.rs:test_cargo_install -->
 
 ````
 
@@ -200,7 +200,7 @@ cargo install zerv
 ```
 ````
 
-<!-- Corresponding test: tests/integration_tests/ci/github_actions.rs:test_workflow_version_generation -->
+<!-- Corresponding test: rust/tests/integration_tests/ci/github_actions.rs:test_workflow_version_generation -->
 
 ```
 

@@ -71,9 +71,9 @@ zerv.version(source="stdin", stdin=ZERV_RON, output_format="semver")
 # "1.2.3"
 ```
 
-{/* Corresponding test: tests/python/test_version.py:test_version_documentation_examples */}
+{/* Corresponding test: python/tests/test_version.py:test_version_documentation_examples */}
 
-Every CLI option from [`zerv version`](/cli/version) maps to a keyword argument.
+Every CLI option of `version`, `flow`, `check` and `render` maps to a snake_case keyword argument, except `--directory`, which is `repo_path`.
 
 ## Uninstall
 

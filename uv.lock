@@ -8,6 +8,10 @@ resolution-markers = [
 ]
 
 [manifest]
+members = [
+    "zerv-dev",
+    "zerv-version",
+]
 constraints = [{ name = "ziglang", specifier = "<0.17" }]
 
 [[package]]
@@ -39,11 +43,10 @@ wheels = [
 
 [[package]]
 name = "bakefile"
-version = "0.0.96"
+version = "0.0.99"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautysh" },
-    { name = "filelock" },
     { name = "loguru" },
     { name = "orjson" },
     { name = "pydantic" },
@@ -51,15 +54,13 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "rich" },
-    { name = "ruff" },
-    { name = "ty" },
     { name = "typer" },
     { name = "typing-extensions" },
     { name = "uv" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/9a/0b27dd3155f9beecfd5d8f5608885b4f1dbe0a688fd67ea495cff881f86c/bakefile-0.0.96.tar.gz", hash = "sha256:18901c0d563a6802d624f833372e19406de1a38828f23073c11fb3f20f89f7c9", size = 221250, upload-time = "2026-12-06T01:53:38.551Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/cd/64e5327f8dcf0a28f4384d408885c47b48705f2235056907eb4ad3d8afd1/bakefile-0.0.99.tar.gz", hash = "sha256:678fdfcf05284c56d58439fac4dd06ffe4ad4a527a2ebc2553d157391edc3a68", size = 234505, upload-time = "2026-12-07T05:17:28.989Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/32/20f2227d02b8da7983e43902eca86fee7bb9e800a18a90b60b10e236e775/bakefile-0.0.96-py3-none-any.whl", hash = "sha256:14415f316276363322200d02149a7ea681b04310ed9b1825a1a55f2bc40190fe", size = 258890, upload-time = "2026-12-06T01:53:37.35Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/71/f6450c74831f47b93fdc9c3a132844db6ce117838c8bc052f8a3b130e55f/bakefile-0.0.99-py3-none-any.whl", hash = "sha256:006a4fdade457f51f395c5cfa67d4d803ba2dad60e4e45804db879071a47cd87", size = 277262, upload-time = "2026-12-07T05:17:27.797Z" },
 ]
 
 [[package]]
@@ -1378,14 +1379,15 @@ wheels = [
 ]
 
 [[package]]
-name = "zerv-version"
+name = "zerv-dev"
 version = "0.0.0"
-source = { editable = "." }
+source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
     { name = "bakefile" },
     { name = "deptry" },
+    { name = "filelock" },
     { name = "fonttools" },
     { name = "keyring" },
     { name = "maturin", extra = ["zig"] },
@@ -1393,8 +1395,11 @@ dev = [
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },
+    { name = "ruff" },
     { name = "tenacity" },
     { name = "toml-sort" },
+    { name = "ty" },
+    { name = "zerv-version" },
 ]
 
 [package.metadata]
@@ -1403,6 +1408,7 @@ dev = [
 dev = [
     { name = "bakefile", specifier = ">=0.0.95" },
     { name = "deptry", specifier = ">=0.24.0" },
+    { name = "filelock", specifier = ">=4.3.2" },
     { name = "fonttools", specifier = ">=4.5.0" },
     { name = "keyring", specifier = ">=25.7.0" },
     { name = "maturin", extras = ["zig"], specifier = ">=1.11.5" },
@@ -1410,9 +1416,17 @@ dev = [
     { name = "pre-commit", specifier = ">=4.5.1" },
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "pytest-cov", specifier = ">=7.0.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
     { name = "tenacity", specifier = ">=9.1.2" },
     { name = "toml-sort", specifier = ">=0.24.3" },
+    { name = "ty", specifier = ">=1.2.0" },
+    { name = "zerv-version", editable = "python" },
 ]
+
+[[package]]
+name = "zerv-version"
+version = "0.0.0"
+source = { editable = "python" }
 
 [[package]]
 name = "ziglang"

@@ -24,7 +24,7 @@ zerv flow --output-prefix v --output-format semver
 # v1.0.1-alpha.10192.post.1.dev.1764902466+branch.name.1.g4e9af24
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
 
 ## Piping with ZERV RON
 
@@ -36,7 +36,7 @@ zerv flow --source git --output-format zerv | zerv version --source stdin --majo
 # → 4.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
 
 The RON payload is the fully-resolved version: schema and variables together.
 
@@ -58,7 +58,7 @@ zerv flow --output-format zerv
 #   )
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
 
 ### Fan out to every format
 
@@ -80,7 +80,7 @@ echo $ZERV_RON | zerv version --source stdin --output-prefix v --output-format s
 # → v1.0.1-alpha.17015.post.1.dev.1764382150+feature.dirty.work.1.g54c499a
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_shared_zerv_versioning_github_actions_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/quick_start.rs:test_quick_start_shared_zerv_versioning_github_actions_documentation_examples */}
 
 The [Quickstart](/getting-started/quickstart) shows the full set, including schema-based
 `v_major` and `v_major_minor` tags.
@@ -119,7 +119,7 @@ zerv flow --output-template "PEP440: {{ pep440 }}"
 # → PEP440: 1.0.1a10192.post1.dev1764909598+branch.name.1.g4e9af24
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
 
 ### Template variables
 
@@ -180,7 +180,7 @@ zerv flow --output-template "PEP440: {{ pep440 }}"
 - `format_timestamp(value=timestamp, format="%Y-%m-%d")` - format timestamp "2023-12-30"
 - `format_timestamp(value=timestamp, format="compact_date")` - "20231230"
 
-{/* Corresponding test: tests/integration_tests/flow/docs/io.rs:test_template_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_template_documentation_examples */}
 
 ## Where to go next
 

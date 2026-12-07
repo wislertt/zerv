@@ -23,7 +23,7 @@ subcommand: `version`, `flow`, `check`, or `render`. For example:
 zerv version
 ```
 
-{/* Corresponding test: tests/integration_tests/help_flags.rs:test_no_subcommand_shows_help_and_exits_nonzero */}
+{/* Corresponding test: rust/tests/integration_tests/help_flags.rs:test_no_subcommand_shows_help_and_exits_nonzero */}
 
 ## PEP440 output looks different from SemVer output
 
@@ -43,7 +43,7 @@ zerv check --format pep440 1.0.0-alpha.2.post.5.dev.3+something.complex
 #   ✓ Valid PEP440 format (normalized: 1.0.0a2.post5.dev3+something.complex)
 ```
 
-{/* Corresponding test: tests/integration_tests/version/docs/version_validation.rs:test_zerv_check_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/version/docs/version_validation.rs:test_zerv_check_documentation_examples */}
 
 ## Docker rejects the `+` in the version
 
@@ -55,7 +55,7 @@ zerv flow --output-template "{{ semver_obj.docker }}"
 # 1.0.1-alpha.10192.post.1.dev.1764902466-branch.name.1.g4e9af24
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
 
 ## Stdin piping produces nothing
 
@@ -66,4 +66,4 @@ Piping into `zerv version` requires the upstream command to emit `--output-forma
 zerv flow --output-format zerv | zerv version --source stdin --output-format pep440
 ```
 
-{/* Corresponding test: tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}

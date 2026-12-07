@@ -71,7 +71,62 @@ zerv render 1.2.3 --output-prefix release-
 
 These examples ship in `zerv --help` output.
 
-{/* Corresponding test: tests/integration_tests/help_flags.rs:test_main_help_contains_examples */}
+{/* Corresponding test: rust/tests/integration_tests/help_flags.rs:test_main_help_contains_examples */}
+
+## Machine-readable errors
+
+Set `ZERV_ERROR_FORMAT=json` to get errors as one JSON line on stderr instead of
+`Error: <message>`. The exit code stays non-zero. Any other value, or no value, keeps the
+plain output. The Python package sets this variable and raises `zerv.ZervError` with the
+same `kind` and `message`.
+
+```bash
+$ ZERV_ERROR_FORMAT=json zerv version --source git    # outside a git repository
+{"kind":"VcsNotFound","message":"VCS not found: Not in a git repository (--source git)"}
+```
+
+{/* Corresponding test: rust/tests/integration_tests/error_format.rs:test_vcs_not_found */}
+
+`message` is the same text as the plain output and may change between releases. Match on
+`kind` instead. Command-line usage errors from argument parsing (an unknown flag, a missing
+value) have the kind `InvalidArgument` and keep exit code `2`. `--help` and `--version`
+print as usual.
+
+## Error kinds
+
+`kind` is the name of the Rust `ZervError` variant. The names are a stable contract:
+renaming or removing one is a breaking change. `BinaryNotFound` is the one exception: it
+is not a Rust variant, and only the JavaScript package raises it, when it cannot locate a
+zerv binary. In the same situation the Python package's `find_zerv_bin` raises
+`FileNotFoundError` instead of `zerv.ZervError`.
+
+| Kind                     | Meaning                                                         |
+| ------------------------ | --------------------------------------------------------------- |
+| `VcsNotFound`            | Not in a git repository, or git is not available                |
+| `NoTagsFound`            | No version tag is reachable from `HEAD`                         |
+| `ShallowRepository`      | Refused to count from a fallback version in a shallow clone     |
+| `CommandFailed`          | An external command (such as `git`) failed                      |
+| `InvalidFormat`          | A version string does not match the expected format             |
+| `InvalidVersion`         | A version string or override value is invalid                   |
+| `InvalidPreReleaseLabel` | Unknown pre-release label                                       |
+| `SchemaParseError`       | A RON schema could not be parsed                                |
+| `UnknownSchema`          | Unknown schema preset name                                      |
+| `ConflictingSchemas`     | More than one schema was given                                  |
+| `MissingSchema`          | No schema was given where one is required                       |
+| `UnknownFormat`          | Unknown input or output format                                  |
+| `StdinError`             | Stdin input is missing or not valid Zerv RON                    |
+| `UnknownSource`          | Unknown `--source` value                                        |
+| `ConflictingOptions`     | Options that cannot be used together                            |
+| `InvalidArgument`        | An invalid argument value or a command-line usage error         |
+| `InvalidBumpTarget`      | A bump targets a component the schema does not have             |
+| `NotImplemented`         | The requested feature is not implemented yet                    |
+| `TemplateError`          | An output or override template failed to render                 |
+| `ConfigParseError`       | The config file could not be read or parsed                     |
+| `Io`                     | An I/O error                                                    |
+| `Regex`                  | A regular expression error                                      |
+| `BinaryNotFound`         | JavaScript package only: no zerv binary was found               |
+
+{/* Corresponding test: rust/tests/integration_tests/error_format.rs:test_every_kind_is_documented */}
 
 ## AI-friendly docs
 

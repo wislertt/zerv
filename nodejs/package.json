@@ -1,0 +1,38 @@
+{
+    "name": "zerv-version",
+    "version": "0.0.0",
+    "description": "Dynamic versioning from git. Every commit gets its version. Keep semantic-release on main. Let zerv prerelease every other branch.",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/wislertt/zerv.git",
+        "directory": "nodejs"
+    },
+    "bin": {
+        "zerv": "dist/cli.js"
+    },
+    "files": [
+        "dist"
+    ],
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "typecheck-tests": "tsc -p tsconfig.test.json",
+        "platform-packages": "node scripts/platform-packages.ts",
+        "test": "bun run build && bun run typecheck-tests && node --test \"tests/**/*.test.ts\"",
+        "test:coverage": "bun run build && bun run typecheck-tests && node --test --enable-source-maps --experimental-test-coverage --test-coverage-exclude=\"tests/**\" --test-coverage-exclude=\"scripts/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/**/*.test.ts\""
+    },
+    "devDependencies": {
+        "@types/node": "^22.20.7",
+        "typescript": "^7.0.2"
+    },
+    "engines": {
+        "node": ">=22"
+    }
+}

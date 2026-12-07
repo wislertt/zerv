@@ -122,6 +122,10 @@
                 "pages": ["cli/zerv", "cli/version", "cli/flow", "cli/check", "cli/render"]
             },
             {
+                "group": "Library API",
+                "pages": ["library/rust"]
+            },
+            {
                 "group": "Troubleshooting",
                 "pages": [
                     "troubleshooting/index",

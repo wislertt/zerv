@@ -1,0 +1,23 @@
+# 05: Python lives in python/
+
+**What to build:** The Python package lives in `python/` with its sources in a `src` folder and its tests beside them. `python/`'s manifest is the published maturin package (`bindings = "bin"`, finding the crate in `rust/`). The root Python project is not published: it is bakefile's own environment (dev group, tool settings, test-PyPI index) and the uv workspace root with `python/` as member, still depending on bakefile without the `lib` extra. One root `.venv` holds the tools and the editable package. PythonSpace points at `python/` through `bakelib_next`'s `python_project_dir`, with its test commands finding tests there. A root lint step keeps `bakefile.py`, `bakelib_next`, `scripts` and the root tests linted. The wheel and sdist are the same as before. Spec: `../spec.md` (user stories 2, 3, 10, 11, 18, 25, 31).
+
+**Blocked by:** 01 (Python API never hangs on an inherited stdin), 03 (Rust lives in rust/)
+
+**Status:** resolved
+
+- [x] `uv sync` at the root gives one `.venv` with the dev tools and `zerv-version` editable
+- [x] The wheel holds the same Python files, type marker and binary as before, and the sdist builds
+- [x] A deliberate lint error in root tooling code fails `bake lint`
+- [x] A fixture Bakebook over a uv workspace with a member lints, tests and reads and sets the version
+- [x] `bake version` agrees across the crate and the wheel
+- [x] No stale references to the old Python paths outside the tracker archive
+- [x] `bake -c lint test` and `bake codegen --check` pass
+
+## Comments
+
+- 2026-12-07: `python/` holds the published maturin package (`python/pyproject.toml`, `bindings = "bin"`, `manifest-path = "../rust/Cargo.toml"`, `python-source = "src"`, `readme = "../README.md"`, `python/LICENSE` a symlink like `rust/LICENSE`), sources in `python/src/zerv/`, tests in `python/tests/`. The root `pyproject.toml` is `zerv-dev` (`[tool.uv] package = false`, `Private :: Do Not Upload`): dev group (now with `zerv-version` as a workspace source), tool settings, test-PyPI index and `[tool.uv.workspace] members = ["python"]`. `[tool.coverage.run]` and a `[tool.deptry] known_first_party = ["zerv"]` sit in `python/pyproject.toml`, since coverage and deptry read only the cwd's manifest. Wheel check: a release wheel built before and after has the same file list and RECORD hashes (binary and every Python file); only the SBOM's UUID and timestamp differ. The sdist builds, its only listing change is `python/zerv/` → `src/zerv/`, and a wheel built from it has the same file list.
+- `bakelib_next/spaces/python/space.py`: `PythonSpace.python_project_dir` (`ClassVar`, default `"."`) runs lint, pytest and `uv version` in the folder, finds `tests/unit/`, `tests/integration/` there, and finds the uv workspace root the way uv does (nearest `pyproject.toml` declaring `[tool.uv.workspace]`) for `.venv`, `uv.lock`, CI cache paths and key files. In a workspace member, install and update sync with `--all-packages` and the version setter uses `uv version <v> --no-sync`, so the shared venv keeps the root's groups (the PoC's "uv sync in a workspace member" finding). Copies of bakelib 0.0.96's `_test`, `test`, `test_all`, `test_integration`, `_uv_version` and `_set_version` went into `_compat.PythonSpaceCompat`. the CI set swap is `bakelib_next.utils.swap` (from 06). Tests: `tests/unit/bakelib_next/spaces/python/test_python_space.py` (uv workspace with member, standalone project in a subfolder, and no project dir).
+- Root lint: `scripts/mixins/root_lint.py` (`RootPythonLintMixin`) adds `root-toml-sort-pyproject`, `root-ruff-format`, `root-ruff-check`, `root-ty` over `bakefile.py bakelib_next scripts tests`, and `root-deptry` (root deptry now excludes `python/`). A deliberate type error in `scripts/mixins/` failed `bake lint` at `root-ty`.
+- `test-python` runs `maturin develop` and pytest in `python/` (coverage `src/zerv`), then `uv run pytest tests` at the root for the tooling tests; the package tests' conftest links the binary. `_pre_publish_setup` links it through `uv run --no-sync python -c ...` in `python/`, so scripts no longer import from the package's tests. Wheels and sdist still land in the root `dist/` (`maturin ... --out ../dist/` in `python/`), so the workflows are unchanged. `sonar.tests` is `rust/tests,python/tests`; codecov ignores `python/tests/`.
+- Surprise: `repo_path="."` in the Python API tests broke because `-C` looks for `.git` in that folder only and the tests now run from `python/`; the tests now pass the repo root (`tests.utils.REPO_ROOT`). The bake command echo still does not show the working folder.

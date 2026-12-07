@@ -1,0 +1,129 @@
+---
+title: Rust API
+description: Call zerv from Rust with version, flow, check and render, the same code path as the CLI.
+---
+
+The `zerv` crate exposes four functions at its root: `version`, `flow`, `check` and `render`.
+Each one takes an options struct, runs the same parse, config-merge and pipeline path as the
+`zerv` binary, and returns `Result<String, zerv::ZervError>`. The string is exactly what the CLI
+would print for the same options.
+
+## Add the crate
+
+```bash
+cargo add zerv
+```
+
+## Options
+
+Each function has a matching options struct (`VersionOptions`, `FlowOptions`, `CheckOptions`,
+`RenderOptions`). Field names follow the long CLI flags in snake_case (`fallback_tag_version` is
+[`--fallback-tag-version`](/troubleshooting/no-version-tags-reachable)), with two exceptions:
+`repo_path` maps to `--directory`, and `stdin` holds the Zerv RON that the CLI would read from
+standard input when `source` is `"stdin"`.
+
+Unset fields fall back to the CLI defaults and to any discovered `zerv.toml`. Always finish the
+struct with `..Default::default()`: new fields may be added in minor releases.
+
+## version
+
+Read the version of a repository. A repository whose `HEAD` is tagged `v1.0.0`:
+
+```rust
+let v = zerv::version(zerv::VersionOptions {
+    repo_path: Some("/path/to/repo".to_string()),
+    ..Default::default()
+})?;
+assert_eq!(v, "1.0.0");
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_version_from_repo_example */}
+
+Without git, pass the version facts directly with `source: "none"`:
+
+```rust
+let v = zerv::version(zerv::VersionOptions {
+    source: Some("none".to_string()),
+    tag_version: Some("v1.2.3".to_string()),
+    distance: Some(3),
+    bumped_branch: Some("main".to_string()),
+    bumped_commit_hash: Some("abc1234".to_string()),
+    ..Default::default()
+})?;
+assert_eq!(v, "1.2.3+main.3.abc1234");
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_version_without_git_example */}
+
+## flow
+
+Get a branch-aware pre-release version, as [`zerv flow`](/cli/flow) does:
+
+```rust
+let v = zerv::flow(zerv::FlowOptions {
+    source: Some("none".to_string()),
+    tag_version: Some("1.0.0".to_string()),
+    distance: Some(2),
+    bumped_branch: Some("feature/login".to_string()),
+    bumped_commit_hash: Some("abc1234".to_string()),
+    schema: Some("standard-base-prerelease-post".to_string()),
+    ..Default::default()
+})?;
+assert_eq!(v, "1.0.1-alpha.15096.post.2");
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_flow_example */}
+
+## check
+
+Validate a version string. The result is the same report [`zerv check`](/cli/check) prints:
+
+```rust
+let report = zerv::check(zerv::CheckOptions {
+    version: "1.2.3-rc.2".to_string(),
+    ..Default::default()
+})?;
+assert_eq!(
+    report,
+    "Version: 1.2.3-rc.2\n\
+     ✓ Valid PEP440 format (normalized: 1.2.3rc2)\n\
+     ✓ Valid SemVer format"
+);
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_check_example */}
+
+## render
+
+Convert a version between formats, as [`zerv render`](/cli/render) does:
+
+```rust
+let v = zerv::render(zerv::RenderOptions {
+    version: "1.2.3-alpha.1".to_string(),
+    output_format: Some("pep440".to_string()),
+    ..Default::default()
+})?;
+assert_eq!(v, "1.2.3a1");
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_render_example */}
+
+## Errors
+
+Every function returns `zerv::ZervError` on failure. Match on the variant to handle a specific
+case. `kind()` returns the variant name, the same stable `kind` the CLI writes with
+`ZERV_ERROR_FORMAT=json`, and the `Display` text is the CLI error message without the `Error: `
+prefix:
+
+```rust
+let err = zerv::check(zerv::CheckOptions {
+    version: "invalid".to_string(),
+    format: Some("semver".to_string()),
+})
+.unwrap_err();
+assert!(matches!(err, zerv::ZervError::InvalidVersion(_)));
+assert_eq!(err.kind(), "InvalidVersion");
+assert_eq!(err.to_string(), "Invalid version: invalid - Invalid SemVer format");
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/rust_api.rs:test_rust_api_page_error_example */}

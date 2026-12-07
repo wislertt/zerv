@@ -16,7 +16,7 @@ This command:
     - `coverage/index.html` - HTML report (visual inspection)
     - `coverage/cobertura.xml` - XML format (CI integration)
 - Excludes test files from coverage (`--exclude-files '**/tests/**'`)
-- Only includes `src/*` files
+- Only includes `rust/src/*` files
 
 ### Analyze Coverage Report
 
@@ -39,7 +39,7 @@ grep -E "^SF:|^LH:|^LF:" coverage/lcov.info | awk '
 
 # Find uncovered lines in a specific file
 # Extract DA (line data) entries where execution count is 0
-grep -A 1000 "^SF:src/version/semver/to_zerv.rs" coverage/lcov.info | \
+grep -A 1000 "^SF:.*/rust/src/version/semver/to_zerv.rs" coverage/lcov.info | \
   grep "^DA:" | grep ",0$" | cut -d: -f2 | cut -d, -f1
 ```
 
@@ -90,7 +90,7 @@ awk '
 
 - **Target**: 95% overall coverage
 - **Minimum**: 80% per file (exceptions for edge cases)
-- **Priority**: Production code (`src/*`) over test utilities (`src/test_utils/*`)
+- **Priority**: Production code (`rust/src/*`) over test utilities (`rust/src/test_utils/*`)
 
 ## Best Practices
 
