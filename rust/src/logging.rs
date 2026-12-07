@@ -60,7 +60,80 @@ fn log_filter(verbose: bool) -> EnvFilter {
 
 #[cfg(test)]
 mod tests {
+    use std::io;
+    use std::sync::{
+        Arc,
+        Mutex,
+    };
+
+    use rstest::rstest;
+    use tracing_subscriber::fmt::MakeWriter;
+
     use super::*;
+
+    #[derive(Clone, Default)]
+    struct Captured(Arc<Mutex<Vec<u8>>>);
+
+    impl Captured {
+        fn text(&self) -> String {
+            let bytes = self.0.lock().map(|b| b.clone()).unwrap_or_default();
+            String::from_utf8_lossy(&bytes).into_owned()
+        }
+    }
+
+    impl io::Write for Captured {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0
+                .lock()
+                .map_err(|e| io::Error::other(e.to_string()))?
+                .extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> MakeWriter<'a> for Captured {
+        type Writer = Captured;
+
+        fn make_writer(&'a self) -> Self::Writer {
+            self.clone()
+        }
+    }
+
+    #[rstest]
+    #[case::verbose_takes_over(true, false)]
+    #[case::quiet_leaves_caller_subscriber(false, true)]
+    fn test_with_scoped_logging_restores_caller_subscriber(
+        #[case] verbose: bool,
+        #[case] caller_sees_inner_event: bool,
+    ) {
+        let captured = Captured::default();
+        let caller = fmt().with_writer(captured.clone()).finish();
+
+        let returned = tracing::subscriber::with_default(caller, || {
+            let returned = with_scoped_logging(verbose, || {
+                tracing::error!("inside scoped call");
+                7
+            });
+            tracing::error!("after scoped call");
+            returned
+        });
+
+        let text = captured.text();
+        assert_eq!(returned, 7);
+        assert_eq!(
+            text.contains("inside scoped call"),
+            caller_sees_inner_event,
+            "caller subscriber output: {text}"
+        );
+        assert!(
+            text.contains("after scoped call"),
+            "caller subscriber must be back after the call: {text}"
+        );
+    }
 
     #[test]
     fn test_init_logging_does_not_panic() {

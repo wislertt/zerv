@@ -64,7 +64,8 @@ def find_bin(name: str) -> str:
 
     raise BinaryNotFoundError(
         f"No {exe} binary found (looked in {scripts_path}, {user_path} and {target_path}): "
-        f"reinstall zerv-version or set {ZERV_BIN_ENV} to its path"
+        f"reinstall zerv-version or set {ZERV_BIN_ENV} to its path",
+        scripts_path,
     )
 
 
@@ -77,6 +78,6 @@ def find_zerv_bin() -> str:
     path = os.environ.get(ZERV_BIN_ENV)
     if path:
         if not os.path.isfile(path):
-            raise BinaryNotFoundError(f"{ZERV_BIN_ENV} is set to {path}, which is not a file")
+            raise BinaryNotFoundError(f"{ZERV_BIN_ENV} is set to {path}, which is not a file", path)
         return path
     return find_bin("zerv")

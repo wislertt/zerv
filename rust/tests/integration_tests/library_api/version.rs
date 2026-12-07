@@ -48,6 +48,15 @@ fn zerv_ron(tag_version: &str) -> String {
         ..Default::default()
     }
 )]
+#[case::bump_pre_release_label(
+    "version --source none --tag-version 1.2.3-alpha.2 --bump-pre-release-label beta",
+    VersionOptions {
+        source: Some(Source::None),
+        tag_version: Some("1.2.3-alpha.2".to_string()),
+        bump_pre_release_label: Some(PreReleaseLabel::Beta.into()),
+        ..Default::default()
+    }
+)]
 #[case::repeated_schema_overrides(
     "version --source none --tag-version 1.2.3 --schema standard-base \
      --core 0=5 --core 2=7 --output-prefix v",

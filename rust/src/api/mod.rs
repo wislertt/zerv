@@ -139,8 +139,8 @@ pub struct VersionOptions {
     pub bump_pre_release_num: Option<Templated<u32>>,
     /// `--bump-epoch`: `Some(1.into())` is the bare flag.
     pub bump_epoch: Option<Templated<u32>>,
-    /// `--bump-pre-release-label`: a label or a template.
-    pub bump_pre_release_label: Option<String>,
+    /// `--bump-pre-release-label`: also resets the pre-release number to 0.
+    pub bump_pre_release_label: Option<Templated<PreReleaseLabel>>,
     /// `--bump-core`: `INDEX[=VALUE]` entries.
     pub bump_core: Vec<String>,
     /// `--bump-extra-core`: `INDEX[=VALUE]` entries.

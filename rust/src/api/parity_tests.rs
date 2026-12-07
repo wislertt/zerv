@@ -107,7 +107,7 @@ fn every_version_option() -> VersionOptions {
         bump_dev: Some(template()),
         bump_pre_release_num: Some(template()),
         bump_epoch: Some(template()),
-        bump_pre_release_label: Some("rc".to_string()),
+        bump_pre_release_label: Some(template()),
         bump_core: vec!["0".to_string()],
         bump_extra_core: vec!["0".to_string()],
         bump_build: vec!["0".to_string()],

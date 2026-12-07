@@ -156,6 +156,7 @@ assert_eq!(err.to_string(), "Invalid version: invalid - Invalid SemVer format");
 
 zerv logs through [`tracing`](https://docs.rs/tracing). If your program installs a subscriber,
 zerv's events reach it like any other crate's. Set `verbose: true` on any options struct to get
-zerv's debug logs on standard error for that one call, as `--verbose` does on the CLI. It applies
-to the calling thread only and leaves your global subscriber unchanged. `RUST_LOG`, when set,
-picks the level instead.
+zerv's debug logs on standard error for that one call, as `--verbose` does on the CLI. For the
+duration of the call, every `tracing` event on the calling thread goes to that stderr logger
+instead of your subscriber. Other threads are not affected, and your global subscriber is back in
+place when the call returns. `RUST_LOG`, when set, picks the level instead.

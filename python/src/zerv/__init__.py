@@ -4,7 +4,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _version
 from typing import Literal
 
-from zerv._errors import ZervError
+from zerv._errors import BinaryNotFoundError, ZervError
 from zerv._find_zerv import find_zerv_bin
 from zerv._generated import *  # noqa: F403
 from zerv._generated import check, flow, render, version
@@ -18,7 +18,15 @@ def _get_version() -> str:
 
 
 __version__ = _get_version()
-__all__ = ["ZervError", "check", "find_zerv_bin", "flow", "render", "version"]
+__all__ = [
+    "BinaryNotFoundError",
+    "ZervError",
+    "check",
+    "find_zerv_bin",
+    "flow",
+    "render",
+    "version",
+]
 
 # Not used by any generated signature; kept so existing imports keep working.
 CalverSchema = Literal[

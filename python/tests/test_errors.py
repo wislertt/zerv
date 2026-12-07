@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 from importlib.metadata import PackageNotFoundError
 
 import pytest
@@ -76,15 +77,21 @@ def test_parse_error(stderr, kind, message):
 
 
 def test_binary_not_found_error():
-    err = BinaryNotFoundError("no zerv")
-    assert (err.kind, err.message) == ("BinaryNotFound", "no zerv")
+    err = BinaryNotFoundError("no zerv", "/bin/zerv")
+    assert (err.kind, err.message, str(err)) == ("BinaryNotFound", "no zerv", "no zerv")
+    assert (err.errno, err.filename) == (errno.ENOENT, "/bin/zerv")
     assert isinstance(err, ZervError)
     assert isinstance(err, FileNotFoundError)
 
 
 def test_binary_not_found_error_caught_as_file_not_found():
     with pytest.raises(FileNotFoundError):
-        raise BinaryNotFoundError("no zerv")
+        raise BinaryNotFoundError("no zerv", "/bin/zerv")
+
+
+def test_binary_not_found_error_is_exported():
+    assert zerv.BinaryNotFoundError is BinaryNotFoundError
+    assert "BinaryNotFoundError" in zerv.__all__
 
 
 @pytest.mark.parametrize(

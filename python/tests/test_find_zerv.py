@@ -57,6 +57,7 @@ def test_find_zerv_bin_zerv_bin_env_missing_raises(monkeypatch, tmp_path):
     with pytest.raises(BinaryNotFoundError, match=re.escape(str(missing))) as exc_info:
         find_zerv_bin()
     assert exc_info.value.kind == "BinaryNotFound"
+    assert exc_info.value.filename == str(missing)
 
 
 def test_find_zerv_bin_exe_suffix():

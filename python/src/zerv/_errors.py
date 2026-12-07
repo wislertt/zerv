@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import json
 
 ERROR_FORMAT_ENV = "ZERV_ERROR_FORMAT"
@@ -27,8 +28,14 @@ class ZervError(RuntimeError):
 class BinaryNotFoundError(ZervError, FileNotFoundError):
     """No zerv binary was found. Also a ``FileNotFoundError``, which callers caught before."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, filename: str) -> None:
         super().__init__(BINARY_NOT_FOUND_KIND, message)
+        self.errno = errno.ENOENT
+        self.strerror = message
+        self.filename = filename
+
+    def __str__(self) -> str:
+        return self.message
 
 
 def _error_payload(line: str) -> dict[str, object] | None:
