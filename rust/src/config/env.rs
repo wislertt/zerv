@@ -16,23 +16,23 @@ impl EnvVars {
     /// * `RUST_LOG=zerv::vcs=debug` - Module-specific logging
     ///
     /// See [tracing documentation](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html)
-    pub const RUST_LOG: &'static str = "RUST_LOG";
+    pub const RUST_LOG: &str = "RUST_LOG";
 
     /// Force logging off for CI environments (Ubuntu CI).
     ///
     /// When set to any value, all logging is disabled regardless of RUST_LOG setting.
     /// Used specifically to prevent debug log spam in Ubuntu CI.
-    pub const ZERV_FORCE_RUST_LOG_OFF: &'static str = "ZERV_FORCE_RUST_LOG_OFF";
+    pub const ZERV_FORCE_RUST_LOG_OFF: &str = "ZERV_FORCE_RUST_LOG_OFF";
 
     /// Use native Git instead of Docker Git for tests (default: false).
     ///
     /// Set to `true` or `1` to enable native Git in test environments.
-    pub const ZERV_TEST_NATIVE_GIT: &'static str = "ZERV_TEST_NATIVE_GIT";
+    pub const ZERV_TEST_NATIVE_GIT: &str = "ZERV_TEST_NATIVE_GIT";
 
     /// Enable Docker-dependent tests (default: true).
     ///
     /// Set to `false` or `0` to skip Docker tests on systems without Docker.
-    pub const ZERV_TEST_DOCKER: &'static str = "ZERV_TEST_DOCKER";
+    pub const ZERV_TEST_DOCKER: &str = "ZERV_TEST_DOCKER";
 
     /// Preferred pager program for displaying manual pages.
     ///
@@ -42,7 +42,7 @@ impl EnvVars {
     /// * `PAGER=most` - Use most pager
     ///
     /// If not set, Zerv will fall back to searching for common pagers (less, more, most).
-    pub const PAGER: &'static str = "PAGER";
+    pub const PAGER: &str = "PAGER";
 
     /// Error output format on stderr.
     ///
@@ -50,7 +50,7 @@ impl EnvVars {
     /// `{"kind": "<ZervError variant>", "message": "<Display text>"}` instead of
     /// `Error: <message>`. Any other value, or unset, keeps the plain output.
     /// The Python and JS wrappers always set it.
-    pub const ZERV_ERROR_FORMAT: &'static str = "ZERV_ERROR_FORMAT";
+    pub const ZERV_ERROR_FORMAT: &str = "ZERV_ERROR_FORMAT";
 }
 
 #[derive(Debug, Clone, Default)]

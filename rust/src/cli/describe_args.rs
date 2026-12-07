@@ -161,7 +161,7 @@ fn allowed_values(cmd_name: &str, arg: &Arg) -> Option<Vec<String>> {
         return Some(from_clap);
     }
     validated_values(cmd_name, arg.get_id().as_str())
-        .map(|values| values.iter().map(|value| value.to_string()).collect())
+        .map(|values| values.iter().map(ToString::to_string).collect())
 }
 
 /// Values checked by zerv's own validation rather than by clap
