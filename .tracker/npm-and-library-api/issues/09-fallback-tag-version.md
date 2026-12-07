@@ -1,6 +1,6 @@
 # 09 Fallback tag version for untagged repos
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 Spec: ../spec.md
 
@@ -22,10 +22,13 @@ Also check `--tag-version` on an untagged git repo. From reading the code, `NoTa
 
 ## Acceptance criteria
 
-- [ ] Seam A tests (Docker-gated git fixtures): untagged repo with and without the option on `flow` and `version`, tagged repo ignores the option, conflict with `--tag-version`, non-git source error, config-file value, shallow repo refusal (`ShallowRepository`), shallow detection in a worktree, empty repo
-- [ ] Equivalence test: on the same untagged fixture, `flow --fallback-tag-version 0.0.0` gives exactly what bakefile's current fallback gives (`flow --source none --tag-version 0.0.0` with distance from `rev-list --count HEAD`, branch, hash and dirty passed in)
-- [ ] `--tag-version` on an untagged git repo has a test, and is fixed if broken
-- [ ] The troubleshooting page for no reachable tags lists `--fallback-tag-version`, and every fix on it is backed by a test
-- [ ] `ShallowRepository` is added to the documented `kind` list (shared with 03, whichever lands second)
+- [x] Seam A tests (Docker-gated git fixtures): untagged repo with and without the option on `flow` and `version`, tagged repo ignores the option, conflict with `--tag-version`, non-git source error, config-file value, shallow repo refusal (`ShallowRepository`), shallow detection in a worktree, empty repo
+- [x] Equivalence test: on the same untagged fixture, `flow --fallback-tag-version 0.0.0` gives exactly what bakefile's current fallback gives (`flow --source none --tag-version 0.0.0` with distance from `rev-list --count HEAD`, branch, hash and dirty passed in)
+- [x] `--tag-version` on an untagged git repo has a test, and is fixed if broken
+- [x] The troubleshooting page for no reachable tags lists `--fallback-tag-version`, and every fix on it is backed by a test
+- [x] `ShallowRepository` is added to the documented `kind` list (shared with 03, whichever lands second)
 
 ## Comments
+
+- 2026-12-06: Implemented on `ticket/09-fallback-tag-version`. `--fallback-tag-version` lives in `CommonOverridesConfig` (clap conflict with `--tag-version`), and `fallback_tag_version` at the config top level (skipped for an explicit non-git source). With no tag, git now reports distance = `rev-list --count HEAD`, so `--tag-version` on an untagged repo was broken (it failed with `NoTagsFound` before overrides) and is fixed by the same rule. `NoTagsFound` became `NoTagsFound { shallow: bool }` (the kind name is unchanged) and `ShallowRepository(String)` is new; shallowness comes from `git rev-parse --is-shallow-repository`. Dirty builds match bakefile's fallback except for the run-time `dev` timestamp. The `kind` list item stays open: ticket 03 had not merged, so whichever lands second adds `ShallowRepository`.
+- 2026-12-06: Merged into `npm-and-library-api` after 03; `ShallowRepository` added to the error kind table in `docs/site/cli/zerv.mdx`.

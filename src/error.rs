@@ -3,13 +3,19 @@ use std::io;
 use crate::version::zerv::schema::ZervSchemaPart;
 
 /// Main error type for the zerv library
-#[derive(Debug)]
+///
+/// The variant name is the error's `kind` (see [`ZervError::kind`]), a stable
+/// public contract for the wrappers: renaming a variant is a breaking change.
+#[derive(Debug, strum::EnumDiscriminants)]
+#[strum_discriminants(name(ZervErrorKind), derive(strum::EnumIter, strum::IntoStaticStr))]
 pub enum ZervError {
     // VCS errors
     /// VCS not found or not available
     VcsNotFound(String),
-    /// No tags found matching pattern
-    NoTagsFound,
+    /// No version tag reachable from HEAD; `shallow` adds a fetch-history hint
+    NoTagsFound { shallow: bool },
+    /// Refused to count from a fallback version in a shallow clone
+    ShallowRepository(String),
     /// Command execution failed
     CommandFailed(String),
 
@@ -67,7 +73,15 @@ impl std::fmt::Display for ZervError {
         match self {
             // VCS errors
             ZervError::VcsNotFound(vcs) => write!(f, "VCS not found: {vcs}"),
-            ZervError::NoTagsFound => write!(f, "No version tags are reachable from HEAD"),
+            ZervError::NoTagsFound { shallow: false } => {
+                write!(f, "No version tags are reachable from HEAD")
+            }
+            ZervError::NoTagsFound { shallow: true } => write!(
+                f,
+                "No version tags are reachable from HEAD (this is a shallow clone, so tags may \
+                 be cut off; fetch full history, e.g. actions/checkout with fetch-depth: 0)"
+            ),
+            ZervError::ShallowRepository(msg) => write!(f, "Shallow repository: {msg}"),
             ZervError::CommandFailed(msg) => write!(f, "Command execution failed: {msg}"),
 
             // Version errors
@@ -115,6 +129,13 @@ impl std::fmt::Display for ZervError {
     }
 }
 
+impl ZervError {
+    /// Stable machine-readable name of this error: the variant name, such as `NoTagsFound`.
+    pub fn kind(&self) -> &'static str {
+        ZervErrorKind::from(self).into()
+    }
+}
+
 impl std::error::Error for ZervError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
@@ -142,7 +163,10 @@ impl PartialEq for ZervError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (ZervError::VcsNotFound(a), ZervError::VcsNotFound(b)) => a == b,
-            (ZervError::NoTagsFound, ZervError::NoTagsFound) => true,
+            (ZervError::NoTagsFound { shallow: a }, ZervError::NoTagsFound { shallow: b }) => {
+                a == b
+            }
+            (ZervError::ShallowRepository(a), ZervError::ShallowRepository(b)) => a == b,
             (ZervError::InvalidFormat(a), ZervError::InvalidFormat(b)) => a == b,
             (ZervError::InvalidVersion(a), ZervError::InvalidVersion(b)) => a == b,
             (ZervError::InvalidPreReleaseLabel(a), ZervError::InvalidPreReleaseLabel(b)) => a == b,
@@ -207,7 +231,7 @@ mod tests {
 
     #[rstest]
     #[case(ZervError::VcsNotFound("git".to_string()), "VCS not found: git")]
-    #[case(ZervError::NoTagsFound, "No version tags are reachable from HEAD")]
+    #[case(ZervError::NoTagsFound { shallow: false }, "No version tags are reachable from HEAD")]
     #[case(ZervError::InvalidFormat("bad".to_string()), "Invalid version format: bad")]
     #[case(ZervError::InvalidVersion("1.0.0-invalid".to_string()), "Invalid version: 1.0.0-invalid")]
     #[case(ZervError::CommandFailed("exit 1".to_string()), "Command execution failed: exit 1")]
@@ -245,7 +269,7 @@ mod tests {
 
     /// Test specific error messages that match requirements exactly
     #[rstest]
-    #[case(ZervError::NoTagsFound, "No version tags are reachable from HEAD")]
+    #[case(ZervError::NoTagsFound { shallow: false }, "No version tags are reachable from HEAD")]
     #[case(ZervError::VcsNotFound("Not in a git repository (--source git)".to_string()), "VCS not found: Not in a git repository (--source git)")]
     #[case(ZervError::CommandFailed("No commits found in git repository".to_string()), "Command execution failed: No commits found in git repository")]
     #[case(ZervError::CommandFailed("Git command not found. Please install git and try again.".to_string()), "Command execution failed: Git command not found. Please install git and try again.")]
@@ -269,7 +293,7 @@ mod tests {
     #[rstest]
     #[case(ZervError::Io(io::Error::new(io::ErrorKind::NotFound, "test")), true)]
     #[case(ZervError::VcsNotFound("git".to_string()), false)]
-    #[case(ZervError::NoTagsFound, false)]
+    #[case(ZervError::NoTagsFound { shallow: false }, false)]
     #[case(ZervError::InvalidFormat("bad".to_string()), false)]
     #[case(ZervError::InvalidVersion("bad".to_string()), false)]
     #[case(ZervError::CommandFailed("exit 1".to_string()), false)]
@@ -289,7 +313,7 @@ mod tests {
     #[test]
     fn test_result_type() {
         let ok_result: Result<i32> = Ok(42);
-        let err_result: Result<i32> = Err(ZervError::NoTagsFound);
+        let err_result: Result<i32> = Err(ZervError::NoTagsFound { shallow: false });
 
         assert_eq!(ok_result, Ok(42));
         assert!(err_result.is_err());
@@ -306,7 +330,7 @@ mod tests {
         ZervError::VcsNotFound("hg".to_string()),
         false
     )]
-    #[case(ZervError::NoTagsFound, ZervError::NoTagsFound, true)]
+    #[case(ZervError::NoTagsFound { shallow: false }, ZervError::NoTagsFound { shallow: false }, true)]
     #[case(
         ZervError::InvalidFormat("bad".to_string()),
         ZervError::InvalidFormat("bad".to_string()),
@@ -373,7 +397,7 @@ mod tests {
         true
     )]
     #[case(
-        ZervError::NoTagsFound,
+        ZervError::NoTagsFound { shallow: false },
         ZervError::VcsNotFound("git".to_string()),
         false
     )]
@@ -533,7 +557,7 @@ mod tests {
     /// Test debug output for all error variants to ensure helpful development information
     #[rstest]
     #[case(ZervError::VcsNotFound("Not in a git repository (--source git)".to_string()), "VcsNotFound", "Not in a git repository")]
-    #[case(ZervError::NoTagsFound, "NoTagsFound", "")]
+    #[case(ZervError::NoTagsFound { shallow: false }, "NoTagsFound", "")]
     #[case(ZervError::CommandFailed("No commits found in git repository".to_string()), "CommandFailed", "No commits found")]
     #[case(ZervError::InvalidFormat("bad format".to_string()), "InvalidFormat", "bad format")]
     #[case(ZervError::InvalidVersion("1.0.0-invalid".to_string()), "InvalidVersion", "1.0.0-invalid")]
@@ -562,7 +586,7 @@ mod tests {
 
     #[test]
     fn test_error_trait_implementation() {
-        let error = ZervError::NoTagsFound;
+        let error = ZervError::NoTagsFound { shallow: false };
         let _: &dyn Error = &error; // Ensure Error trait is implemented
     }
 
@@ -587,7 +611,7 @@ mod tests {
         assert!(vcs_error.to_string().contains("--source git"));
 
         // Test that NoTagsFound includes source information
-        let no_tags_error = ZervError::NoTagsFound;
+        let no_tags_error = ZervError::NoTagsFound { shallow: false };
         assert!(no_tags_error.to_string().contains("HEAD"));
 
         // Test that command failed errors are clear and actionable
@@ -630,7 +654,7 @@ mod tests {
 
         // Test 2: Error messages should use consistent terminology (Requirement 5.2)
         let terminology_tests = vec![
-            (ZervError::NoTagsFound, "HEAD"),
+            (ZervError::NoTagsFound { shallow: false }, "HEAD"),
             (
                 ZervError::VcsNotFound("Not in a git repository (--source git)".to_string()),
                 "git repository",
@@ -707,7 +731,7 @@ mod tests {
                 ZervError::VcsNotFound("Not in a git repository (--source git)".to_string()),
                 vec!["git", "--source"],
             ),
-            (ZervError::NoTagsFound, vec!["HEAD"]),
+            (ZervError::NoTagsFound { shallow: false }, vec!["HEAD"]),
             // Command errors should be clear and specific
             (
                 ZervError::CommandFailed(
@@ -763,8 +787,8 @@ mod tests {
         assert!(matches!(vcs_error, ZervError::VcsNotFound(_)));
 
         // No tags should use NoTagsFound, not Io
-        let no_tags = ZervError::NoTagsFound;
-        assert!(matches!(no_tags, ZervError::NoTagsFound));
+        let no_tags = ZervError::NoTagsFound { shallow: false };
+        assert!(matches!(no_tags, ZervError::NoTagsFound { .. }));
 
         // Git command failures should use CommandFailed, not Io
         let cmd_failed = ZervError::CommandFailed("Git command failed".to_string());

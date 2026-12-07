@@ -40,6 +40,11 @@ impl InputConfig {
             };
         }
     }
+
+    /// The explicitly requested source when it is not git; `None` for git or unset
+    pub fn non_git_source(&self) -> Option<&str> {
+        self.source.as_deref().filter(|s| *s != sources::GIT)
+    }
 }
 
 impl Default for InputConfig {
@@ -55,6 +60,19 @@ impl Default for InputConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[rstest]
+    #[case::unset(None, None)]
+    #[case::git(Some(sources::GIT), None)]
+    #[case::stdin(Some(sources::STDIN), Some(sources::STDIN))]
+    #[case::none(Some(sources::NONE), Some(sources::NONE))]
+    fn test_non_git_source(#[case] source: Option<&str>, #[case] expected: Option<&str>) {
+        let config = InputConfig {
+            source: source.map(str::to_string),
+            ..InputConfig::default()
+        };
+        assert_eq!(config.non_git_source(), expected);
+    }
 
     #[test]
     fn test_input_config_construction() {

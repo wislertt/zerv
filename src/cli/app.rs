@@ -5,19 +5,23 @@ use std::io::{
 };
 
 use clap::{
+    Command,
     CommandFactory,
     FromArgMatches,
 };
 
-use crate::cli::check::run_check_command;
-use crate::cli::flow::run_flow_pipeline;
-use crate::cli::parser::{
-    Cli,
-    Commands,
+use crate::api::run_command;
+use crate::cli::describe_args::describe_args_json;
+use crate::cli::parser::Cli;
+use crate::config::EnvVars;
+use crate::error::{
+    ZervError,
+    ZervErrorKind,
 };
-use crate::cli::render::run_render;
-use crate::cli::version::run_version_pipeline;
-use crate::config::merge;
+use crate::utils::constants::{
+    error_formats,
+    hidden_commands,
+};
 
 pub fn run_with_args<W: Write>(
     args: Vec<String>,
@@ -25,50 +29,25 @@ pub fn run_with_args<W: Write>(
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Hand-parse to retain ArgMatches — the merge layer reads value_source to
     // tell CLI flags from clap defaults.
-    let matches = Cli::command().try_get_matches_from(args)?;
+    let matches = Cli::command()
+        .subcommand(Command::new(hidden_commands::DESCRIBE_ARGS).hide(true))
+        .try_get_matches_from(args)?;
+    if matches.subcommand_name() == Some(hidden_commands::DESCRIBE_ARGS) {
+        writeln!(writer, "{}", describe_args_json()?)?;
+        return Ok(());
+    }
     let cli = Cli::from_arg_matches(&matches)?;
 
     crate::logging::init_logging(cli.verbose);
 
     tracing::debug!("Zerv started with args: {:?}", cli);
 
+    let Some(command) = cli.command else {
+        return Err(Box::new(NoSubcommand));
+    };
     let stdin_content = extract_stdin_once()?;
-
-    // Dispatch on the typed command + raw sub_matches (borrowed so the merge
-    // layer reads provenance).
-    let sub = matches.subcommand();
-    // --config-file is global: read once from the top-level matches and forward.
-    let config_file: Option<&str> = matches
-        .get_one::<String>(crate::utils::constants::arg_ids::CONFIG_FILE)
-        .map(String::as_str);
-    match (cli.command, sub) {
-        (Some(Commands::Version(mut version_args)), Some((_, sub_matches))) => {
-            if let Some(file) = &merge::load_for(sub_matches, config_file)? {
-                merge::apply_to_version(&mut version_args, sub_matches, file);
-            }
-            let output = run_version_pipeline(*version_args, stdin_content.as_deref())?;
-            writeln!(writer, "{output}")?;
-        }
-        (Some(Commands::Flow(mut flow_args)), Some((_, sub_matches))) => {
-            if let Some(file) = &merge::load_for(sub_matches, config_file)? {
-                merge::apply_to_flow(&mut flow_args, sub_matches, file)?;
-            }
-            let output = run_flow_pipeline(*flow_args, stdin_content.as_deref())?;
-            writeln!(writer, "{output}")?;
-        }
-        (Some(Commands::Check(check_args)), _) => {
-            let output = run_check_command(check_args)?;
-            writeln!(writer, "{output}")?;
-        }
-        (Some(Commands::Render(render_args)), _) => {
-            let output = run_render(*render_args)?;
-            writeln!(writer, "{output}")?;
-        }
-        (None, _) => {
-            return Err(Box::new(NoSubcommand));
-        }
-        _ => return Err(Box::new(NoSubcommand)),
-    }
+    let output = run_command(command, &matches, stdin_content.as_deref())?;
+    writeln!(writer, "{output}")?;
     Ok(())
 }
 
@@ -112,13 +91,33 @@ pub fn run() -> i32 {
             eprintln!();
             return 2;
         }
+        let json_errors = std::env::var(EnvVars::ZERV_ERROR_FORMAT)
+            .is_ok_and(|format| format == error_formats::JSON);
         if let Some(clap_err) = e.downcast_ref::<clap::Error>() {
-            clap_err.exit();
+            if !json_errors || !clap_err.use_stderr() {
+                clap_err.exit();
+            }
+            let message = clap_err.render().to_string();
+            let kind: &'static str = ZervErrorKind::InvalidArgument.into();
+            eprintln!("{}", json_error_line(kind, message.trim()));
+            return clap_err.exit_code();
         }
-        eprintln!("Error: {e}");
+        if json_errors {
+            let (kind, message) = match e.downcast_ref::<ZervError>() {
+                Some(zerv_err) => (zerv_err.kind(), zerv_err.to_string()),
+                None => (ZervErrorKind::Io.into(), e.to_string()),
+            };
+            eprintln!("{}", json_error_line(kind, &message));
+        } else {
+            eprintln!("Error: {e}");
+        }
         return 1;
     }
     0
+}
+
+fn json_error_line(kind: &str, message: &str) -> serde_json::Value {
+    serde_json::json!({ "kind": kind, "message": message })
 }
 
 #[cfg(test)]

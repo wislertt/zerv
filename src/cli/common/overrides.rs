@@ -2,6 +2,7 @@ use clap::Parser;
 
 use crate::cli::utils::template::Template;
 use crate::utils::bool_resolution::BoolResolution;
+use crate::utils::constants::arg_ids;
 
 /// Common override configuration for VCS and version components
 #[derive(Parser, Default, Debug, Clone)]
@@ -15,6 +16,18 @@ pub struct CommonOverridesConfig {
         help = "Override detected tag version (e.g., 'v2.0.0', '1.5.0-beta.1')"
     )]
     pub tag_version: Option<String>,
+
+    /// Base version used only when git finds no reachable tag
+    #[arg(
+        long,
+        value_name = "VERSION",
+        conflicts_with = arg_ids::TAG_VERSION,
+        help = "Base version to count from when git finds no reachable version tag \
+                (e.g., '0.0.0'). Distance becomes the number of commits reachable from HEAD. \
+                Tags that do not parse with --input-format count as no tag. \
+                Git source only; refused on shallow clones"
+    )]
+    pub fallback_tag_version: Option<String>,
 
     /// Override the calculated distance from tag
     #[arg(

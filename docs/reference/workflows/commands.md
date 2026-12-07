@@ -19,4 +19,5 @@ bake test       # Full test suite: Docker Git + Docker tests enabled (full cover
 ```bash
 bake lint       # Check code formatting and clippy warnings
 bake update     # Update Rust toolchain and dependencies
+bake codegen    # Regenerate python/zerv/_generated.py from `zerv describe-args` (CI runs --check)
 ```

@@ -18,6 +18,7 @@ use crate::cli::common::args::{
     InputConfig,
     OutputConfig,
 };
+use crate::cli::common::overrides::CommonOverridesConfig;
 use crate::cli::flow::FlowArgs;
 use crate::cli::utils::template::Template;
 use crate::cli::version::VersionArgs;
@@ -151,9 +152,27 @@ fn apply_to_output(output: &mut OutputConfig, matches: &ArgMatches, file: &ZervF
     }
 }
 
+/// A file value is not an explicit request, so a non-git source skips it instead of erroring.
+fn apply_fallback_tag_version(
+    common: &mut CommonOverridesConfig,
+    input: &InputConfig,
+    matches: &ArgMatches,
+    file: &ZervFileConfig,
+) {
+    if input.non_git_source().is_none() {
+        override_opt(
+            &mut common.fallback_tag_version,
+            matches,
+            arg_ids::FALLBACK_TAG_VERSION,
+            file.fallback_tag_version.as_deref(),
+        );
+    }
+}
+
 pub fn apply_to_version(args: &mut VersionArgs, matches: &ArgMatches, file: &ZervFileConfig) {
     apply_to_input(&mut args.input, matches, file);
     apply_to_output(&mut args.output, matches, file);
+    apply_fallback_tag_version(&mut args.overrides.common, &args.input, matches, file);
 
     let schema = file
         .version
@@ -183,6 +202,7 @@ pub fn apply_to_flow(
 ) -> Result<(), ZervError> {
     apply_to_input(&mut args.input, matches, file);
     apply_to_output(&mut args.output, matches, file);
+    apply_fallback_tag_version(&mut args.overrides.common, &args.input, matches, file);
 
     let schema = file
         .flow

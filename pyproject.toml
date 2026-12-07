@@ -52,7 +52,7 @@ omit = [
 ]
 
 [tool.deptry]
-known_first_party = ["gen_wordmark", "zerv"]
+known_first_party = ["gen_wordmark", "scripts", "zerv"]
 extend_exclude = ["bakefile.py"]
 
 [tool.deptry.package_module_name_map]

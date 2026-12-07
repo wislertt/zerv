@@ -177,6 +177,18 @@ zerv flow --post-mode commit                     # Set distance calculation meth
 
 {/* Corresponding test: tests/integration_tests/flow/docs/override_controls.rs:test_individual_override_options */}
 
+**Untagged repositories**: `--fallback-tag-version` counts from the given version when git
+finds no tag, with distance as every commit reachable from `HEAD` (see
+[No reachable tags](/troubleshooting/no-version-tags-reachable)). The default stays an error.
+
+```bash
+# a repo on main with three commits and no tag
+zerv flow --fallback-tag-version 1.0.0 --schema standard-base-prerelease-post
+# → 1.0.1-alpha.14467.post.3
+```
+
+{/* Corresponding test: tests/integration_tests/docs/fallback_tag_version.rs:test_fallback_tag_version_cli_examples */}
+
 **Combined usage**:
 
 ```bash

@@ -1,7 +1,7 @@
 ---
 title: No version tags are reachable from HEAD
 sidebarTitle: No reachable tags
-description: "zerv error: No version tags are reachable from HEAD — no tag to version from. Tag the repo, seed --tag-version, or fetch full history in CI."
+description: "zerv error: No version tags are reachable from HEAD — no tag to version from. Tag the repo, count from --fallback-tag-version, seed --tag-version, or fetch full history in CI."
 ---
 
 ```
@@ -10,6 +10,7 @@ Error: No version tags are reachable from HEAD
 
 zerv versions every build relative to the latest tag reachable from `HEAD`. A repository —
 or branch — with no tags has no base version, so zerv stops instead of inventing `0.0.0`.
+Tags that do not parse as a version (or do not match `--input-format`) count as no tag.
 
 ## Reproduce
 
@@ -24,12 +25,48 @@ zerv version --source git
 
 ## Fix
 
-- **Create the first tag**: `git tag v0.1.0 && git push origin v0.1.0`
-- **Seed the base version explicitly** when tagging is not yours to do:
-  `zerv flow --tag-version "v0.1.0"`
+- **Create the first tag**, then push it with `git push origin v0.1.0`:
+
+  ```bash
+  git tag v0.1.0
+  zerv version --output-template "{{major}}.{{minor}}.{{patch}}"
+  # → 0.1.0
+  ```
+
+- **Count from a starting version until the first tag exists**: with
+  `--fallback-tag-version`, zerv uses the given version only when git finds no tag, and the
+  distance is every commit reachable from `HEAD`. Branch, commit hash and dirty state still
+  come from git. It also works as `fallback_tag_version` in
+  [`zerv.toml`](/concepts/config-file).
+
+  ```bash
+  # a repo with three commits and no tag
+  zerv version --fallback-tag-version 0.0.0 --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
+  # → 0.0.0+3
+  ```
+
+- **Seed the base version explicitly** when tagging is not yours to do. Like the fallback,
+  distance counts every commit reachable from `HEAD`:
+
+  ```bash
+  zerv version --tag-version "v0.1.0" --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
+  # → 0.1.0+3
+  ```
+
 - **In CI, check out with full history**: a shallow clone (`fetch-depth: 1`) can cut the tags
   off. zerv's [reusable workflow](/cicd/github-actions) uses `fetch-depth: 0` for exactly
-  this reason.
+  this reason. In a shallow clone the error says so, and `--fallback-tag-version` refuses to
+  count over the cut-off history:
+
+  ```bash
+  zerv version --fallback-tag-version 0.0.0
+  # Error: Shallow repository: no version tag is reachable from HEAD, ... fetch-depth: 0 ...
+  ```
+
+{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_create_first_tag */}
+{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_fallback_tag_version */}
+{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_seed_tag_version */}
+{/* Corresponding test: tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_shallow_clone */}
 
 See the [version CLI](/cli/version) for every override that can stand in for VCS-detected
 values. Not this error? Every fix lives on

@@ -95,3 +95,11 @@ DOC_ZERV_INPUT = """(
 def test_version_documentation_examples():
     result = version(source="stdin", stdin=DOC_ZERV_INPUT, output_format="semver")
     assert result == "1.2.3"
+
+
+def test_version_repeated_flag_list():
+    assert version(source="none", tag_version="1.2.3", core=["0=7", "1=8"]) == "7.8.3"
+
+
+def test_version_output_prefix_starting_with_dash():
+    assert version(source="none", tag_version="1.2.3", output_prefix="-x") == "-x1.2.3"

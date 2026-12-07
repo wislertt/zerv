@@ -26,7 +26,7 @@ zerv is a dynamic versioning CLI. It reads Git state (latest reachable tag, dist
 
 Use `zerv flow` when branch names should decide the pre-release channel. Default GitFlow rules: `develop` and `beta/*` branches get beta pre-releases, `release/*` branches get rc with the number extracted from the branch name, everything else gets alpha.
 
-Use `zerv version` when CI metadata should decide, or when rendering from a known version. Every detected VCS value can be overridden: `--tag-version`, `--distance`, `--dirty`, `--bumped-branch`, `--bumped-commit-hash`, `--bumped-timestamp`, plus version components `--major`, `--minor`, `--patch`, `--epoch`, `--post`, `--dev`, `--pre-release-label`, `--pre-release-num`.
+Use `zerv version` when CI metadata should decide, or when rendering from a known version. In a repo with no tag yet, `--fallback-tag-version 0.0.0` counts from that version instead of failing (git only, refused on shallow clones). Every detected VCS value can be overridden: `--tag-version`, `--distance`, `--dirty`, `--bumped-branch`, `--bumped-commit-hash`, `--bumped-timestamp`, plus version components `--major`, `--minor`, `--patch`, `--epoch`, `--post`, `--dev`, `--pre-release-label`, `--pre-release-num`.
 
 ## Examples
 

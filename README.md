@@ -103,6 +103,7 @@ bake test             # Full test suite (Docker Git + Docker tests enabled)
 bake test-rust        # Rust tests only
 bake test-python      # Python binding tests only
 bake lint             # Formatting and clippy checks
+bake codegen          # Regenerate the Python wrapper from the CLI arguments
 bake docs             # Local Mintlify docs dev server
 ```
 

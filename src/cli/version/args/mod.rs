@@ -52,6 +52,8 @@ impl VersionArgs {
     /// Validate arguments and return early errors
     /// This provides early validation before VCS processing
     pub fn validate(&mut self, stdin_content: Option<&str>) -> Result<(), crate::error::ZervError> {
+        Validation::validate_fallback_tag_version(&self.input, &self.overrides)?;
+
         // Apply smart source default
         self.input
             .apply_smart_source_default(stdin_content.is_some());

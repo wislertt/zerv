@@ -10,5 +10,9 @@ pub struct VcsData {
     pub commit_timestamp: i64,
     pub current_branch: Option<String>,
     pub is_dirty: bool,
+    /// Commits since `tag_version`; with no tag, every commit reachable from HEAD
     pub distance: u32,
+    pub is_shallow: bool,
+    /// Reachable tags that did not parse as a version (only counted when no tag was found)
+    pub unparsed_tag_count: usize,
 }

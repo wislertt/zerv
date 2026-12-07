@@ -384,3 +384,6 @@ coverage/
 
 # mintlify dev server
 docs/.last-update
+
+# npm package
+node_modules/

@@ -237,6 +237,17 @@ impl TestCommand {
             .to_string()
     }
 
+    /// Convenience method: run in `dir` with pre-split args and return stdout
+    pub fn run_in<P: AsRef<Path>>(dir: P, args: &[&str]) -> String {
+        Self::new()
+            .current_dir(dir)
+            .args(args)
+            .assert_success()
+            .stdout()
+            .trim()
+            .to_string()
+    }
+
     /// Convenience method: create command and expect failure, return stderr
     pub fn run_expect_fail(args: &str) -> String {
         Self::new()

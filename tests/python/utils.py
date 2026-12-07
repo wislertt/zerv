@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,3 +59,23 @@ def symlink_zerv_to_venv_bin(zerv_bin: Path | None = None) -> Path:
         shutil.copy2(zerv_bin, symlink_path)
 
     return symlink_path
+
+
+def git_repo_without_tags(path: Path) -> str:
+    """Initialise a git repo at `path` with one commit and no tags."""
+    for args in (
+        ["init", "-q"],
+        [
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "init",
+        ],
+    ):
+        subprocess.run(["git", *args], cwd=path, check=True)
+    return str(path)

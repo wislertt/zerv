@@ -76,6 +76,23 @@ zerv version --bumped-branch "release/42"
 
 {/* Corresponding test: tests/integration_tests/version/docs/vcs_overrides.rs:test_zerv_version_vcs_overrides_documentation_examples */}
 
+### Untagged repositories
+
+By default a repo with no reachable version tag is an
+[error](/troubleshooting/no-version-tags-reachable). `--fallback-tag-version` counts from the
+given version instead, only when git finds no tag. Distance is every commit reachable from
+`HEAD`; branch, hash and dirty state still come from git. An explicit `--tag-version` or a
+real tag wins over it, it is git-only (refused with `--source stdin|none`), and it refuses
+shallow clones.
+
+```bash
+# a repo with three commits and no tag
+zerv version --fallback-tag-version 0.0.0 --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
+# → 0.0.0+3
+```
+
+{/* Corresponding test: tests/integration_tests/docs/fallback_tag_version.rs:test_fallback_tag_version_cli_examples */}
+
 ## Version bumping
 
 Field-based bumps (major/minor/patch, stackable) and schema-based bumps:

@@ -1,6 +1,6 @@
 # 02 Argument JSON, codegen and regenerated Python
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 Spec: ../spec.md
 
@@ -10,10 +10,12 @@ A hidden CLI subcommand that prints a JSON description of each subcommand's argu
 
 ## Acceptance criteria
 
-- [ ] The hidden subcommand prints valid JSON covering every argument of `version`, `flow`, `check` and `render`, and is not shown in `--help`
-- [ ] Python accepts `source="none"` and `config_file`, and type-checks them
-- [ ] Every existing Python keyword is still accepted (seam C test)
-- [ ] CI fails when generated files are stale
-- [ ] Seam A test for the hidden subcommand's output shape
+- [x] The hidden subcommand prints valid JSON covering every argument of `version`, `flow`, `check` and `render`, and is not shown in `--help`
+- [x] Python accepts `source="none"` and `config_file`, and type-checks them
+- [x] Every existing Python keyword is still accepted (seam C test)
+- [x] CI fails when generated files are stale
+- [x] Seam A test for the hidden subcommand's output shape
 
 ## Comments
+
+- 2026-12-06: Hidden `zerv describe-args` (src/cli/describe_args.rs) prints the JSON; `bake codegen` (scripts/codegen/) writes python/zerv/_generated.py, override map in scripts/codegen/overrides.py; `bake codegen --check` runs in the test workflow's rust job. Python gains source="none", config_file and verbose on every command, list values for repeatable flags and template strings for numeric flags; no keyword removed. Diff against `zerv <cmd> --help` for all four commands shows no missing flag. Seam A: tests/integration_tests/describe_args.rs; seam C: tests/python/test_options.py.

@@ -2,8 +2,10 @@ use std::path::Path;
 
 use super::args::VersionArgs;
 use super::zerv_draft::ZervDraft;
+use crate::cli::common::overrides::CommonOverridesConfig;
 use crate::error::ZervError;
 use crate::pipeline::vcs_data_to_zerv_vars;
+use crate::vcs::VcsData;
 use crate::version::VersionObject;
 
 /// Process git source and return a ZervDraft object
@@ -16,8 +18,12 @@ pub fn process_git_source(work_dir: &Path, args: &VersionArgs) -> Result<ZervDra
     } else {
         None
     };
-    let vcs_data = crate::vcs::detect_vcs_with_limit(work_dir, max_depth)?
+    let mut vcs_data = crate::vcs::detect_vcs_with_limit(work_dir, max_depth)?
         .get_vcs_data(&args.input.input_format)?;
+
+    if vcs_data.tag_version.is_none() {
+        vcs_data.tag_version = Some(resolve_untagged_base(&vcs_data, &args.overrides.common)?);
+    }
 
     // Parse git tag with input format if available and validate it
     if let Some(ref tag_version) = vcs_data.tag_version {
@@ -31,6 +37,36 @@ pub fn process_git_source(work_dir: &Path, args: &VersionArgs) -> Result<ZervDra
 
     // Return ZervDraft without schema (git source)
     Ok(ZervDraft::new(vars, None))
+}
+
+/// Precedence when git found no tag: explicit `--tag-version`, then `--fallback-tag-version`.
+fn resolve_untagged_base(
+    vcs_data: &VcsData,
+    overrides: &CommonOverridesConfig,
+) -> Result<String, ZervError> {
+    if let Some(tag_version) = &overrides.tag_version {
+        return Ok(tag_version.clone());
+    }
+    let Some(fallback) = &overrides.fallback_tag_version else {
+        return Err(ZervError::NoTagsFound {
+            shallow: vcs_data.is_shallow,
+        });
+    };
+    if vcs_data.is_shallow {
+        return Err(ZervError::ShallowRepository(format!(
+            "no version tag is reachable from HEAD, and counting from --fallback-tag-version \
+             '{fallback}' over a cut-off history would give a wrong version; fetch full history \
+             (e.g. actions/checkout with fetch-depth: 0, or git fetch --unshallow --tags)"
+        )));
+    }
+    tracing::debug!(
+        "No version tag reachable from HEAD ({} reachable tag(s) did not parse); \
+         counting {} commit(s) from fallback tag version '{}'",
+        vcs_data.unparsed_tag_count,
+        vcs_data.distance,
+        fallback
+    );
+    Ok(fallback.clone())
 }
 
 #[cfg(test)]

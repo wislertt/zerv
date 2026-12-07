@@ -46,6 +46,11 @@ impl GitRepoFixture {
         Ok(fixture)
     }
 
+    /// Create a repository with three commits and no tag
+    pub fn untagged() -> Result<Self, Box<dyn std::error::Error>> {
+        Ok(Self::empty()?.commit("second").commit("third"))
+    }
+
     /// Create a repository with a clean annotated tag (Tier 1: major.minor.patch)
     pub fn tagged_annotated(tag: &str, message: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let fixture = Self::empty()?;
@@ -198,6 +203,13 @@ impl GitRepoFixture {
         Ok(output.trim().to_string())
     }
 
+    /// Run a raw git command in the repository and return its stdout
+    pub fn execute_git(&self, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
+        self.git_impl
+            .execute_git(&self.test_dir, args)
+            .map_err(|e| format!("git {args:?} failed in {}: {e}", self.path().display()).into())
+    }
+
     /// Checkout to a specific commit (preserves commit history)
     pub fn checkout(self, commit: &str) -> Self {
         self.git_impl
@@ -323,6 +335,24 @@ mod tests {
             .execute_git(&fixture.test_dir, &["tag", "-l"])
             .expect("Failed to list tags");
         assert!(output.contains("v2.1.0"), "Tag should exist: {output}");
+    }
+
+    #[test]
+    fn test_untagged_fixture_has_three_commits_and_no_tags() {
+        if !should_run_docker_tests() {
+            return;
+        }
+
+        let fixture = GitRepoFixture::untagged().expect("Failed to create untagged fixture");
+
+        let count = fixture
+            .execute_git(&["rev-list", "--count", "HEAD"])
+            .expect("Failed to count commits");
+        assert_eq!(count.trim(), "3");
+        let tags = fixture
+            .execute_git(&["tag", "-l"])
+            .expect("Failed to list tags");
+        assert_eq!(tags.trim(), "");
     }
 
     #[test]

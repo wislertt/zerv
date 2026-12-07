@@ -1,0 +1,95 @@
+import { spawn, spawnSync } from "node:child_process"
+
+import { ERROR_FORMAT_ENV, ERROR_FORMAT_JSON, parseError } from "./errors.js"
+import { findZervBin } from "./find-zerv-bin.js"
+
+export type FlagKind = "switch" | "value" | "optional_value" | "repeated"
+
+export interface Flag {
+    readonly flag: string
+    readonly kind: FlagKind
+}
+
+export type FlagTable = Readonly<Record<string, Flag>>
+
+export function buildArgs(
+    command: string,
+    flags: FlagTable,
+    positionals: readonly string[],
+    options: object
+): string[] {
+    const args = [command, ...positionals]
+    for (const [name, value] of Object.entries(options)) {
+        if (!Object.hasOwn(flags, name)) {
+            throw new TypeError(`zerv ${command}: unknown option ${JSON.stringify(name)}`)
+        }
+        if (value === undefined || value === null || value === false) {
+            continue
+        }
+
+        const { flag, kind } = flags[name] as Flag
+        if (kind === "switch" || (kind === "optional_value" && value === true)) {
+            args.push(flag)
+        } else if (kind === "repeated") {
+            const items: unknown[] = Array.isArray(value) ? value : [value]
+            for (const item of items) {
+                args.push(`${flag}=${String(item)}`)
+            }
+        } else {
+            args.push(`${flag}=${String(value)}`)
+        }
+    }
+    return args
+}
+
+function env(): NodeJS.ProcessEnv {
+    return { ...process.env, [ERROR_FORMAT_ENV]: ERROR_FORMAT_JSON }
+}
+
+export function run(
+    command: string,
+    flags: FlagTable,
+    positionals: readonly string[],
+    options: object,
+    stdin?: string
+): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const args = buildArgs(command, flags, positionals, options)
+        const child = spawn(findZervBin(), args, { env: env(), stdio: "pipe" })
+        let stdout = ""
+        let stderr = ""
+        child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk))
+        child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk))
+        child.on("error", reject)
+        child.on("close", (code) => {
+            if (code === 0) {
+                resolve(stdout.trim())
+            } else {
+                reject(parseError(stderr))
+            }
+        })
+        child.stdin.end(stdin ?? "")
+    })
+}
+
+export function runSync(
+    command: string,
+    flags: FlagTable,
+    positionals: readonly string[],
+    options: object,
+    stdin?: string
+): string {
+    const args = buildArgs(command, flags, positionals, options)
+    const result = spawnSync(findZervBin(), args, {
+        env: env(),
+        input: stdin ?? "",
+        encoding: "utf8",
+    })
+    if (result.error) {
+        throw result.error
+    }
+    if (result.status !== 0) {
+        throw parseError(result.stderr)
+    }
+    return result.stdout.trim()
+}

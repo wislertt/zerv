@@ -8,6 +8,7 @@ use crate::cli::common::args::{
 };
 use crate::cli::utils::template::Template;
 use crate::error::ZervError;
+use crate::version::VersionObject;
 
 /// Validation methods for argument combinations
 pub struct Validation;
@@ -47,6 +48,26 @@ impl Validation {
             }
         }
 
+        Ok(())
+    }
+
+    /// `--fallback-tag-version` only means something for git, and its value must parse like
+    /// `--tag-version`. Runs before the smart source default, so only an explicit
+    /// `--source stdin|none` is refused.
+    pub fn validate_fallback_tag_version(
+        input: &InputConfig,
+        overrides: &OverridesConfig,
+    ) -> Result<(), ZervError> {
+        let Some(fallback) = &overrides.common.fallback_tag_version else {
+            return Ok(());
+        };
+        if let Some(source) = input.non_git_source() {
+            return Err(ZervError::ConflictingOptions(format!(
+                "Cannot use --fallback-tag-version with --source {source}: the fallback only \
+                 applies when git finds no tag (use --tag-version to set the base version)"
+            )));
+        }
+        VersionObject::parse_with_format(fallback, &input.input_format)?;
         Ok(())
     }
 

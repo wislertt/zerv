@@ -97,6 +97,22 @@ directly in the template (`"v{{ major }}..."`), or use `output_prefix` with `out
 and no template.
 </Note>
 
+`fallback_tag_version` (shared top) is the file form of `--fallback-tag-version`: the base
+version to count from while the repo has no tag. It applies to the git source only and is
+skipped, not an error, when the source is `stdin` or `none`. A CLI `--tag-version` wins over it.
+
+```toml
+fallback_tag_version = "0.5.0"
+```
+
+```bash
+# a repo with three commits and no tag
+zerv version --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
+# → 0.5.0+3
+```
+
+{/* Corresponding test: tests/integration_tests/docs/fallback_tag_version.rs:test_fallback_tag_version_config_file_example */}
+
 Ephemeral per-build fields (`--dirty`, `--bump-minor`, `--major`, …) are **not** allowed in
 the file: a typo'd or stale key fails loud at parse (`deny_unknown_fields`) rather than
 shipping silently on the next CI run.

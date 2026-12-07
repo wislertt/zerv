@@ -17,6 +17,8 @@ pub struct ZervFileConfig {
     pub output_prefix: Option<String>,
     pub schema: Option<String>,
     pub schema_ron: Option<String>,
+    /// Applied only for the git source; ignored when the source is `stdin` or `none`.
+    pub fallback_tag_version: Option<String>,
 
     pub version: Option<VersionSection>,
 

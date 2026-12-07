@@ -255,12 +255,28 @@ impl GitVcs {
         Ok(!output.is_empty())
     }
 
-    /// Check for shallow clone and warn user
-    fn check_shallow_clone(&self) -> bool {
-        self.repo_path
-            .join(vcs_markers::GIT)
-            .join("shallow")
-            .exists()
+    /// Asks git rather than probing `.git/shallow`, which misses worktrees and submodules
+    fn is_shallow(&self) -> Result<bool> {
+        let output = self.run_git_command(&["rev-parse", "--is-shallow-repository"])?;
+        Ok(output == "true")
+    }
+
+    fn count_commits_from_head(&self) -> Result<u32> {
+        let output = self.run_git_command(&["rev-list", "--count", "HEAD"])?;
+        output.parse::<u32>().map_err(|e| {
+            ZervError::CommandFailed(format!(
+                "Failed to parse commit count from 'git rev-list --count HEAD' \
+                 output '{output}': {e}"
+            ))
+        })
+    }
+
+    fn count_reachable_tags(&self) -> Result<usize> {
+        let output = self.run_git_command(&["tag", "--merged", "HEAD"])?;
+        Ok(output
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .count())
     }
 }
 
@@ -271,19 +287,19 @@ impl Vcs for GitVcs {
             input_format
         );
 
-        // Check for shallow clone and warn
-        if self.check_shallow_clone() {
-            tracing::warn!("Shallow clone detected - distance calculations may be inaccurate");
-        }
-
         let mut data = VcsData {
             commit_hash: self.get_commit_hash()?,
             commit_hash_prefix: "g".to_string(), // Git prefix following git describe convention
             commit_timestamp: self.get_commit_timestamp()?,
             is_dirty: self.is_dirty()?,
             current_branch: self.get_current_branch().unwrap_or(None),
+            is_shallow: self.is_shallow()?,
             ..Default::default()
         };
+
+        if data.is_shallow {
+            tracing::warn!("Shallow clone detected - distance calculations may be inaccurate");
+        }
 
         match self.get_latest_tag(input_format)? {
             Some(tag) => {
@@ -294,7 +310,9 @@ impl Vcs for GitVcs {
                 data.tag_version = Some(tag);
             }
             None => {
-                tracing::debug!("No Git tag found, using default values");
+                tracing::debug!("No Git tag found, counting distance from the root commit");
+                data.distance = self.count_commits_from_head()?;
+                data.unparsed_tag_count = self.count_reachable_tags()?;
             }
         }
 
@@ -447,8 +465,8 @@ mod tests {
             data.tag_version
         );
         assert_eq!(
-            data.distance, 0,
-            "Distance should be 0 for tagged commit. Got: {}. Check if distance calculation is correct.",
+            data.distance, 1,
+            "With no tag, distance counts every commit reachable from HEAD (one here). Got: {}.",
             data.distance
         );
     }

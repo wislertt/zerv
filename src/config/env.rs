@@ -43,6 +43,14 @@ impl EnvVars {
     ///
     /// If not set, Zerv will fall back to searching for common pagers (less, more, most).
     pub const PAGER: &'static str = "PAGER";
+
+    /// Error output format on stderr.
+    ///
+    /// When set to `json`, a failing command writes one line
+    /// `{"kind": "<ZervError variant>", "message": "<Display text>"}` instead of
+    /// `Error: <message>`. Any other value, or unset, keeps the plain output.
+    /// The Python and JS wrappers always set it.
+    pub const ZERV_ERROR_FORMAT: &'static str = "ZERV_ERROR_FORMAT";
 }
 
 #[derive(Debug, Clone, Default)]

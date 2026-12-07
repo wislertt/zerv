@@ -26,7 +26,9 @@ pub fn vcs_data_to_zerv_vars(vcs_data: VcsData, input_format: &str) -> Result<Ze
         })?
     } else {
         tracing::warn!("No tag version found in VCS data");
-        return Err(ZervError::NoTagsFound);
+        return Err(ZervError::NoTagsFound {
+            shallow: vcs_data.is_shallow,
+        });
     };
 
     let mut vars: ZervVars = version.into();
@@ -117,11 +119,8 @@ mod tests {
         assert!(result.is_err());
 
         match result {
-            Err(ZervError::NoTagsFound) => {
-                assert_eq!(
-                    ZervError::NoTagsFound.to_string(),
-                    "No version tags are reachable from HEAD"
-                );
+            Err(err @ ZervError::NoTagsFound { shallow: false }) => {
+                assert_eq!(err.to_string(), "No version tags are reachable from HEAD");
             }
             _ => panic!("Expected NoTagsFound error"),
         }
@@ -139,6 +138,7 @@ mod tests {
             commit_timestamp: 1703123456,
             tag_timestamp: Some(1703000000),
             is_dirty: false,
+            ..Default::default()
         };
 
         let vars =
@@ -172,6 +172,7 @@ mod tests {
             commit_timestamp: 1703123456,
             tag_timestamp: Some(1703000000),
             is_dirty: false,
+            ..Default::default()
         };
 
         let vars =

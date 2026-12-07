@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import pytest
-from zerv import flow
+from zerv import ZervError, flow
+
+from tests.python.utils import git_repo_without_tags
 
 
 @pytest.mark.parametrize(
@@ -47,3 +49,19 @@ from zerv import flow
 def test_flow_all_args(kwargs):
     result = flow(**kwargs)
     assert result
+
+
+def test_flow_output_prefix_starting_with_dash():
+    assert flow(source="none", tag_version="1.0.0", output_prefix="-x") == "-x1.0.0"
+
+
+def test_flow_fallback_tag_version_on_untagged_repo(tmp_path):
+    repo = git_repo_without_tags(tmp_path)
+    assert flow(source="git", repo_path=repo, fallback_tag_version="0.0.0").startswith("0.0.1-")
+
+
+def test_flow_without_fallback_tag_version_on_untagged_repo(tmp_path):
+    repo = git_repo_without_tags(tmp_path)
+    with pytest.raises(ZervError) as exc_info:
+        flow(source="git", repo_path=repo)
+    assert exc_info.value.kind == "NoTagsFound"

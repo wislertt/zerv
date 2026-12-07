@@ -1,6 +1,10 @@
+import json
 import os
 import re
+import shlex
 import shutil
+import sys
+import tempfile
 import zipfile
 from collections.abc import Iterable
 from dataclasses import replace
@@ -31,7 +35,20 @@ from bakelib.spaces.github_actions import (
 from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 
+from scripts.codegen import generate
 from tests.python.utils import symlink_zerv_to_venv_bin
+
+JS_PACKAGE = Path("npm/zerv-version")
+JS_PLATFORMS_SNIPPET = """
+const p = await import("./dist/platforms.js")
+const asset = (t) => `zerv-${t.rustTarget}${t.os === "win32" ? ".exe" : ""}`
+const host = p.platformTarget(process.platform, process.arch, p.hostLibc())
+if (!host) throw new Error(`no platform package for ${process.platform}-${process.arch}`)
+console.log(JSON.stringify({
+    host: { ...host, asset: asset(host) },
+    assets: p.PLATFORM_TARGETS.map(asset),
+}))
+"""
 
 SELF_REPO_USES = re.compile(
     r"""^(?P<head>\s*(?:- +)?uses: )["']?wislertt/zerv/(?P<path>[^@\s"']+)@[^\s"']+["']?"""
@@ -45,6 +62,11 @@ def _call_self_repo(jobs: Iterable[ZervFlowJob]) -> tuple[ZervFlowJob, ...]:
     return tuple(
         replace(job, text=SELF_REPO_USES.sub(r"\g<head>$/\g<path>", job.text)) for job in jobs
     )
+
+
+def _sh(path: Path) -> str:
+    # bake runs string commands through sh, Git Bash's on Windows
+    return shlex.quote(path.as_posix())
 
 
 def _wheel_build_command(target: str | None) -> tuple[str, dict[str, str] | None]:
@@ -262,6 +284,83 @@ class MyBakebook(
             durations=durations,
         )
 
+    @command(help="Run the npm package's node:test suite against target/debug/zerv")
+    def test_js(
+        self,
+        build: Annotated[
+            bool, typer.Option("--build", "-b", help="Build the debug binary before testing")
+        ] = False,
+    ):
+        if build:
+            self.ctx.run("cargo build")
+        exe = ".exe" if sys.platform == "win32" else ""
+        zerv_bin = Path("target") / "debug" / f"zerv{exe}"
+        self.ctx.run("npm ci --no-audit --no-fund", cwd=JS_PACKAGE)
+        self.ctx.run("npm test", cwd=JS_PACKAGE, env={"ZERV_BIN": str(zerv_bin.resolve())})
+
+    @command(help="Pack zerv-version with the host platform package, install both, run the bin")
+    def smoke_js(self):
+        exe = ".exe" if sys.platform == "win32" else ""
+        zerv_bin = (Path("target") / "debug" / f"zerv{exe}").resolve()
+        package = JS_PACKAGE.resolve()
+        self.ctx.run("npm run build", cwd=JS_PACKAGE)
+        listing = self.ctx.run(
+            ["node", "--input-type=module", "-e", JS_PLATFORMS_SNIPPET],
+            cwd=JS_PACKAGE,
+            capture_output=True,
+            stream=False,
+        )
+        if self.ctx.dry_run:
+            return
+        platforms = json.loads(listing.stdout)
+        target = platforms["host"]
+        with tempfile.TemporaryDirectory(prefix="zerv-npm-smoke-") as tmp:
+            work = Path(tmp)
+            binaries, main, packages, project = (
+                work / name for name in ("bins", "main", "packages", "project")
+            )
+            for directory in (binaries, main, project):
+                directory.mkdir()
+            # the script needs every target's asset; only the host's is real
+            for name in platforms["assets"]:
+                (binaries / name).write_bytes(b"")
+            shutil.copy2(zerv_bin, binaries / target["asset"])
+            shutil.copy2(package / "package.json", main / "package.json")
+            shutil.copytree(package / "dist", main / "dist")
+
+            version = "0.0.0-smoke.1"
+            self.ctx.run(
+                [
+                    "node",
+                    str(package / "scripts" / "platform-packages.ts"),
+                    "--binaries",
+                    str(binaries),
+                    "--out",
+                    str(packages),
+                    "--version",
+                    version,
+                    "--main-package",
+                    str(main),
+                ]
+            )
+            host_dir = packages / target["packageName"].split("/")[-1]
+            tarballs = work / "tarballs"
+            tarballs.mkdir()
+            self.ctx.run(
+                f"npm pack {_sh(main)} {_sh(host_dir)} --pack-destination {_sh(tarballs)}",
+                cwd=work,
+            )
+            self.ctx.run("npm init -y", cwd=project)
+            packed = " ".join(_sh(path) for path in sorted(tarballs.glob("*.tgz")))
+            self.ctx.run(f"npm install --no-audit --no-fund {packed}", cwd=project)
+            result = self.ctx.run(
+                "npx --no-install zerv --version", cwd=project, capture_output=True
+            )
+            if not result.stdout.startswith("zerv "):
+                console.error(f"Unexpected `npx zerv --version` output: {result.stdout!r}")
+                raise typer.Exit(1)
+            console.success(f"npx zerv --version: {result.stdout.strip()}")
+
     def test(
         self,
         durations: params.DurationsOption = None,
@@ -277,6 +376,37 @@ class MyBakebook(
 
         self.test_rust()
         self.test_python(build=True, durations=durations)
+        self.test_js(build=True)
+
+    @command(help="Regenerate wrapper option types from `zerv describe-args`")
+    def codegen(
+        self,
+        check: Annotated[
+            bool, typer.Option("--check", help="Fail if the committed files are stale")
+        ] = False,
+    ):
+        describe = self.ctx.run(
+            "cargo run --quiet -- describe-args", capture_output=True, stream=False
+        )
+        outputs = generate(describe.stdout)
+        for path, content in outputs.items():
+            path.write_text(content, encoding="utf-8", newline="\n")
+
+        paths = " ".join(str(path) for path in outputs)
+        python_paths = " ".join(str(path) for path in outputs if path.suffix == ".py")
+        ts_paths = " ".join(str(path) for path in outputs if path.suffix == ".ts")
+        self.ctx.run(f"uv run ruff check --fix --quiet {python_paths}")
+        self.ctx.run(f"uv run ruff format --quiet {python_paths}")
+        self.ctx.run(f"oxfmt {ts_paths}")
+        if not check:
+            return
+
+        status = self.ctx.run(f"git status --porcelain -- {paths}", capture_output=True)
+        # second porcelain column is the worktree state: staged-but-uncommitted output is fresh
+        if any(line[1] != " " for line in status.stdout.splitlines()):
+            self.ctx.run(f"git --no-pager diff -- {paths}")
+            console.error("Generated wrapper files are stale: run `bake codegen` and commit")
+            raise typer.Exit(1)
 
     @command()
     def open_coverage(self):
