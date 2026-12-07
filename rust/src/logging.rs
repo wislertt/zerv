@@ -60,58 +60,42 @@ fn log_filter(verbose: bool) -> EnvFilter {
 
 #[cfg(test)]
 mod tests {
-    use std::io;
-    use std::sync::{
-        Arc,
-        Mutex,
+    use std::sync::Arc;
+    use std::sync::atomic::{
+        AtomicUsize,
+        Ordering,
     };
 
     use rstest::rstest;
-    use tracing_subscriber::fmt::MakeWriter;
+    use tracing::{
+        Event,
+        Subscriber,
+    };
+    use tracing_subscriber::Layer;
+    use tracing_subscriber::layer::{
+        Context,
+        SubscriberExt,
+    };
 
     use super::*;
 
-    #[derive(Clone, Default)]
-    struct Captured(Arc<Mutex<Vec<u8>>>);
+    struct EventCounter(Arc<AtomicUsize>);
 
-    impl Captured {
-        fn text(&self) -> String {
-            let bytes = self.0.lock().map(|b| b.clone()).unwrap_or_default();
-            String::from_utf8_lossy(&bytes).into_owned()
-        }
-    }
-
-    impl io::Write for Captured {
-        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-            self.0
-                .lock()
-                .map_err(|e| io::Error::other(e.to_string()))?
-                .extend_from_slice(buf);
-            Ok(buf.len())
-        }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    impl<'a> MakeWriter<'a> for Captured {
-        type Writer = Captured;
-
-        fn make_writer(&'a self) -> Self::Writer {
-            self.clone()
+    impl<S: Subscriber> Layer<S> for EventCounter {
+        fn on_event(&self, _event: &Event<'_>, _ctx: Context<'_, S>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
         }
     }
 
     #[rstest]
-    #[case::verbose_takes_over(true, false)]
-    #[case::quiet_leaves_caller_subscriber(false, true)]
+    #[case::verbose_takes_over(true, 1)]
+    #[case::quiet_leaves_caller_subscriber(false, 2)]
     fn test_with_scoped_logging_restores_caller_subscriber(
         #[case] verbose: bool,
-        #[case] caller_sees_inner_event: bool,
+        #[case] caller_events: usize,
     ) {
-        let captured = Captured::default();
-        let caller = fmt().with_writer(captured.clone()).finish();
+        let count = Arc::new(AtomicUsize::new(0));
+        let caller = tracing_subscriber::registry().with(EventCounter(count.clone()));
 
         let returned = tracing::subscriber::with_default(caller, || {
             let returned = with_scoped_logging(verbose, || {
@@ -122,16 +106,11 @@ mod tests {
             returned
         });
 
-        let text = captured.text();
         assert_eq!(returned, 7);
         assert_eq!(
-            text.contains("inside scoped call"),
-            caller_sees_inner_event,
-            "caller subscriber output: {text}"
-        );
-        assert!(
-            text.contains("after scoped call"),
-            "caller subscriber must be back after the call: {text}"
+            count.load(Ordering::SeqCst),
+            caller_events,
+            "a verbose call keeps its events from the caller, which gets them again afterwards"
         );
     }
 

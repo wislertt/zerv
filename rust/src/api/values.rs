@@ -158,9 +158,34 @@ impl<T: Display> Display for Templated<T> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+    use std::fmt::Debug;
+    use std::hash::Hash;
+
     use rstest::rstest;
 
     use super::*;
+
+    #[allow(clippy::clone_on_copy)]
+    fn assert_derived_traits<T: Debug + Clone + Copy + Eq + Hash>(all: &[T]) {
+        let unique: HashSet<T> = all.iter().map(Clone::clone).collect();
+        assert_eq!(unique.len(), all.len(), "{all:?} must hold distinct values");
+        for value in all {
+            assert_eq!(value.clone(), *value);
+            assert!(!format!("{value:?}").is_empty());
+        }
+    }
+
+    #[test]
+    fn test_value_enums_derive_hash_debug_and_clone() {
+        assert_derived_traits(Source::ALL);
+        assert_derived_traits(InputFormat::ALL);
+        assert_derived_traits(OutputFormat::ALL);
+        assert_derived_traits(CheckFormat::ALL);
+        assert_derived_traits(PreReleaseLabel::ALL);
+        assert_derived_traits(PostMode::ALL);
+        assert_derived_traits(Schema::ALL);
+    }
 
     #[rstest]
     #[case(Templated::Value(3u32), "3")]

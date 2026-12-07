@@ -42,7 +42,7 @@ fn command(name: &str) -> CommandDescription {
         .commands
         .into_iter()
         .find(|c| c.name == name)
-        .unwrap_or_else(|| panic!("describe-args has no command {name}"))
+        .expect("describe-args lists every subcommand")
 }
 
 fn cli_long_flags(name: &str) -> BTreeSet<String> {
