@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 
 import { hostLibc, platformTarget } from "../src/platforms.ts"
 
-export const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url))
+export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url))
 
 export type Form<A extends unknown[]> = readonly [name: string, call: (...args: A) => Promise<string>]
 

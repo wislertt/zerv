@@ -4,12 +4,59 @@ Each copy names the bakelib version it came from and what it changes. Upstream, 
 in the original method and the copy here is deleted.
 """
 
+import json
 import re
 from pathlib import Path
+from typing import Any
 
+import typer
 import zerv
-from bake import console
+from bake import CmdType, StrOrNoneCompletedProcess, console, style
+from bakelib.spaces.node.space import LOCKFILES, PACKAGE_JSON
+from bakelib.spaces.node.space import BaseNodeSpace as _BaseNodeSpace
 from bakelib.spaces.rust.space import RustSpace as _RustSpace
+
+
+class BaseNodeSpaceCompat(_BaseNodeSpace):
+    def _node_path(self, name: str) -> Path:
+        raise NotImplementedError
+
+    def _node_run(self, cmd: CmdType, **kwargs: Any) -> StrOrNoneCompletedProcess:
+        raise NotImplementedError
+
+    def _lockfile_dirs(self) -> list[Path]:
+        raise NotImplementedError
+
+    # copied from bakelib 0.0.96 BaseNodeSpace._scripts; changes: reads the package's folder
+    def _scripts(self) -> dict[str, str]:
+        package_json = self._node_path(PACKAGE_JSON)
+        if not package_json.exists():
+            return {}
+        return json.loads(package_json.read_text()).get("scripts", {})
+
+    # copied from bakelib 0.0.96 BaseNodeSpace._run_script; changes: runs in the package's folder
+    def _run_script(self, name: str) -> None:
+        self._node_run(f"{self._package_manager()} run {name}")
+
+    # copied from bakelib 0.0.96 BaseNodeSpace._fail_on_stray_lockfiles; changes: looks in the
+    # package's folder and every folder above it up to the bakebook, not only in ./
+    def _fail_on_stray_lockfiles(self) -> None:
+        package_manager = self._package_manager()
+        stray = [
+            (directory / name).as_posix()
+            for directory in self._lockfile_dirs()
+            for name, owner in LOCKFILES.items()
+            if owner != package_manager and (directory / name).exists()
+        ]
+        if not stray:
+            return
+        for path in stray:
+            console.error(
+                f"{style.code(path)} is a {LOCKFILES[Path(path).name]} lockfile, but this repo "
+                f"uses {package_manager} ({type(self).__name__}): delete it",
+                highlight=False,
+            )
+        raise typer.Exit(1)
 
 
 class RustSpaceCompat(_RustSpace):

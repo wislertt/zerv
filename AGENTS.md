@@ -8,6 +8,8 @@ Zerv is a dynamic versioning CLI tool written in Rust that generates versions fo
 
 The crate lives in `rust/` (`rust/src/`, `rust/tests/`); the root `Cargo.toml` is a virtual workspace, and `Cargo.lock`, `target/` and the toolchain, rustfmt and clippy configs stay at the root. Run cargo and `bake` from the root.
 
+The npm package lives in `nodejs/` (`nodejs/src/`, `nodejs/tests/`). bun installs and runs its scripts (`nodejs/bun.lock`; `bake lint` fails on a `package-lock.json`); its tests run on Node. Use `bake test-js` and `bake smoke-js` from the root.
+
 ---
 
 ## 🎯 Critical Rules (Quick Reference)

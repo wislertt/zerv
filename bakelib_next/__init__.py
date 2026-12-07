@@ -4,6 +4,7 @@ Modules mirror bakelib's paths so moving a change upstream is a copy. Method bod
 bakelib rather than hooked live in `bakelib_next._compat`.
 """
 
+from bakelib_next.spaces.node import BunSpace
 from bakelib_next.spaces.rust import RustSpace
 
-__all__ = ["RustSpace"]
+__all__ = ["BunSpace", "RustSpace"]

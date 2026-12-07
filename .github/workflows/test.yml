@@ -271,8 +271,17 @@ jobs:
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ env.NODE_VERSION }}
-                  cache: npm
-                  cache-dependency-path: npm/zerv-version/package-lock.json
+
+            - name: cache-bun
+              env:
+                  CACHE_KEY_PREFIX: bun-${{ github.workflow }}-${{ github.job }}-${{ runner.os }}
+                  CACHE_KEY_DEPS: ${{ hashFiles('nodejs/bun.lock') }}
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ~/.bun/install/cache
+                  key: ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}
+                  restore-keys: |
+                      ${{ env.CACHE_KEY_PREFIX }}-
 
             - name: cache-venv
               env:

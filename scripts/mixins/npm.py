@@ -7,9 +7,10 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from bake import Bakebook, command, console
+from bake import command, console
 
-JS_PACKAGE = Path("npm/zerv-version")
+from bakelib_next import BunSpace
+
 JS_PLATFORMS_SNIPPET = """
 const p = await import("./dist/platforms.js")
 const asset = (t) => `zerv-${t.rustTarget}${t.os === "win32" ? ".exe" : ""}`
@@ -27,7 +28,7 @@ def _sh(path: Path) -> str:
     return shlex.quote(path.as_posix())
 
 
-class NpmMixin(Bakebook):
+class NpmMixin(BunSpace):
     @command(help="Run the npm package's node:test suite against target/debug/zerv")
     def test_js(
         self,
@@ -39,18 +40,18 @@ class NpmMixin(Bakebook):
             self.ctx.run("cargo build")
         exe = ".exe" if sys.platform == "win32" else ""
         zerv_bin = Path("target") / "debug" / f"zerv{exe}"
-        self.ctx.run("npm ci --no-audit --no-fund", cwd=JS_PACKAGE)
-        self.ctx.run("npm test", cwd=JS_PACKAGE, env={"ZERV_BIN": str(zerv_bin.resolve())})
+        self.ctx.run(self._bun_install())
+        self._node_run("bun run test", env={"ZERV_BIN": str(zerv_bin.resolve())})
 
     @command(help="Pack zerv-version with the host platform package, install both, run the bin")
     def smoke_js(self):
         exe = ".exe" if sys.platform == "win32" else ""
         zerv_bin = (Path("target") / "debug" / f"zerv{exe}").resolve()
-        package = JS_PACKAGE.resolve()
-        self.ctx.run("npm run build", cwd=JS_PACKAGE)
+        package = Path(self.node_project_dir).resolve()
+        self._node_run("bun run build")
         listing = self.ctx.run(
             ["node", "--input-type=module", "-e", JS_PLATFORMS_SNIPPET],
-            cwd=JS_PACKAGE,
+            cwd=package,
             capture_output=True,
             stream=False,
         )

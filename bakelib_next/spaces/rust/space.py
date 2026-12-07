@@ -12,7 +12,7 @@ from bakelib.spaces.rust.space import run_rustup_update as _bakelib_run_rustup_u
 
 from bakelib_next._compat import RustSpaceCompat
 from bakelib_next.spaces.base import _LintSpace
-from bakelib_next.utils import find_up, in_project_dir, project_cwd
+from bakelib_next.utils import find_up, in_project_dir, project_cwd, swap
 
 CARGO_LOCK = "Cargo.lock"
 TARGET = "target"
@@ -105,11 +105,11 @@ class RustSpace(RustSpaceCompat, _LintSpace):
         target = in_project_dir(
             Path(find_up(self.rust_project_dir, CARGO_LOCK)).parent.as_posix(), TARGET
         )
-        return _swap(super()._get_ci_cache_paths(), TARGET, target)
+        return swap(super()._get_ci_cache_paths(), TARGET, target)
 
     def _get_ci_cache_key_files(self) -> set[str]:
         lockfile = find_up(self.rust_project_dir, CARGO_LOCK)
-        return _swap(super()._get_ci_cache_key_files(), CARGO_LOCK, lockfile)
+        return swap(super()._get_ci_cache_key_files(), CARGO_LOCK, lockfile)
 
     def _setup_rustup(self) -> None:
         run_rustup_update(self.ctx.run, dry_run=self.ctx.dry_run)
@@ -131,10 +131,6 @@ def _relative_to_cwd(path: Path) -> Path:
         return path.relative_to(Path.cwd().resolve())
     except ValueError:
         return path
-
-
-def _swap(values: set[str], old: str, new: str) -> set[str]:
-    return (values - {old}) | {new} if old in values else values
 
 
 __all__ = ["RustSpace", "run_rustup_update"]

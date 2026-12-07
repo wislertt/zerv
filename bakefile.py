@@ -8,7 +8,7 @@ from bakelib import (
     ZervFlowGitHubActionsSpace,
 )
 
-from bakelib_next import RustSpace
+from bakelib_next import BunSpace, RustSpace
 from scripts.mixins import (
     CodegenMixin,
     CrateMixin,
@@ -22,12 +22,13 @@ from scripts.mixins import (
 class MyBakebook(
     WheelMixin,
     ZervTestMixin,
-    NpmMixin,
     CodegenMixin,
     ZervFlowMixin,
     CrateMixin,
     RustSpace,
     PythonSpace,
+    NpmMixin,
+    BunSpace,
     ZervFlowGitHubActionsSpace,
     SecurityGitHubActionsSpace,
     RenovateSpace,
@@ -37,6 +38,7 @@ class MyBakebook(
 ):
     bake_manage_content = True
     rust_project_dir = "rust"
+    node_project_dir = "nodejs"
 
 
 bakebook = MyBakebook()

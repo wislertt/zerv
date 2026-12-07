@@ -9,7 +9,7 @@ from scripts.mixins.npm import NpmMixin
 from tests.python.utils import symlink_zerv_to_venv_bin
 
 
-class ZervTestMixin(NpmMixin, RustSpace, PythonSpace):
+class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
     zerv_test_native_git: bool = False
     zerv_test_docker: bool = True
     zerv_force_rust_log_off: bool = False

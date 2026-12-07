@@ -1,4 +1,4 @@
-"""Emit the TypeScript wrapper module (`npm/zerv-version/src/generated.ts`) from the model."""
+"""Emit the TypeScript wrapper module (`nodejs/src/generated.ts`) from the model."""
 
 from __future__ import annotations
 

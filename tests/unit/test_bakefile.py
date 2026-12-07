@@ -1,0 +1,64 @@
+import importlib.util
+import inspect
+import json
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+from bake import context
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_root_bakefile() -> ModuleType:
+    # bake loads bakefile.py by path; a distinct module name keeps it apart from the bakefile dist
+    spec = importlib.util.spec_from_file_location("zerv_root_bakefile", ROOT / "bakefile.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def root_bakefile() -> ModuleType:
+    return _load_root_bakefile()
+
+
+@pytest.fixture
+def manifests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (tmp_path / "rust").mkdir()
+    (tmp_path / "rust" / "Cargo.toml").write_text('[package]\nname = "zerv"\nversion = "1.2.3"\n')
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "zerv-version"\nversion = "1.2.3"\nrequires-python = ">=3.11"\n'
+    )
+    (tmp_path / "nodejs").mkdir()
+    (tmp_path / "nodejs" / "package.json").write_text(
+        json.dumps({"name": "zerv-version", "version": "1.2.3"}, indent=4) + "\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+class TestVersion:
+    def test_agreeing_manifests_give_one_version(
+        self, root_bakefile: ModuleType, manifests: Path
+    ) -> None:
+        with context(chdir=manifests):
+            assert root_bakefile.MyBakebook()._version == "1.2.3"
+
+    def test_npm_package_at_another_version_fails(
+        self, root_bakefile: ModuleType, manifests: Path
+    ) -> None:
+        (manifests / "nodejs" / "package.json").write_text(
+            json.dumps({"name": "zerv-version", "version": "1.2.4"}) + "\n"
+        )
+
+        with context(chdir=manifests), pytest.raises(ValueError, match=r"package\.json: 1\.2\.4"):
+            root_bakefile.MyBakebook().version()
+
+
+class TestBuild:
+    def test_build_is_the_release_binary_build_not_the_package_json_script(
+        self, root_bakefile: ModuleType
+    ) -> None:
+        assert "target" in inspect.signature(root_bakefile.MyBakebook().build).parameters

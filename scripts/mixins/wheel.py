@@ -11,7 +11,7 @@ from bakelib import BaseLibSpace, PythonSpace, params
 from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 
-from bakelib_next import RustSpace
+from bakelib_next import BunSpace, RustSpace
 from tests.python.utils import symlink_zerv_to_venv_bin
 
 
@@ -193,7 +193,7 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
         return _extract_wheel_binary()
 
     def _get_version(self) -> str:
-        return self._get_consistent_version((RustSpace, PythonSpace))
+        return self._get_consistent_version((RustSpace, PythonSpace, BunSpace))
 
     def _pre_publish_setup(self) -> None:
         """Custom pre-publish setup for zerv - handles both Rust and Python."""

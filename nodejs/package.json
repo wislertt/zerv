@@ -6,7 +6,7 @@
     "repository": {
         "type": "git",
         "url": "git+https://github.com/wislertt/zerv.git",
-        "directory": "npm/zerv-version"
+        "directory": "nodejs"
     },
     "bin": {
         "zerv": "dist/cli.js"
@@ -25,7 +25,7 @@
         "build": "tsc -p tsconfig.json",
         "typecheck-tests": "tsc -p tsconfig.test.json",
         "platform-packages": "node scripts/platform-packages.ts",
-        "test": "npm run build && npm run typecheck-tests && node --test \"test/**/*.test.ts\""
+        "test": "bun run build && bun run typecheck-tests && node --test \"tests/**/*.test.ts\""
     },
     "devDependencies": {
         "@types/node": "^22.20.7",
