@@ -10,6 +10,16 @@ import { envWithoutZervBin, fakePlatformPackageRoot } from "./helpers.ts"
 
 const PRINT_ZERV_BIN = 'import { findZervBin } from "zerv-version"; console.log(findZervBin())'
 
+const UNSUPPORTED_PLATFORM_ERROR = `
+Object.defineProperty(process, "platform", { value: "aix" })
+const { findZervBin } = await import("zerv-version")
+try {
+    findZervBin()
+} catch (error) {
+    console.log(\`\${error.kind}: \${error.message}\`)
+}
+`
+
 const EXE = process.platform === "win32" ? ".exe" : ""
 
 describe("findZervBin", () => {
@@ -73,6 +83,19 @@ describe("findZervBin", () => {
         ).trim()
         assert.ok(resolved.startsWith(root), `${resolved} is not under ${root}`)
         assert.equal(basename(resolved), `zerv${EXE}`)
+    })
+
+    test("unsupported platform without ZERV_BIN asks for ZERV_BIN", () => {
+        const output = execFileSync(
+            process.execPath,
+            ["--input-type=module", "--eval", UNSUPPORTED_PLATFORM_ERROR],
+            { env: envWithoutZervBin(), encoding: "utf8" }
+        ).trim()
+        assert.equal(
+            output,
+            `BinaryNotFound: No zerv binary found for aix-${process.arch}: ` +
+                "zerv ships no npm package for this platform: set ZERV_BIN to its path"
+        )
     })
 
     test("API calls fail with BinaryNotFound when no binary is found", () => {

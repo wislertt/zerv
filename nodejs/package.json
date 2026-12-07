@@ -25,7 +25,8 @@
         "build": "tsc -p tsconfig.json",
         "typecheck-tests": "tsc -p tsconfig.test.json",
         "platform-packages": "node scripts/platform-packages.ts",
-        "test": "bun run build && bun run typecheck-tests && node --test \"tests/**/*.test.ts\""
+        "test": "bun run build && bun run typecheck-tests && node --test \"tests/**/*.test.ts\"",
+        "test:coverage": "bun run build && bun run typecheck-tests && node --test --enable-source-maps --experimental-test-coverage --test-coverage-exclude=\"tests/**\" --test-coverage-exclude=\"scripts/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/**/*.test.ts\""
     },
     "devDependencies": {
         "@types/node": "^22.20.7",

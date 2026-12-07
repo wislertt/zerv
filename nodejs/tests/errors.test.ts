@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, test } from "node:test"
+import { afterEach, beforeEach, describe, test } from "node:test"
 
 import * as zerv from "zerv-version"
 import {
@@ -17,6 +17,7 @@ import {
     ZervError,
 } from "zerv-version"
 
+import { parseError } from "../src/errors.ts"
 import { forms, gitRepoWithoutTags } from "./helpers.ts"
 
 function tmpDir(): string {
@@ -107,6 +108,58 @@ describe("kind", () => {
                 callSync,
                 (error: unknown) => error instanceof ZervError && error.kind === kind
             )
+        })
+    }
+})
+
+describe("parseError", () => {
+    const cases: [name: string, stderr: string, kind: string, message: string][] = [
+        ["empty stderr", "", "Unknown", ""],
+        ["blank lines only", "\n  \r\n", "Unknown", ""],
+        ["last line not JSON", '{"kind":"Io"}\npanicked', "Unknown", '{"kind":"Io"}\npanicked'],
+        ["JSON without kind", '{"message":"boom"}', "Unknown", '{"message":"boom"}'],
+        ["JSON with non-string kind", '{"kind":1}', "Unknown", '{"kind":1}'],
+        ["JSON null", "null", "Unknown", "null"],
+        ["kind without message", '{"kind":"Io"}', "Io", ""],
+        ["JSON after log lines", 'WARN x\r\n{"kind":"Io","message":"boom"}\r\n', "Io", "boom"],
+    ]
+    for (const [name, stderr, kind, message] of cases) {
+        test(name, () => {
+            const error = parseError(stderr)
+            assert.equal(error.name, "ZervError")
+            assert.equal(error.kind, kind)
+            assert.equal(error.message, message)
+        })
+    }
+})
+
+describe("binary that cannot be spawned", { skip: process.platform === "win32" }, () => {
+    let saved: string | undefined
+
+    beforeEach(() => {
+        saved = process.env.ZERV_BIN
+        const binary = join(tmpDir(), "zerv")
+        writeFileSync(binary, "", { mode: 0o644 })
+        process.env.ZERV_BIN = binary
+    })
+
+    afterEach(() => {
+        if (saved === undefined) {
+            delete process.env.ZERV_BIN
+        } else {
+            process.env.ZERV_BIN = saved
+        }
+    })
+
+    for (const [form, callRender] of forms(render, renderSync)) {
+        test(`rejects with the spawn error, not a ZervError (${form})`, async () => {
+            await assert.rejects(callRender("1.2.3"), (error: unknown) => {
+                return (
+                    error instanceof Error &&
+                    !(error instanceof ZervError) &&
+                    (error as NodeJS.ErrnoException).code === "EACCES"
+                )
+            })
         })
     }
 })

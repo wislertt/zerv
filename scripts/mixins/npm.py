@@ -11,6 +11,8 @@ from bake import bake_settings, command, console
 
 from bakelib_next import BunSpace
 
+JS_LCOV = "coverage/lcov.info"
+
 JS_PLATFORMS_SNIPPET = """
 const p = await import("./dist/platforms.js")
 const asset = (t) => `zerv-${t.rustTarget}${t.os === "win32" ? ".exe" : ""}`
@@ -21,6 +23,15 @@ console.log(JSON.stringify({
     assets: p.PLATFORM_TARGETS.map(asset),
 }))
 """
+
+
+def _prefix_lcov_paths(lcov: Path, package: Path) -> None:
+    # node writes paths relative to the package; Codecov needs them relative to the repo root
+    lines = [
+        f"SF:{(package / line[3:]).as_posix()}" if line.startswith("SF:") else line
+        for line in lcov.read_text().splitlines()
+    ]
+    lcov.write_text("\n".join(lines) + "\n")
 
 
 def _debug_zerv_bin() -> Path:
@@ -34,7 +45,7 @@ def _sh(path: Path) -> str:
 
 
 class NpmMixin(BunSpace):
-    @command(help="Run the npm package's node:test suite against target/debug/zerv")
+    @command(help="Run the npm package's node:test suite with coverage against target/debug/zerv")
     def test_js(
         self,
         build: Annotated[
@@ -44,7 +55,11 @@ class NpmMixin(BunSpace):
         if build:
             self.ctx.run("cargo build")
         self.ctx.run(self._bun_install(ci=bake_settings.ci))
-        self._node_run("bun run test", env={"ZERV_BIN": str(_debug_zerv_bin())})
+        lcov = Path(self.node_project_dir) / JS_LCOV
+        lcov.parent.mkdir(parents=True, exist_ok=True)
+        self._node_run("bun run test:coverage", env={"ZERV_BIN": str(_debug_zerv_bin())})
+        if not self.ctx.dry_run:
+            _prefix_lcov_paths(lcov, Path(self.node_project_dir))
 
     @command(help="Pack zerv-version with the host platform package, install both, run the bin")
     def smoke_js(self):

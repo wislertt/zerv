@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { spawnSync, type SpawnSyncReturns } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -33,6 +34,12 @@ function runCli(
 
 function runBinary(args: string[], input = ""): SpawnSyncReturns<string> {
     return spawnSync(ZERV_BIN, args, { encoding: "utf8", input })
+}
+
+function fakeBinary(content: string, mode: number): string {
+    const binary = join(mkdtempSync(join(tmpdir(), "zerv-js-")), "zerv")
+    writeFileSync(binary, content, { mode })
+    return binary
 }
 
 describe("zerv bin", () => {
@@ -82,6 +89,20 @@ describe("zerv bin", () => {
         const result = runCli(["--version"], { env: envWithoutZervBin({ NODE_PATH: root }) })
         assert.equal(result.status, 0, result.stderr)
         assert.equal(result.stdout, runBinary(["--version"]).stdout)
+    })
+
+    test("unspawnable binary exits 1 naming it", { skip: process.platform === "win32" }, () => {
+        const binary = fakeBinary("", 0o644)
+        const result = runCli(["--version"], { env: { ...process.env, ZERV_BIN: binary } })
+        assert.equal(result.status, 1)
+        assert.ok(result.stderr.includes(`zerv-version: failed to run ${binary}`), result.stderr)
+    })
+
+    test("re-raises the binary's signal", { skip: process.platform === "win32" }, () => {
+        const binary = fakeBinary("#!/bin/sh\nkill -TERM $$\n", 0o755)
+        const result = runCli([], { env: { ...process.env, ZERV_BIN: binary } })
+        assert.equal(result.signal, "SIGTERM")
+        assert.equal(result.status, null)
     })
 
     test("missing binary exits 1 naming the expected package", () => {

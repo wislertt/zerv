@@ -314,6 +314,17 @@ jobs:
                   node --version
                   bake test-js --build
 
+            - name: upload-coverage-reports-to-codecov
+              if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              with:
+                  fail_ci_if_error: true
+                  token: ${{ secrets.CODECOV_TOKEN }}
+                  files: nodejs/coverage/lcov.info
+                  disable_search: true
+                  flags: js
+                  verbose: true
+
             - name: smoke-install-npm-packages
               run: bake smoke-js
 

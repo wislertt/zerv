@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { describe, test } from "node:test"
+import { afterEach, describe, test } from "node:test"
 
-import { PLATFORM_TARGETS, platformTarget } from "../src/platforms.ts"
+import { hostLibc, PLATFORM_TARGETS, platformTarget } from "../src/platforms.ts"
 
 describe("platformTarget", () => {
     const cases = [
@@ -51,4 +51,32 @@ describe("platformTarget", () => {
             "x86_64-unknown-linux-musl",
         ])
     })
+})
+
+describe("hostLibc", () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform") as PropertyDescriptor
+
+    function setPlatform(value: string): void {
+        Object.defineProperty(process, "platform", { ...platform, value })
+    }
+
+    afterEach(() => {
+        Object.defineProperty(process, "platform", platform)
+    })
+
+    test("is undefined off Linux", () => {
+        setPlatform("darwin")
+        assert.equal(hostLibc(), undefined)
+    })
+
+    for (const [header, expected] of [
+        [{ glibcVersionRuntime: "2.39" }, "glibc"],
+        [{}, "musl"],
+    ] as const) {
+        test(`Linux with report header ${JSON.stringify(header)} is ${expected}`, (t) => {
+            setPlatform("linux")
+            t.mock.method(process.report, "getReport", () => ({ header }))
+            assert.equal(hostLibc(), expected)
+        })
+    }
 })
