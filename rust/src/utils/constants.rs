@@ -18,7 +18,7 @@ pub mod pre_release_labels {
     pub const NONE: &str = "none";
 
     pub const VALID_LABELS: &[&str] = &[ALPHA, BETA, RC];
-    /// Labels `version --pre-release-label` accepts besides templates
+    /// Non-template labels for `version --pre-release-label` and `--bump-pre-release-label`
     pub const OVERRIDE_LABELS: &[&str] = &[ALPHA, BETA, RC, NONE];
 }
 

@@ -23,7 +23,7 @@ def build_args(
     positionals: Sequence[str],
     options: Mapping[str, object],
 ) -> list[str]:
-    args = [command, *positionals]
+    args = [command]
     for name, value in options.items():
         if value is None or value is False:
             continue
@@ -40,6 +40,9 @@ def build_args(
         else:
             args.append(f"{flag}={value}")
 
+    if positionals:
+        # `--` keeps a version like "-1.2.3" from being read as a flag
+        args.extend(["--", *positionals])
     return args
 
 

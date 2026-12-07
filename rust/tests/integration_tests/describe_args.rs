@@ -175,6 +175,7 @@ fn test_describe_args_positional_version(#[case] cmd: &str) {
 #[case("version", "schema", &["standard", "calver", "calver-context"])]
 #[case("check", "format", &["semver", "pep440"])]
 #[case("version", "pre_release_label", &["alpha", "beta", "rc", "none"])]
+#[case("version", "bump_pre_release_label", &["alpha", "beta", "rc", "none"])]
 #[case("flow", "post_mode", &["tag", "commit"])]
 #[case("render", "input_format", &["auto", "semver", "pep440", "zerv"])]
 fn test_describe_args_allowed_values_include(

@@ -18,7 +18,7 @@ export function buildArgs(
     positionals: readonly string[],
     options: object
 ): string[] {
-    const args = [command, ...positionals]
+    const args = [command]
     for (const [name, value] of Object.entries(options)) {
         if (!Object.hasOwn(flags, name)) {
             throw new TypeError(`zerv ${command}: unknown option ${JSON.stringify(name)}`)
@@ -38,6 +38,10 @@ export function buildArgs(
         } else {
             args.push(`${flag}=${String(value)}`)
         }
+    }
+    if (positionals.length > 0) {
+        // `--` keeps a version like "-1.2.3" from being read as a flag
+        args.push("--", ...positionals)
     }
     return args
 }

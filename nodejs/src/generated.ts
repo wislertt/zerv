@@ -122,7 +122,7 @@ export interface VersionOptions {
     /** Add to epoch number (default: 1) */
     bumpEpoch?: number | string | boolean | undefined
     /** Bump pre-release label (alpha, beta, rc, none, null) and reset number to 0. Supports templates like '{{{{#if (eq bumped_branch "release")}}}}rc{{{{else}}alpha{{{{/if}}}}' */
-    bumpPreReleaseLabel?: string | undefined
+    bumpPreReleaseLabel?: VersionPreReleaseLabel | (string & {}) | undefined
     /** Bump core schema component by index[=value] (e.g., --bump-core 0={{distance}} or --bump-core 0) */
     bumpCore?: string | readonly string[] | undefined
     /** Bump extra-core schema component by index[=value] (e.g., --bump-extra-core 0={{distance}} or --bump-extra-core 0) */

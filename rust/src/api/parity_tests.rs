@@ -215,6 +215,7 @@ fn names<T: Display>(values: &[T]) -> BTreeSet<String> {
 #[case::output_format(arg_ids::OUTPUT_FORMAT, names(OutputFormat::ALL))]
 #[case::check_format(arg_ids::FORMAT, names(CheckFormat::ALL))]
 #[case::pre_release_label(arg_ids::PRE_RELEASE_LABEL, names(PreReleaseLabel::ALL))]
+#[case::bump_pre_release_label(arg_ids::BUMP_PRE_RELEASE_LABEL, names(PreReleaseLabel::ALL))]
 #[case::post_mode(arg_ids::POST_MODE, names(PostMode::ALL))]
 #[case::schema(arg_ids::SCHEMA, names(Schema::ALL))]
 fn test_enum_lists_every_value_the_cli_accepts(
@@ -242,6 +243,7 @@ fn test_every_restricted_cli_flag_has_an_enum() {
         arg_ids::OUTPUT_FORMAT,
         arg_ids::FORMAT,
         arg_ids::PRE_RELEASE_LABEL,
+        arg_ids::BUMP_PRE_RELEASE_LABEL,
         arg_ids::POST_MODE,
         arg_ids::SCHEMA,
     ];
@@ -256,6 +258,195 @@ fn test_every_restricted_cli_flag_has_an_enum() {
     assert_eq!(
         restricted, covered,
         "a CLI flag with fixed values needs a Rust enum, like Python and TS literal types"
+    );
+}
+
+trait EnumTyped {
+    const ENUM_TYPED: bool = false;
+}
+
+impl EnumTyped for bool {}
+impl EnumTyped for u32 {}
+impl EnumTyped for i64 {}
+impl EnumTyped for String {}
+impl EnumTyped for Vec<String> {}
+
+impl<T: EnumTyped> EnumTyped for Option<T> {
+    const ENUM_TYPED: bool = T::ENUM_TYPED;
+}
+
+impl<T: EnumTyped> EnumTyped for Templated<T> {
+    const ENUM_TYPED: bool = T::ENUM_TYPED;
+}
+
+macro_rules! enum_typed {
+    ($($name:ty),+) => {
+        $(impl EnumTyped for $name {
+            const ENUM_TYPED: bool = true;
+        })+
+    };
+}
+
+enum_typed!(
+    Source,
+    InputFormat,
+    OutputFormat,
+    CheckFormat,
+    PreReleaseLabel,
+    PostMode,
+    Schema
+);
+
+fn is_enum_typed<T: EnumTyped>(_: &T) -> bool {
+    T::ENUM_TYPED
+}
+
+/// No `..` in the destructuring, so a new options field fails to compile until it is listed here
+macro_rules! enum_field_ids {
+    ($options:expr, $options_type:ident { $($field:ident),+ $(,)? }) => {{
+        let $options_type { $($field),+ } = $options;
+        [$((stringify!($field), is_enum_typed(&$field))),+]
+            .into_iter()
+            .filter_map(|(id, typed)| typed.then(|| id.to_string()))
+            .collect::<BTreeSet<String>>()
+    }};
+}
+
+fn version_enum_fields() -> BTreeSet<String> {
+    enum_field_ids!(
+        VersionOptions::default(),
+        VersionOptions {
+            source,
+            stdin,
+            input_format,
+            repo_path,
+            config_file,
+            verbose,
+            output_format,
+            output_template,
+            output_prefix,
+            schema,
+            schema_ron,
+            tag_version,
+            fallback_tag_version,
+            distance,
+            dirty,
+            no_dirty,
+            clean,
+            bumped_branch,
+            bumped_commit_hash,
+            bumped_timestamp,
+            major,
+            minor,
+            patch,
+            epoch,
+            post,
+            dev,
+            pre_release_label,
+            pre_release_num,
+            custom,
+            core,
+            extra_core,
+            build,
+            bump_major,
+            bump_minor,
+            bump_patch,
+            bump_post,
+            bump_dev,
+            bump_pre_release_num,
+            bump_epoch,
+            bump_pre_release_label,
+            bump_core,
+            bump_extra_core,
+            bump_build,
+            bump_context,
+            no_bump_context,
+        }
+    )
+}
+
+fn flow_enum_fields() -> BTreeSet<String> {
+    enum_field_ids!(
+        FlowOptions::default(),
+        FlowOptions {
+            repo_path,
+            source,
+            stdin,
+            config_file,
+            verbose,
+            input_format,
+            output_format,
+            output_template,
+            output_prefix,
+            pre_release_label,
+            pre_release_num,
+            post_mode,
+            branch_rules,
+            tag_version,
+            fallback_tag_version,
+            distance,
+            dirty,
+            no_dirty,
+            clean,
+            bumped_branch,
+            bumped_commit_hash,
+            bumped_timestamp,
+            major,
+            minor,
+            patch,
+            epoch,
+            post,
+            hash_branch_len,
+            schema,
+            schema_ron,
+        }
+    )
+}
+
+fn check_enum_fields() -> BTreeSet<String> {
+    enum_field_ids!(
+        CheckOptions::default(),
+        CheckOptions {
+            format,
+            config_file,
+            verbose,
+        }
+    )
+}
+
+fn render_enum_fields() -> BTreeSet<String> {
+    enum_field_ids!(
+        RenderOptions::default(),
+        RenderOptions {
+            input_format,
+            output_format,
+            output_template,
+            output_prefix,
+            config_file,
+            verbose,
+        }
+    )
+}
+
+#[rstest]
+#[case::version(commands::VERSION, version_enum_fields())]
+#[case::flow(commands::FLOW, flow_enum_fields())]
+#[case::check(commands::CHECK, check_enum_fields())]
+#[case::render(commands::RENDER, render_enum_fields())]
+fn test_enum_fields_match_cli_flags_with_allowed_values(
+    #[case] name: &str,
+    #[case] enum_fields: BTreeSet<String>,
+) {
+    let restricted: BTreeSet<String> = command(name)
+        .args
+        .into_iter()
+        .filter(|a| a.allowed_values.is_some())
+        .map(|a| a.id)
+        .collect();
+    assert_eq!(
+        enum_fields, restricted,
+        "{name}: an enum-typed Rust field needs allowed_values in describe-args (see \
+         validated_values) so the Python and TS wrappers get a literal type, and vice versa"
     );
 }
 

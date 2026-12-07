@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from zerv import render
+from zerv import ZervError, render
 
 
 @pytest.mark.parametrize(
@@ -50,3 +50,8 @@ def test_render_format_conversion(version, output_format, expected):
     """Test format conversion between SemVer and PEP440."""
     result = render(version, output_format=output_format)
     assert result == expected
+
+
+def test_render_version_starting_with_dash_is_positional():
+    with pytest.raises(ZervError, match=r"-1\.2\.3"):
+        render("-1.2.3")

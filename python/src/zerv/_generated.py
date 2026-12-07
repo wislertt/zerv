@@ -146,7 +146,7 @@ class VersionOptions(TypedDict, total=False):
     bump_dev: int | str | bool
     bump_pre_release_num: int | str | bool
     bump_epoch: int | str | bool
-    bump_pre_release_label: str
+    bump_pre_release_label: VersionPreReleaseLabel | str
     bump_core: str | Sequence[str]
     bump_extra_core: str | Sequence[str]
     bump_build: str | Sequence[str]
@@ -337,7 +337,7 @@ def version(
     bump_dev: int | str | bool | None = None,
     bump_pre_release_num: int | str | bool | None = None,
     bump_epoch: int | str | bool | None = None,
-    bump_pre_release_label: str | None = None,
+    bump_pre_release_label: VersionPreReleaseLabel | str | None = None,
     bump_core: str | Sequence[str] | None = None,
     bump_extra_core: str | Sequence[str] | None = None,
     bump_build: str | Sequence[str] | None = None,

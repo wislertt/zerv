@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { render, type RenderOptions, renderSync } from "zerv-version"
+import { render, type RenderOptions, renderSync, ZervError } from "zerv-version"
 
 import { forms, label } from "./helpers.ts"
 
@@ -50,5 +50,13 @@ for (const [form, call] of forms(render, renderSync)) {
                 assert.equal(await call(version, { outputFormat }), expected)
             })
         }
+
+        test("a version starting with a dash is positional", async () => {
+            await assert.rejects(call("-1.2.3", {}), (error: unknown) => {
+                assert.ok(error instanceof ZervError, `expected ZervError, got ${String(error)}`)
+                assert.match(error.message, /-1\.2\.3/)
+                return true
+            })
+        })
     })
 }
