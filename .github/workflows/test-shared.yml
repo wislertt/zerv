@@ -70,7 +70,7 @@ jobs:
                           # Compare failed (unknown range, force-push, ...) - run rather than skip.
                           echo "compare failed for $RANGE - running harnesses"
                           LOCK=true
-                      elif grep -qE '^\.github/workflows/(shared-lock|shared-unlock|test-shared-lock|test-shared-lock-contract|test-shared)\.yml$' <<< "$FILES"; then
+                      elif grep -qE '^\.github/workflows/(shared-lock|shared-unlock|shared-aggregate-lock-results|test-shared-lock|test-shared-lock-contract|test-shared)\.yml$' <<< "$FILES"; then
                           LOCK=true
                       fi
                       echo "changed files matching gate: $(echo "$FILES" | grep -E '^\.github/workflows/' || echo none)"

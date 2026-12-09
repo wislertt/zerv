@@ -16,6 +16,9 @@ run-name: ${{ inputs.subject && format('test-shared-lock {0}', inputs.subject) |
 #                      the seeded lock is still held. Regression for a production
 #                      caller: #297 made own locks dead-wait/fail. Cross-actor
 #                      own locks still wait (github/lock refuses cross-actor re-lock).
+#                      Also asserts the uploaded lock result through
+#                      shared-aggregate-lock-results (key, full_key, status, owner):
+#                      callers gate deploys on those keys.
 #   t6 other-actor:    created_by != triggering actor, same reason owner -> fails fast
 #                      (github/lock enforces created_by on the lock step even when the
 #                      reason owner matches; callers must not rely on reason alone)
@@ -625,11 +628,20 @@ jobs:
             key_owner: t5-owner
             job_name: t5-unlock
 
+    t5-aggregate:
+        permissions:
+            contents: read
+        needs: t5-lock
+        if: ${{ always() && inputs.subject == '' }}
+        uses: $/.github/workflows/shared-aggregate-lock-results.yml
+        with:
+            artifact_pattern: lock-result-slock-t5
+
     t5-assert:
         name: t5-assert
         permissions:
             contents: write # create and delete the lock branches of the tests
-        needs: [t5-lock, t5-unlock]
+        needs: [t5-lock, t5-unlock, t5-aggregate]
         if: ${{ always() && inputs.subject == '' }}
         runs-on: ubuntu-latest
         timeout-minutes: 10
@@ -651,11 +663,24 @@ jobs:
                       echo "::error::t5 unlock after self-heal expected success, got: ${NEEDS_T5_UNLOCK_RESULT}"
                       FAILED=1
                   fi
+                  # callers gate their deploy jobs on the aggregated keys, and a wrong key skips the deploy, which is green
+                  if [ "${T5_SUCCESSFUL_LOCK_KEYS}" != '["slock-t5"]' ]; then
+                      echo "::error::t5 expected successful_lock_keys [\"slock-t5\"], got: '${T5_SUCCESSFUL_LOCK_KEYS}'"
+                      FAILED=1
+                  fi
+                  RESULT=$(jq -c '."slock-t5" // {}' <<< "${T5_LOCK_RESULTS_RAW:-null}")
+                  WANT='{"key":"slock-t5","full_key":"hotfix/slock-t5","status":"success","owner":"t5-owner"}'
+                  if [ "$(jq -cS . <<< "$RESULT")" != "$(jq -cS . <<< "$WANT")" ]; then
+                      echo "::error::t5 expected lock result $WANT, got: $RESULT"
+                      FAILED=1
+                  fi
                   exit $FAILED
               env:
                   NEEDS_T5_LOCK_RESULT: ${{ needs.t5-lock.result }}
                   NEEDS_T5_LOCK_LOCK_STATUS: ${{ needs.t5-lock.outputs.lock_status }}
                   NEEDS_T5_UNLOCK_RESULT: ${{ needs.t5-unlock.result }}
+                  T5_SUCCESSFUL_LOCK_KEYS: ${{ needs.t5-aggregate.outputs.successful_lock_keys }}
+                  T5_LOCK_RESULTS_RAW: ${{ needs.t5-aggregate.outputs.lock_results_raw }}
             - name: assert-lock-branch-gone
               run: |
                   if gh api "repos/${GITHUB_REPOSITORY}/contents/lock.json?ref=hotfix/slock-t5-branch-deploy-lock" > /dev/null 2>&1; then
