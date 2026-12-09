@@ -322,6 +322,9 @@ jobs:
               env:
                   STEPS_RECHECK_LOCK_OUTCOME: ${{ steps.recheck-lock.outcome }}
                   STEPS_LOCK_OUTCOME: ${{ steps.lock.outcome }}
+                  KEY_PREFIX: ${{ inputs.key_prefix }}
+                  INPUT_KEY: ${{ inputs.key }}
+                  KEY_OWNER: ${{ inputs.key_owner }}
               run: |
                   RECHECK_LOCK_OUTCOME="${STEPS_RECHECK_LOCK_OUTCOME}"
                   LOCK_OUTCOME="${STEPS_LOCK_OUTCOME}"
