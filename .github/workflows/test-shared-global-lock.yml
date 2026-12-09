@@ -102,13 +102,15 @@ jobs:
                   SUCCESSFUL=$(jq -c 'sort' <<< "${SUCCESSFUL_LOCK_KEYS:-[]}")
                   REPORTED=$(jq -c -n --argjson s "${SUCCESSFUL_LOCK_KEYS:-[]}" --argjson f "${FAILED_LOCK_KEYS:-[]}" '$s + $f | sort')
                   echo "expected=$EXPECTED successful=$SUCCESSFUL reported=$REPORTED lock=$NEEDS_LOCK_RESULT"
+                  # subset, not equality: the aggregate reads every lock-result-* artifact of the run, other harnesses included
+                  includes() { jq -e -n --argjson all "$1" --argjson want "$EXPECTED" '$want - $all == []' > /dev/null; }
                   FAILED=0
-                  if [ "$REPORTED" != "$EXPECTED" ]; then
-                      echo "::error::lock results must report exactly the requested keys: expected $EXPECTED, got $REPORTED"
+                  if ! includes "$REPORTED"; then
+                      echo "::error::lock results must report every requested key: expected $EXPECTED, got $REPORTED"
                       FAILED=1
                   fi
-                  if [ "$NEEDS_LOCK_RESULT" = "success" ] && [ "$SUCCESSFUL" != "$EXPECTED" ]; then
-                      echo "::error::every lock succeeded, so successful_lock_keys must be $EXPECTED, got $SUCCESSFUL"
+                  if [ "$NEEDS_LOCK_RESULT" = "success" ] && ! includes "$SUCCESSFUL"; then
+                      echo "::error::every lock succeeded, so successful_lock_keys must include $EXPECTED, got $SUCCESSFUL"
                       FAILED=1
                   fi
                   exit $FAILED
