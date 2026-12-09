@@ -326,6 +326,8 @@ jobs:
                   INPUT_KEY: ${{ inputs.key }}
                   KEY_OWNER: ${{ inputs.key_owner }}
               run: |
+                  # a variable missing from env must fail here, an empty key silently disables every caller
+                  set -u
                   RECHECK_LOCK_OUTCOME="${STEPS_RECHECK_LOCK_OUTCOME}"
                   LOCK_OUTCOME="${STEPS_LOCK_OUTCOME}"
 
