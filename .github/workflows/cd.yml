@@ -1,18 +1,15 @@
-# managed by bakefile; edit only the parts marked "editable"
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
 name: cd
 
 on:
-    # (editable) events
     push:
         branches:
             - main
     workflow_dispatch:
 
-# (editable) permissions
 permissions:
     contents: read
 
-# (editable) concurrency
 concurrency:
     group: cd-caller-${{ github.ref }}
     cancel-in-progress: false
@@ -52,12 +49,12 @@ jobs:
                   "${{ fromJson(needs.zerv-versioning.outputs.versions).v_major_minor }}"
                 ]
 
-    # (editable) more jobs below
+    # additional jobs
 
     # ====================================================
     # Checks
     # ====================================================
-    # (editable) more jobs below
+    # additional jobs
     test:
         permissions:
             contents: read
@@ -91,7 +88,7 @@ jobs:
     # ====================================================
     # Deployment with environment
     # ====================================================
-    # (editable) more jobs below
+    # additional jobs
     test-shared-global-lock:
         permissions:
             contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests
@@ -117,7 +114,7 @@ jobs:
     # ====================================================
     # Deployment without environment
     # ====================================================
-    # (editable) more jobs below
+    # additional jobs
     release-bin:
         permissions:
             contents: write # required by build-bin.yml: upload the binaries to the GitHub release

@@ -1,4 +1,4 @@
-# managed by bakefile; edit only the parts marked "editable"
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
 
 # Created from github/gitignore@34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303
 # Templates: Global/VisualStudioCode, Global/Windows, Global/macOS, Node, Python, Rust
@@ -527,7 +527,7 @@ rustc-ice-*.txt
 .scratch
 rust-project.json
 
-# (editable) more entries below
+# Your own entries go below
 .vscode/*
 *.profraw
 python/src/*.data/
