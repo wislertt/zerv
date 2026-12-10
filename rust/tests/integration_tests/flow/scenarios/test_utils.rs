@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::{
     fs,
     io,
+    thread,
 };
 
 use zerv::cli::flow::test_utils::SchemaTestCase;
@@ -332,56 +333,65 @@ pub fn test_flow_pipeline_with_fixture_and_schema_opt(
         ("pep440", pep440_expectation),
     ];
 
-    for (format_name, expectation) in test_cases {
-        let mut cmd_args = vec!["flow", "--output-format", format_name];
+    thread::scope(|scope| {
+        for (format_name, expectation) in test_cases {
+            scope.spawn(move || {
+                let mut cmd_args = vec!["flow", "--output-format", format_name];
 
-        // Set schema if provided
-        if let Some(schema_value) = schema {
-            cmd_args.push("--schema");
-            cmd_args.push(schema_value);
+                // Set schema if provided
+                if let Some(schema_value) = schema {
+                    cmd_args.push("--schema");
+                    cmd_args.push(schema_value);
+                }
+
+                let mut cmd = TestCommand::new();
+                cmd.args_from_str(cmd_args.join(" "));
+                cmd.current_dir(fixture_path);
+
+                let output = cmd.output().expect("Failed to execute flow command");
+                let schema_desc = match schema {
+                    Some(s) => format!(" and {} schema", s),
+                    None => String::new(),
+                };
+
+                assert!(
+                    output.status.success(),
+                    "Flow command should succeed with {} format{} at {}: {}",
+                    format_name,
+                    schema_desc,
+                    fixture_path,
+                    String::from_utf8_lossy(&output.stderr)
+                );
+
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                assert!(
+                    !stdout.is_empty(),
+                    "Flow pipeline should produce output for {} format{}",
+                    format_name,
+                    schema_desc
+                );
+
+                assert_version_expectation(expectation, stdout.trim());
+            });
         }
-
-        let mut cmd = TestCommand::new();
-        cmd.args_from_str(cmd_args.join(" "));
-        cmd.current_dir(fixture_path);
-
-        let output = cmd.output().expect("Failed to execute flow command");
-        let schema_desc = match schema {
-            Some(s) => format!(" and {} schema", s),
-            None => String::new(),
-        };
-
-        assert!(
-            output.status.success(),
-            "Flow command should succeed with {} format{} at {}: {}",
-            format_name,
-            schema_desc,
-            fixture_path,
-            String::from_utf8_lossy(&output.stderr)
-        );
-
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(
-            !stdout.is_empty(),
-            "Flow pipeline should produce output for {} format{}",
-            format_name,
-            schema_desc
-        );
-
-        assert_version_expectation(expectation, stdout.trim());
-    }
+    });
 }
 
 pub fn test_flow_pipeline_with_schema_test_cases(
     fixture_path: &str,
     schema_test_cases: Vec<SchemaTestCase>,
 ) {
-    for test_case in schema_test_cases {
-        test_flow_pipeline_with_fixture_and_schema(
-            fixture_path,
-            test_case.name,
-            &test_case.semver_expectation,
-            &test_case.pep440_expectation,
-        );
-    }
+    // Each case only reads the repo, so the cases can run at once to shorten the scenario tests
+    thread::scope(|scope| {
+        for test_case in &schema_test_cases {
+            scope.spawn(move || {
+                test_flow_pipeline_with_fixture_and_schema(
+                    fixture_path,
+                    test_case.name,
+                    &test_case.semver_expectation,
+                    &test_case.pep440_expectation,
+                );
+            });
+        }
+    });
 }
