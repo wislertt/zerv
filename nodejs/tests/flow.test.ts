@@ -44,7 +44,7 @@ const ALL_ARGS: FlowOptions[] = [
 ]
 
 for (const [form, call] of forms(flow, flowSync)) {
-    describe(`flow (${form})`, () => {
+    describe(`flow (${form})`, { concurrency: true }, () => {
         for (const options of ALL_ARGS) {
             test(`all args ${label(options)}`, async () => {
                 assert.ok(await call(options))

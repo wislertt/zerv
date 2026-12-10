@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::path::Path;
 
 use super::args::VersionArgs;
@@ -8,18 +9,37 @@ use crate::pipeline::vcs_data_to_zerv_vars;
 use crate::vcs::VcsData;
 use crate::version::VersionObject;
 
+/// Holds the git data read by the first pipeline run, for later runs over the same input.
+/// Only share one across runs whose `args.input` is identical.
+#[derive(Default)]
+pub struct VcsDataCache(OnceCell<VcsData>);
+
 /// Process git source and return a ZervDraft object
 pub fn process_git_source(work_dir: &Path, args: &VersionArgs) -> Result<ZervDraft, ZervError> {
-    // Get git VCS data
-    // If directory was specified via -C, only look in that directory (depth 0)
-    // If no directory specified, allow unlimited depth search
-    let max_depth = if args.input.directory.is_some() {
-        Some(0)
-    } else {
-        None
+    process_git_source_with_cache(work_dir, args, &VcsDataCache::default())
+}
+
+/// Process git source, reading git only if `cache` is still empty
+pub fn process_git_source_with_cache(
+    work_dir: &Path,
+    args: &VersionArgs,
+    cache: &VcsDataCache,
+) -> Result<ZervDraft, ZervError> {
+    let mut vcs_data = match cache.0.get() {
+        Some(vcs_data) => vcs_data.clone(),
+        None => {
+            // If directory was specified via -C, only look in that directory (depth 0)
+            // If no directory specified, allow unlimited depth search
+            let max_depth = if args.input.directory.is_some() {
+                Some(0)
+            } else {
+                None
+            };
+            let vcs_data = crate::vcs::detect_vcs_with_limit(work_dir, max_depth)?
+                .get_vcs_data(&args.input.input_format)?;
+            cache.0.get_or_init(|| vcs_data).clone()
+        }
     };
-    let mut vcs_data = crate::vcs::detect_vcs_with_limit(work_dir, max_depth)?
-        .get_vcs_data(&args.input.input_format)?;
 
     if vcs_data.tag_version.is_none() {
         vcs_data.tag_version = Some(resolve_untagged_base(&vcs_data, &args.overrides.common)?);

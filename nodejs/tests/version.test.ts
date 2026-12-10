@@ -86,7 +86,7 @@ const DOC_ZERV_INPUT = `(
 )`
 
 for (const [form, call] of forms(version, versionSync)) {
-    describe(`version (${form})`, () => {
+    describe(`version (${form})`, { concurrency: true }, () => {
         for (const options of ALL_ARGS) {
             test(`all args ${label(options)}`, async () => {
                 assert.ok(await call(options))

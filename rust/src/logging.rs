@@ -58,15 +58,23 @@ where
 
 fn log_filter(verbose: bool) -> EnvFilter {
     let config = crate::config::ZervRuntimeConfig::load().unwrap_or_default();
-    if config.should_force_rust_log_off() {
+    EnvFilter::new(filter_directive(
+        verbose,
+        config.should_force_rust_log_off(),
+        std::env::var(EnvVars::RUST_LOG).ok(),
+    ))
+}
+
+fn filter_directive(verbose: bool, force_off: bool, rust_log: Option<String>) -> String {
+    if force_off {
         // ZERV_FORCE_RUST_LOG_OFF is set to true/1 - force logging off for CI
-        EnvFilter::new("off")
-    } else if let Ok(rust_log) = std::env::var(EnvVars::RUST_LOG) {
-        EnvFilter::new(rust_log)
+        "off".to_string()
+    } else if let Some(rust_log) = rust_log {
+        rust_log
     } else if verbose {
-        EnvFilter::new("zerv=debug")
+        "zerv=debug".to_string()
     } else {
-        EnvFilter::new("error")
+        "error".to_string()
     }
 }
 
@@ -79,6 +87,7 @@ mod tests {
     };
 
     use rstest::rstest;
+    use serial_test::serial;
     use tracing::{
         Event,
         Subscriber,
@@ -127,6 +136,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_init_logging_does_not_panic() {
         let result = std::panic::catch_unwind(|| {
             init_logging(false);
@@ -135,9 +145,11 @@ mod tests {
             result.is_ok(),
             "init_logging should not panic with verbose=false"
         );
+        assert_eq!(filter_directive(false, false, None), "error");
     }
 
     #[test]
+    #[serial]
     fn test_init_logging_with_verbose_flag() {
         let result = std::panic::catch_unwind(|| {
             init_logging(true);
@@ -146,9 +158,11 @@ mod tests {
             result.is_ok(),
             "init_logging should not panic with verbose=true"
         );
+        assert_eq!(filter_directive(true, false, None), "zerv=debug");
     }
 
     #[test]
+    #[serial]
     fn test_init_logging_with_rust_log_env() {
         unsafe {
             std::env::set_var(EnvVars::RUST_LOG, "debug");
@@ -166,6 +180,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_init_logging_with_force_rust_log_off() {
         unsafe {
             std::env::set_var(EnvVars::ZERV_FORCE_RUST_LOG_OFF, "true");

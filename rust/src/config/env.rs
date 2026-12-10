@@ -62,24 +62,19 @@ pub struct ZervRuntimeConfig {
 
 impl ZervRuntimeConfig {
     pub fn load() -> Result<Self, Box<dyn std::error::Error>> {
-        let test_native_git = Self::parse_bool_env(EnvVars::ZERV_TEST_NATIVE_GIT, false)?;
-        let test_docker = Self::parse_bool_env(EnvVars::ZERV_TEST_DOCKER, true)?;
-        let force_rust_log_off = Self::parse_bool_env(EnvVars::ZERV_FORCE_RUST_LOG_OFF, false)?;
-
-        Ok(ZervRuntimeConfig {
-            test_native_git,
-            test_docker,
-            force_rust_log_off,
-        })
+        Ok(Self::from_lookup(|name| env::var(name).ok()))
     }
 
-    pub fn parse_bool_env(
-        var_name: &str,
-        default: bool,
-    ) -> Result<bool, Box<dyn std::error::Error>> {
-        match env::var(var_name) {
-            Ok(val) => Ok(val == "true" || val == "1"),
-            Err(_) => Ok(default),
+    /// Build the config from `lookup`, which returns a variable's value or `None` when unset.
+    fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Self {
+        let parse = |name: &str, default: bool| match lookup(name) {
+            Some(val) => val == "true" || val == "1",
+            None => default,
+        };
+        ZervRuntimeConfig {
+            test_native_git: parse(EnvVars::ZERV_TEST_NATIVE_GIT, false),
+            test_docker: parse(EnvVars::ZERV_TEST_DOCKER, true),
+            force_rust_log_off: parse(EnvVars::ZERV_FORCE_RUST_LOG_OFF, false),
         }
     }
 
@@ -98,158 +93,66 @@ impl ZervRuntimeConfig {
 
 #[cfg(test)]
 mod tests {
-    use std::env;
-
-    use serial_test::serial;
-
     use super::*;
 
-    struct EnvGuard {
-        vars: Vec<(String, Option<String>)>,
-    }
-
-    impl EnvGuard {
-        fn new(var_names: &[&str]) -> Self {
-            let vars = var_names
-                .iter()
-                .map(|&name| (name.to_string(), env::var(name).ok()))
-                .collect();
-            Self { vars }
-        }
-    }
-
-    impl Drop for EnvGuard {
-        fn drop(&mut self) {
-            for (name, value) in &self.vars {
-                unsafe {
-                    match value {
-                        Some(val) => env::set_var(name, val),
-                        None => env::remove_var(name),
-                    }
-                }
-            }
-        }
+    fn config_from(vars: &[(&str, &str)]) -> ZervRuntimeConfig {
+        ZervRuntimeConfig::from_lookup(|name| {
+            vars.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, val)| val.to_string())
+        })
     }
 
     #[test]
-    #[serial]
     fn test_default_config() {
-        let _guard = EnvGuard::new(&[
-            EnvVars::ZERV_TEST_NATIVE_GIT,
-            EnvVars::ZERV_TEST_DOCKER,
-            EnvVars::ZERV_FORCE_RUST_LOG_OFF,
-        ]);
-        unsafe {
-            env::remove_var(EnvVars::ZERV_TEST_NATIVE_GIT);
-            env::remove_var(EnvVars::ZERV_TEST_DOCKER);
-            env::remove_var(EnvVars::ZERV_FORCE_RUST_LOG_OFF);
-        }
-
-        let config = ZervRuntimeConfig::load().expect("Failed to load default config");
+        let config = config_from(&[]);
         assert!(!config.should_use_native_git());
         assert!(config.should_run_docker_tests());
         assert!(!config.should_force_rust_log_off());
     }
 
     #[test]
-    #[serial]
     fn test_native_git_env_var() {
-        let _guard = EnvGuard::new(&[
-            EnvVars::ZERV_TEST_NATIVE_GIT,
-            EnvVars::ZERV_TEST_DOCKER,
-            EnvVars::ZERV_FORCE_RUST_LOG_OFF,
-        ]);
-        unsafe {
-            env::remove_var(EnvVars::ZERV_TEST_DOCKER);
-            env::remove_var(EnvVars::ZERV_FORCE_RUST_LOG_OFF);
-            env::set_var(EnvVars::ZERV_TEST_NATIVE_GIT, "true");
-        }
-
-        let config =
-            ZervRuntimeConfig::load().expect("Failed to load config with native git enabled");
+        let config = config_from(&[(EnvVars::ZERV_TEST_NATIVE_GIT, "true")]);
         assert!(config.should_use_native_git());
         assert!(config.should_run_docker_tests());
         assert!(!config.should_force_rust_log_off());
     }
 
     #[test]
-    #[serial]
     fn test_docker_tests_env_var() {
-        let _guard = EnvGuard::new(&[
-            EnvVars::ZERV_TEST_NATIVE_GIT,
-            EnvVars::ZERV_TEST_DOCKER,
-            EnvVars::ZERV_FORCE_RUST_LOG_OFF,
-        ]);
-        unsafe {
-            env::remove_var(EnvVars::ZERV_TEST_NATIVE_GIT);
-            env::remove_var(EnvVars::ZERV_FORCE_RUST_LOG_OFF);
-            env::set_var(EnvVars::ZERV_TEST_DOCKER, "true");
-        }
-
-        let config =
-            ZervRuntimeConfig::load().expect("Failed to load config with docker tests enabled");
+        let config = config_from(&[(EnvVars::ZERV_TEST_DOCKER, "true")]);
         assert!(!config.should_use_native_git());
         assert!(config.should_run_docker_tests());
         assert!(!config.should_force_rust_log_off());
     }
 
     #[test]
-    #[serial]
     fn test_both_env_vars() {
-        let _guard = EnvGuard::new(&[
-            EnvVars::ZERV_TEST_NATIVE_GIT,
-            EnvVars::ZERV_TEST_DOCKER,
-            EnvVars::ZERV_FORCE_RUST_LOG_OFF,
+        let config = config_from(&[
+            (EnvVars::ZERV_TEST_NATIVE_GIT, "true"),
+            (EnvVars::ZERV_TEST_DOCKER, "true"),
         ]);
-        unsafe {
-            env::set_var(EnvVars::ZERV_TEST_NATIVE_GIT, "true");
-            env::set_var(EnvVars::ZERV_TEST_DOCKER, "true");
-            env::remove_var(EnvVars::ZERV_FORCE_RUST_LOG_OFF);
-        }
-
-        let config =
-            ZervRuntimeConfig::load().expect("Failed to load config with both env vars set");
         assert!(config.should_use_native_git());
         assert!(config.should_run_docker_tests());
         assert!(!config.should_force_rust_log_off());
     }
 
     #[test]
-    #[serial]
     fn test_false_values() {
-        let _guard = EnvGuard::new(&[
-            EnvVars::ZERV_TEST_NATIVE_GIT,
-            EnvVars::ZERV_TEST_DOCKER,
-            EnvVars::ZERV_FORCE_RUST_LOG_OFF,
+        let config = config_from(&[
+            (EnvVars::ZERV_TEST_NATIVE_GIT, "false"),
+            (EnvVars::ZERV_TEST_DOCKER, "false"),
+            (EnvVars::ZERV_FORCE_RUST_LOG_OFF, "false"),
         ]);
-        unsafe {
-            env::set_var(EnvVars::ZERV_TEST_NATIVE_GIT, "false");
-            env::set_var(EnvVars::ZERV_TEST_DOCKER, "false");
-            env::set_var(EnvVars::ZERV_FORCE_RUST_LOG_OFF, "false");
-        }
-
-        let config = ZervRuntimeConfig::load().expect("Failed to load config with false values");
         assert!(!config.should_use_native_git());
         assert!(!config.should_run_docker_tests());
         assert!(!config.should_force_rust_log_off());
     }
 
     #[test]
-    #[serial]
     fn test_force_rust_log_off_env_var() {
-        let _guard = EnvGuard::new(&[
-            EnvVars::ZERV_TEST_NATIVE_GIT,
-            EnvVars::ZERV_TEST_DOCKER,
-            EnvVars::ZERV_FORCE_RUST_LOG_OFF,
-        ]);
-        unsafe {
-            env::remove_var(EnvVars::ZERV_TEST_NATIVE_GIT);
-            env::remove_var(EnvVars::ZERV_TEST_DOCKER);
-            env::set_var(EnvVars::ZERV_FORCE_RUST_LOG_OFF, "true");
-        }
-
-        let config = ZervRuntimeConfig::load()
-            .expect("Failed to load config with force rust log off enabled");
+        let config = config_from(&[(EnvVars::ZERV_FORCE_RUST_LOG_OFF, "true")]);
         assert!(!config.should_use_native_git());
         assert!(config.should_run_docker_tests());
         assert!(config.should_force_rust_log_off());
