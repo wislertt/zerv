@@ -145,6 +145,7 @@ mod tests {
             result.is_ok(),
             "init_logging should not panic with verbose=false"
         );
+        assert_eq!(filter_directive(false, false, None), "error");
     }
 
     #[test]

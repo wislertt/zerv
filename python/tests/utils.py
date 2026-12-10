@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import sys
@@ -58,13 +57,13 @@ def symlink_zerv_to_venv_bin(zerv_bin: Path | None = None) -> Path:
     symlink_name = "zerv.exe" if sys.platform == "win32" else "zerv"
     symlink_path = venv_bin / symlink_name
 
-    # each xdist worker runs this, so build aside and swap in atomically
-    staging_path = symlink_path.with_name(f".{symlink_name}.{os.getpid()}")
+    if symlink_path.exists() or symlink_path.is_symlink():
+        symlink_path.unlink()
+
     try:
-        staging_path.symlink_to(zerv_bin)
+        symlink_path.symlink_to(zerv_bin)
     except OSError:
-        shutil.copy2(zerv_bin, staging_path)
-    os.replace(staging_path, symlink_path)
+        shutil.copy2(zerv_bin, symlink_path)
 
     return symlink_path
 
