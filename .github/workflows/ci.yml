@@ -1,16 +1,13 @@
-# managed by bakefile; edit only the parts marked "editable"
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
 name: ci
 
 on:
-    # (editable) events
     pull_request:
         types: [opened, synchronize, reopened]
 
-# (editable) permissions
 permissions:
     contents: read
 
-# (editable) concurrency
 concurrency:
     group: ci-caller-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: true
@@ -50,12 +47,12 @@ jobs:
         with:
             tags: '["${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}"]'
 
-    # (editable) more jobs below
+    # additional jobs
 
     # ====================================================
     # Checks
     # ====================================================
-    # (editable) more jobs below
+    # additional jobs
     test:
         permissions:
             contents: read
@@ -92,7 +89,7 @@ jobs:
     # ====================================================
     # Deployment with environment
     # ====================================================
-    # (editable) more jobs below
+    # additional jobs
     check-deploy-env-labels:
         permissions:
             contents: read
@@ -129,7 +126,7 @@ jobs:
     # ====================================================
     # Deployment without environment
     # ====================================================
-    # (editable) more jobs below
+    # additional jobs
     publish-test-pypi:
         permissions:
             contents: read

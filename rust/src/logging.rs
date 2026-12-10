@@ -1,3 +1,4 @@
+use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::{
     EnvFilter,
     fmt,
@@ -16,29 +17,40 @@ use crate::config::EnvVars;
 /// 2. --verbose flag - enables debug level
 /// 3. Default - error level only (Rust standard)
 pub fn init_logging(verbose: bool) {
-    let _result = subscriber_builder(verbose).try_init();
+    let _result = subscriber_builder(verbose, std::io::stderr).try_init();
 }
 
 /// Run `f` with zerv's stderr logging active for this thread only, as the
 /// library's `verbose` option. Unlike [`init_logging`], it leaves the global
 /// subscriber alone, so it never clashes with the caller's own `tracing` setup.
 pub fn with_scoped_logging<T>(verbose: bool, f: impl FnOnce() -> T) -> T {
+    with_scoped_logging_to(verbose, std::io::stderr, f)
+}
+
+fn with_scoped_logging_to<T, W>(verbose: bool, writer: W, f: impl FnOnce() -> T) -> T
+where
+    W: for<'w> MakeWriter<'w> + Send + Sync + 'static,
+{
     if !verbose {
         return f();
     }
-    tracing::subscriber::with_default(subscriber_builder(verbose).finish(), f)
+    tracing::subscriber::with_default(subscriber_builder(verbose, writer).finish(), f)
 }
 
-fn subscriber_builder(
+fn subscriber_builder<W>(
     verbose: bool,
+    writer: W,
 ) -> fmt::SubscriberBuilder<
     fmt::format::DefaultFields,
     fmt::format::Format<fmt::format::Compact>,
     EnvFilter,
-    fn() -> std::io::Stderr,
-> {
+    W,
+>
+where
+    W: for<'w> MakeWriter<'w> + Send + Sync + 'static,
+{
     fmt()
-        .with_writer(std::io::stderr as fn() -> std::io::Stderr)
+        .with_writer(writer)
         .with_env_filter(log_filter(verbose))
         .with_target(false)
         .compact()
@@ -98,7 +110,7 @@ mod tests {
         let caller = tracing_subscriber::registry().with(EventCounter(count.clone()));
 
         let returned = tracing::subscriber::with_default(caller, || {
-            let returned = with_scoped_logging(verbose, || {
+            let returned = with_scoped_logging_to(verbose, std::io::sink, || {
                 tracing::error!("inside scoped call");
                 7
             });
