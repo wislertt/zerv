@@ -8,7 +8,8 @@ use crate::cli::version::args::{
     OverridesConfig,
     VersionArgs,
 };
-use crate::cli::version::pipeline::run_version_pipeline;
+use crate::cli::version::git_pipeline::VcsDataCache;
+use crate::cli::version::pipeline::run_version_pipeline_with_cache;
 use crate::error::ZervError;
 use crate::utils::constants::post_modes;
 use crate::version::zerv::core::Zerv;
@@ -52,11 +53,15 @@ impl FlowArgs {
     }
 
     /// Get current zerv object "as-is" (no bumps)
-    pub fn get_current_zerv_object(&self, stdin_content: Option<&str>) -> Result<Zerv, ZervError> {
+    pub fn get_current_zerv_object(
+        &self,
+        stdin_content: Option<&str>,
+        vcs_cache: &VcsDataCache,
+    ) -> Result<Zerv, ZervError> {
         let version_args =
             self.create_version_args(BumpsConfig::default(), self.overrides.common.dirty);
 
-        let ron_output = run_version_pipeline(version_args, stdin_content)?;
+        let ron_output = run_version_pipeline_with_cache(version_args, stdin_content, vcs_cache)?;
         from_str(&ron_output)
             .map_err(|e| ZervError::InvalidFormat(format!("Failed to parse version output: {}", e)))
     }

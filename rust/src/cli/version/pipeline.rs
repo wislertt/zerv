@@ -1,13 +1,22 @@
 use std::env::current_dir;
 
 use super::args::VersionArgs;
+use super::git_pipeline::VcsDataCache;
 use crate::cli::utils::output_formatter::OutputFormatter;
 use crate::error::ZervError;
 use crate::utils::constants::sources;
 
 pub fn run_version_pipeline(
+    args: VersionArgs,
+    stdin_content: Option<&str>,
+) -> Result<String, ZervError> {
+    run_version_pipeline_with_cache(args, stdin_content, &VcsDataCache::default())
+}
+
+pub fn run_version_pipeline_with_cache(
     mut args: VersionArgs,
     stdin_content: Option<&str>,
+    vcs_cache: &VcsDataCache,
 ) -> Result<String, ZervError> {
     // 0. Early validation - fail fast on conflicting options
     args.validate(stdin_content)?;
@@ -20,7 +29,9 @@ pub fn run_version_pipeline(
 
     // 2. Get ZervDraft from source (no schema applied yet)
     let zerv_draft = match args.input.source.as_deref() {
-        Some(sources::GIT) => super::git_pipeline::process_git_source(&work_dir, &args)?,
+        Some(sources::GIT) => {
+            super::git_pipeline::process_git_source_with_cache(&work_dir, &args, vcs_cache)?
+        }
         Some(sources::STDIN) => {
             super::stdin_pipeline::process_cached_stdin_source(&args, stdin_content)?
         }

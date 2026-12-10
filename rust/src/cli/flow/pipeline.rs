@@ -2,7 +2,8 @@ use ron::from_str;
 
 use crate::cli::flow::args::FlowArgs;
 use crate::cli::utils::output_formatter::OutputFormatter;
-use crate::cli::version::pipeline::run_version_pipeline;
+use crate::cli::version::git_pipeline::VcsDataCache;
+use crate::cli::version::pipeline::run_version_pipeline_with_cache;
 use crate::error::ZervError;
 use crate::version::zerv::core::Zerv;
 
@@ -10,9 +11,11 @@ pub fn run_flow_pipeline(args: FlowArgs, stdin_content: Option<&str>) -> Result<
     tracing::debug!("Starting flow pipeline with args: {:?}", args);
 
     let mut args = args;
+    // Both runs read the same repo with the same input, so git is queried once
+    let vcs_cache = VcsDataCache::default();
 
     // Step 1: Get current state (no bumps)
-    let current_zerv = args.get_current_zerv_object(stdin_content)?;
+    let current_zerv = args.get_current_zerv_object(stdin_content, &vcs_cache)?;
 
     // Step 2: Validate and apply branch rules using current state
     args.validate(&current_zerv, stdin_content)?;
@@ -21,7 +24,7 @@ pub fn run_flow_pipeline(args: FlowArgs, stdin_content: Option<&str>) -> Result<
     let version_args = args.create_bumped_version_args(&current_zerv)?;
 
     // Step 4: Run version pipeline with stdin content
-    let ron_output = run_version_pipeline(version_args, stdin_content)?;
+    let ron_output = run_version_pipeline_with_cache(version_args, stdin_content, &vcs_cache)?;
 
     let zerv_object: Zerv = from_str(&ron_output)
         .map_err(|e| ZervError::InvalidFormat(format!("Failed to parse version output: {}", e)))?;
