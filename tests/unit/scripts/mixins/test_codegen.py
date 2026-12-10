@@ -5,7 +5,7 @@ from bake import context
 
 from scripts.codegen import PYTHON_MODULE, TS_MODULE
 from scripts.mixins.codegen import CodegenMixin
-from tests.unit.bakelib_next.conftest import Run
+from tests.unit.conftest import Run
 
 
 @pytest.fixture

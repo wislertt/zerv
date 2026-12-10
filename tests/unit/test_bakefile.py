@@ -7,7 +7,7 @@ from types import ModuleType
 import pytest
 from bake import context
 
-from tests.unit.bakelib_next.conftest import Run
+from tests.unit.conftest import Run
 
 ROOT = Path(__file__).resolve().parents[2]
 

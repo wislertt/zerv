@@ -1,11 +1,10 @@
 from functools import partial
 
+from bakelib import PythonSpace
 from bakelib.spaces.base import LintSteps
 
-from bakelib_next import PythonSpace
-
 # PythonSpace lints the package folder only; the bakefile tooling around it lives at the root
-ROOT_PYTHON_PATHS = "bakefile.py bakelib_next scripts tests"
+ROOT_PYTHON_PATHS = "bakefile.py scripts tests"
 
 
 class RootPythonLintMixin(PythonSpace):

@@ -44,8 +44,7 @@ from tests.utils import REPO_ROOT
         # Schema component override options (need index=value format)
         {"core": "0=1"},
         {"extra_core": "0=0"},
-        # build override requires stdin with actual content - skip
-        # Field-based bump options
+        # Field-based bump options (build override is skipped: it needs stdin content)
         {"bump_major": 1},
         {"bump_minor": 1},
         {"bump_patch": 1},

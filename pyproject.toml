@@ -7,7 +7,7 @@ classifiers = ["Private :: Do Not Upload"]
 
 [dependency-groups]
 dev = [
-  "bakefile>=0.0.101", # Skip lib extras to avoid circular dependency (lib includes zerv-version)
+  "bakefile>=0.0.103b1.post1", # Skip lib extras to avoid circular dependency (lib includes zerv-version)
   "deptry>=0.24.0",
   "filelock>=4.3.2", # bakefile[lib]
   "fonttools>=4.5.0",
@@ -26,8 +26,8 @@ dev = [
 ]
 
 [tool.deptry]
-known_first_party = ["bakelib_next", "gen_wordmark", "scripts", "zerv"]
-extend_exclude = ["bakefile.py", "bakelib_next", "python", "scripts/mixins"]
+known_first_party = ["gen_wordmark", "scripts", "zerv"]
+extend_exclude = ["bakefile.py", "python", "scripts/mixins"]
 
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]

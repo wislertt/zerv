@@ -27,11 +27,11 @@ zerv version --source git
 
 - **Create the first tag**, then push it with `git push origin v0.1.0`:
 
-  ```bash
-  git tag v0.1.0
-  zerv version --output-template "{{major}}.{{minor}}.{{patch}}"
-  # → 0.1.0
-  ```
+    ```bash
+    git tag v0.1.0
+    zerv version --output-template "{{major}}.{{minor}}.{{patch}}"
+    # → 0.1.0
+    ```
 
 - **Count from a starting version until the first tag exists**: with
   `--fallback-tag-version`, zerv uses the given version only when git finds no tag, and the
@@ -39,29 +39,29 @@ zerv version --source git
   come from git. It also works as `fallback_tag_version` in
   [`zerv.toml`](/concepts/config-file).
 
-  ```bash
-  # a repo with three commits and no tag
-  zerv version --fallback-tag-version 0.0.0 --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
-  # → 0.0.0+3
-  ```
+    ```bash
+    # a repo with three commits and no tag
+    zerv version --fallback-tag-version 0.0.0 --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
+    # → 0.0.0+3
+    ```
 
 - **Seed the base version explicitly** when tagging is not yours to do. Like the fallback,
   distance counts every commit reachable from `HEAD`:
 
-  ```bash
-  zerv version --tag-version "v0.1.0" --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
-  # → 0.1.0+3
-  ```
+    ```bash
+    zerv version --tag-version "v0.1.0" --output-template "{{major}}.{{minor}}.{{patch}}+{{distance}}"
+    # → 0.1.0+3
+    ```
 
 - **In CI, check out with full history**: a shallow clone (`fetch-depth: 1`) can cut the tags
   off. zerv's [reusable workflow](/cicd/github-actions) uses `fetch-depth: 0` for exactly
   this reason. In a shallow clone the error says so, and `--fallback-tag-version` refuses to
   count over the cut-off history:
 
-  ```bash
-  zerv version --fallback-tag-version 0.0.0
-  # Error: Shallow repository: no version tag is reachable from HEAD, ... fetch-depth: 0 ...
-  ```
+    ```bash
+    zerv version --fallback-tag-version 0.0.0
+    # Error: Shallow repository: no version tag is reachable from HEAD, ... fetch-depth: 0 ...
+    ```
 
 {/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_create_first_tag */}
 {/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_no_tags_fallback_tag_version */}

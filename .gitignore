@@ -543,6 +543,3 @@ coverage/
 
 # mintlify dev server
 docs/.last-update
-
-# bakelib_next mirrors bakelib.spaces.lib
-!bakelib_next/spaces/lib/

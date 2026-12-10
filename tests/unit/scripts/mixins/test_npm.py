@@ -4,7 +4,7 @@ import pytest
 from bake import bake_settings, context
 
 from scripts.mixins.npm import NpmMixin, _normalize_lcov
-from tests.unit.bakelib_next.conftest import Run
+from tests.unit.conftest import Run
 
 
 class _Bakebook(NpmMixin):

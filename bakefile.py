@@ -1,13 +1,15 @@
 from bakelib import (
     BaseLibSpace,
+    BunSpace,
     MintlifySpace,
     PreCommitSpace,
+    PythonSpace,
     RenovateSpace,
+    RustSpace,
     SecurityGitHubActionsSpace,
     ZervFlowGitHubActionsSpace,
 )
 
-from bakelib_next import BunSpace, PythonSpace, RustSpace
 from scripts.mixins import (
     CodegenMixin,
     CrateMixin,

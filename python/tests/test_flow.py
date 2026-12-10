@@ -24,8 +24,7 @@ from tests.utils import REPO_ROOT, git_repo_without_tags
         {"pre_release_label": "alpha"},
         {"pre_release_num": 1},
         {"post_mode": "tag"},
-        # VCS override options
-        # branch_rules needs JSON array - skip
+        # VCS override options (branch_rules needs a JSON array, so it is skipped)
         {"tag_version": "v1.0.0"},
         {"distance": 5},
         {"dirty": True},
