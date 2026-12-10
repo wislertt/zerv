@@ -32,8 +32,8 @@ hash = "sha256:77e096e5eb29146a6d01da24a402bfb2aa60a19a777665e7190207ffdaeef663"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
-hash = "sha256:6ec910b9eae84e427fbdd744d2b7844350e75afef18931889545ce2218020efb"
-editable.repo = ".vscode/*\n*.profraw\npython/src/*.data/\n\n# macOS debug symbol directories\n*.dSYM/\n\n.playwright-mcp\n.superpowers/\n\n# tarpaulin coverage output\ncoverage/\n\n# mintlify dev server\ndocs/.last-update\n\n# bakelib_next mirrors bakelib.spaces.lib\n!bakelib_next/spaces/lib/\n"
+hash = "sha256:d43468b2e9f5a4115737a0ffa863069343483963edb317c7d45d701dc352523e"
+editable.repo = ".vscode/*\n*.profraw\npython/src/*.data/\n\n# macOS debug symbol directories\n*.dSYM/\n\n.playwright-mcp\n.superpowers/\n\n# tarpaulin coverage output\ncoverage/\n\n# mintlify dev server\ndocs/.last-update\n"
 
 [managed-content.".pre-commit-config.yaml"]
 template = "bakelib.spaces.git_hooks:pre-commit-config.yaml"

@@ -1,8 +1,7 @@
 import typer
 from bake import console
+from bakelib import RustSpace
 from bakelib.spaces.base import LintStep, LintSteps
-
-from bakelib_next import RustSpace
 
 # what crates.io gets: rust/Cargo.toml's `include` plus the files cargo itself adds
 CRATE_FILES = frozenset(

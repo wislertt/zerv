@@ -7,12 +7,10 @@ from typing import Annotated, Any
 
 import typer
 from bake import Context, command, console
-from bakelib import BaseLibSpace, params
-
-from bakelib_next import BunSpace, PythonSpace, RustSpace
-from bakelib_next.spaces.lib.publisher import echo_would_remove
-from bakelib_next.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
-from bakelib_next.spaces.rust.crates import CratesPublisher
+from bakelib import BaseLibSpace, BunSpace, PythonSpace, RustSpace, params
+from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
+from bakelib.spaces.rust.crates import CratesPublisher
+from bakelib.utils.dry_run import echo_would_remove
 
 DIST = "dist"
 SYMLINK_ZERV_TO_VENV_BIN = (

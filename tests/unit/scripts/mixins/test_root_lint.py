@@ -4,7 +4,7 @@ import pytest
 from bake import context
 
 from scripts.mixins.root_lint import ROOT_PYTHON_PATHS, RootPythonLintMixin
-from tests.unit.bakelib_next.conftest import Run
+from tests.unit.conftest import Run
 
 
 class _Bakebook(RootPythonLintMixin):
@@ -39,4 +39,4 @@ class TestRootPythonLint:
         with context(chdir=repo, dry_run=True):
             _Bakebook().lint(slow=1, include=["ruff-*", "ty"])
 
-        assert {run.cwd for run in runs if run.cmd.startswith("uv run")} == {"python"}
+        assert {run.cwd for run in runs if run.cmd.startswith("uv ")} == {"python"}

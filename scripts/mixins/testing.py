@@ -2,9 +2,8 @@ from typing import Annotated
 
 import typer
 from bake import command
-from bakelib import params
+from bakelib import PythonSpace, RustSpace, params
 
-from bakelib_next import PythonSpace, RustSpace
 from scripts.mixins.npm import NpmMixin
 
 ROOT_TESTS = "tests"

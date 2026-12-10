@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 from bake import Context, context
+from bakelib import BunSpace
 
-from bakelib_next import BunSpace
 from scripts.mixins.wheel import WheelMixin
-from tests.unit.bakelib_next.conftest import Run
+from tests.unit.conftest import Run
 
 _MANIFESTS = {
     "rust/Cargo.toml": '[package]\nname = "zerv"\nversion = "1.2.3"\n',
