@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -10,16 +11,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def find_zerv_bin_from_target() -> Path:
-    """Find the zerv binary in target/release or target/debug."""
+    """Find the newest zerv binary in target/release or target/debug."""
 
     binary_name = "zerv.exe" if sys.platform == "win32" else "zerv"
 
-    for path in [
-        REPO_ROOT / "target" / "release" / binary_name,
-        REPO_ROOT / "target" / "debug" / binary_name,
-    ]:
-        if path.exists() and path.is_file():
-            return path
+    candidates = [
+        path
+        for path in (
+            REPO_ROOT / "target" / "release" / binary_name,
+            REPO_ROOT / "target" / "debug" / binary_name,
+        )
+        if path.is_file()
+    ]
+    if candidates:
+        # maturin develop builds debug, so a leftover release build must not shadow it
+        return max(candidates, key=lambda path: path.stat().st_mtime)
 
     raise FileNotFoundError(
         f"Could not find zerv binary (searched for '{binary_name}'). Searched in: "
@@ -52,13 +58,13 @@ def symlink_zerv_to_venv_bin(zerv_bin: Path | None = None) -> Path:
     symlink_name = "zerv.exe" if sys.platform == "win32" else "zerv"
     symlink_path = venv_bin / symlink_name
 
-    if symlink_path.exists() or symlink_path.is_symlink():
-        symlink_path.unlink()
-
+    # each xdist worker runs this, so build aside and swap in atomically
+    staging_path = symlink_path.with_name(f".{symlink_name}.{os.getpid()}")
     try:
-        symlink_path.symlink_to(zerv_bin)
+        staging_path.symlink_to(zerv_bin)
     except OSError:
-        shutil.copy2(zerv_bin, symlink_path)
+        shutil.copy2(zerv_bin, staging_path)
+    os.replace(staging_path, symlink_path)
 
     return symlink_path
 

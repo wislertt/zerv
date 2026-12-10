@@ -69,7 +69,9 @@ class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
         # the package tests' conftest links the freshly built binary into the venv
         if build:
             self._python_run("maturin develop")
-        self._test(tests_paths="tests", coverage_path="src/zerv", durations=durations)
+        self._test(
+            tests_paths="tests", coverage_path="src/zerv", durations=durations, parallel=True
+        )
         root_tests = f"uv run pytest {ROOT_TESTS}"
         if durations is not None:
             root_tests += f" --durations={durations}"
