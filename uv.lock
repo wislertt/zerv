@@ -43,7 +43,7 @@ wheels = [
 
 [[package]]
 name = "bakefile"
-version = "0.0.103b1.post1"
+version = "0.0.103b1.post4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beautysh" },
@@ -58,9 +58,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "uv" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/88/02/fb193843072234e2b64ecbc854dd8656ad0c361ab2fe28681f8a4ec03112/bakefile-0.0.103b1.post1.tar.gz", hash = "sha256:096dc566288683cf19acac006b93353b95a210b21cdb8858c0161305b7fc1fe1", size = 281942, upload-time = "2026-12-10T09:14:33.803Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9f/40/cdbf5529a9263452ebe8c41cc1a7edb2b310667b6558a164e7eaf6f6028d/bakefile-0.0.103b1.post4.tar.gz", hash = "sha256:d72a257dc0903b6d85e234e3c9fcbc4846286cf05b0b5ca5996fe9019b2ea6b6", size = 280169, upload-time = "2026-12-10T10:21:41.036Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8a/38/cb197db8e64f67084bb0eb2cc8816ff1d51838edca360ed80d5d8c4ebc31/bakefile-0.0.103b1.post1-py3-none-any.whl", hash = "sha256:73eefa1054c9746b9f88be0c8890dc3a3e13c6621f7e2b277742e8471dacbc63", size = 321610, upload-time = "2026-12-10T09:14:32.456Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/62/291fe96a603f6b4a0d8b23c8389a533248822e6c8917b9c736f0313603a9/bakefile-0.0.103b1.post4-py3-none-any.whl", hash = "sha256:2aa93298baef699089de25bb30a5862b9795ab08fd6be46a6c3e38641933500c", size = 319638, upload-time = "2026-12-10T10:21:39.615Z" },
 ]
 
 [[package]]
@@ -1429,7 +1429,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "bakefile", specifier = ">=0.0.103b1.post1" },
+    { name = "bakefile", specifier = ">=0.0.103b1.post4" },
     { name = "deptry", specifier = ">=0.24.0" },
     { name = "filelock", specifier = ">=4.3.2" },
     { name = "fonttools", specifier = ">=4.5.0" },
