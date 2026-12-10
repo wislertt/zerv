@@ -48,6 +48,7 @@ class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
             "--output-dir coverage "
             "--include-tests "
             "--timeout 600 "
+            "--skip-clean "
             "--exclude-files 'rust/src/main.rs' "
             "--exclude-files '**/tests/**' "
             "--exclude-files 'rust/src/test_utils/git/native.rs' "
