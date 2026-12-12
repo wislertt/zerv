@@ -161,7 +161,7 @@ impl VersionObject {
         let all_results = vec![semver_results, pep440_results];
 
         // Find max length
-        let max_len = all_results.iter().map(|r| r.len()).max().unwrap_or(0);
+        let max_len = all_results.iter().map(Vec::len).max().unwrap_or(0);
 
         // If no format could parse any strings, return error
         if max_len == 0 {

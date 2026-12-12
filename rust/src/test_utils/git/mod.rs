@@ -15,22 +15,22 @@ pub struct GitTestConstants;
 
 impl GitTestConstants {
     /// Default filename for the initial repository file
-    pub const INITIAL_FILE_NAME: &'static str = "README.md";
+    pub const INITIAL_FILE_NAME: &str = "README.md";
 
     /// Default content for the initial repository file
-    pub const INITIAL_FILE_CONTENT: &'static str = "# Test Repository";
+    pub const INITIAL_FILE_CONTENT: &str = "# Test Repository";
 
     /// Default message for the initial commit
-    pub const INITIAL_COMMIT_MESSAGE: &'static str = "Initial commit";
+    pub const INITIAL_COMMIT_MESSAGE: &str = "Initial commit";
 
     /// Default Git user name for test repositories
-    pub const TEST_USER_NAME: &'static str = "Test User";
+    pub const TEST_USER_NAME: &str = "Test User";
 
     /// Default Git user email for test repositories
-    pub const TEST_USER_EMAIL: &'static str = "test@example.com";
+    pub const TEST_USER_EMAIL: &str = "test@example.com";
 
     /// Default branch name for test repositories
-    pub const DEFAULT_BRANCH: &'static str = "main";
+    pub const DEFAULT_BRANCH: &str = "main";
 }
 
 /// Common Git operations trait for both Docker and Native implementations

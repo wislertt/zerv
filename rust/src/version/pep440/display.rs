@@ -23,7 +23,7 @@ pub fn format_local_segments(segments: &[LocalSegment]) -> String {
 pub fn format_release_version(release: &[u32]) -> String {
     release
         .iter()
-        .map(|n| n.to_string())
+        .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(".")
 }

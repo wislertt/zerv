@@ -9,7 +9,7 @@ use crate::version::zerv::{
 
 /// Fixtures for SemVer → Zerv conversion (to_zerv.rs)
 pub mod to {
-    use super::*;
+    use super::*; // NOSONAR
 
     fn base_schema() -> ZervFixture {
         ZervFixture::new()
@@ -607,7 +607,7 @@ pub mod to {
 
 /// Fixtures for Zerv → SemVer conversion (from_zerv.rs)
 pub mod from {
-    use super::*;
+    use super::*; // NOSONAR
 
     // Common fixtures - direct delegation
     pub fn v1_2_3() -> ZervFixture {

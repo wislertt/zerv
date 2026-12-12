@@ -71,7 +71,7 @@ impl Sanitizer {
     ) -> Self {
         Self {
             target: SanitizeTarget::Str,
-            separator: separator.map(|s| s.to_string()),
+            separator: separator.map(str::to_string),
             lowercase,
             keep_zeros,
             max_length,
