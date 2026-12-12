@@ -2,11 +2,6 @@ name: test
 
 on:
     workflow_call:
-        secrets:
-            SONAR_TOKEN:
-                required: true
-            CODECOV_TOKEN:
-                required: true
 
 env:
     # Reusable cargo cache paths - available to all jobs
@@ -27,6 +22,9 @@ defaults:
 jobs:
     rust:
         name: rust
+        permissions:
+            contents: read
+            id-token: write # upload coverage to Codecov by OIDC; SonarQube Cloud secretless analysis
         strategy:
             fail-fast: false
             matrix:
@@ -120,17 +118,27 @@ jobs:
               uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
               with:
                   fail_ci_if_error: true
-                  token: ${{ secrets.CODECOV_TOKEN }}
+                  use_oidc: true
                   verbose: true
+
+            - name: sonarqube-auth
+              id: sonarqube-auth
+              if: ${{ matrix.os == 'ubuntu-latest' }}
+              uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
 
             - name: sonarqube-scan
               if: ${{ matrix.os == 'ubuntu-latest' }}
               uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-              env:
-                  SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+              with:
+                  args: >-
+                      -Dsonar.organization=${{ steps.sonarqube-auth.outputs.organization }}
+                      -Dsonar.projectKey=${{ steps.sonarqube-auth.outputs.project-key }}
 
     python:
         name: python
+        permissions:
+            contents: read
+            id-token: write # upload coverage to Codecov by OIDC
         strategy:
             fail-fast: false
             matrix:
@@ -217,11 +225,14 @@ jobs:
               uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
               with:
                   fail_ci_if_error: true
-                  token: ${{ secrets.CODECOV_TOKEN }}
+                  use_oidc: true
                   verbose: true
 
     js:
         name: js
+        permissions:
+            contents: read
+            id-token: write # upload coverage to Codecov by OIDC
         strategy:
             fail-fast: false
             matrix:
@@ -319,7 +330,7 @@ jobs:
               uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
               with:
                   fail_ci_if_error: true
-                  token: ${{ secrets.CODECOV_TOKEN }}
+                  use_oidc: true
                   files: nodejs/coverage/lcov.info
                   disable_search: true
                   flags: js
