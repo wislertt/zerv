@@ -7,7 +7,7 @@ use regex::{
 use crate::error::ZervError;
 
 mod readable_regex {
-    use super::*;
+    use super::*; // NOSONAR
 
     /// Parse a readable pattern with placeholders into a compiled regex
     ///

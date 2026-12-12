@@ -98,7 +98,7 @@ impl FlowIntegrationTestScenario {
         FlowTestResult {
             scenario: self,
             output,
-            command_args: args.iter().map(|s| s.to_string()).collect(),
+            command_args: args.iter().map(ToString::to_string).collect(),
         }
     }
 

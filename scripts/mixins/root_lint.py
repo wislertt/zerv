@@ -8,12 +8,12 @@ ROOT_PYTHON_PATHS = "bakefile.py scripts tests"
 
 
 class RootPythonLintMixin(PythonSpace):
-    def _get_lint_steps(self) -> LintSteps:
+    def _get_lint_steps(self, **options: object) -> LintSteps:
         formatter = partial(self._command_lint_step, tier="fast", at="format")
         check = partial(self._command_lint_step, tier="fast", at="check", parallel=True)
         return (
             super()
-            ._get_lint_steps()
+            ._get_lint_steps(**options)
             .add(
                 {
                     "root-toml-sort-pyproject": formatter(

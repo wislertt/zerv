@@ -29,7 +29,7 @@
         "test:coverage": "bun run build && bun run typecheck-tests && node --test --enable-source-maps --experimental-test-coverage --test-coverage-exclude=\"tests/**\" --test-coverage-exclude=\"scripts/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/**/*.test.ts\""
     },
     "devDependencies": {
-        "@types/node": "^22.20.7",
+        "@types/node": "^22.20.8",
         "typescript": "^7.0.2"
     },
     "engines": {

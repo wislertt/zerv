@@ -77,8 +77,8 @@ impl SemVer {
             self.major,
             self.minor,
             self.patch,
-            self.pre_release.as_ref().map(|pr| pr.as_ref()),
-            self.build_metadata.as_ref().map(|bm| bm.as_ref()),
+            self.pre_release.as_deref(),
+            self.build_metadata.as_deref(),
         )
     }
 }

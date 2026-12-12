@@ -291,7 +291,7 @@ impl DockerGit {
 
         // For batch operations, we return the combined output
         // Individual command outputs are separated by newlines
-        let results: Vec<String> = output_str.lines().map(|line| line.to_string()).collect();
+        let results: Vec<String> = output_str.lines().map(str::to_string).collect();
 
         Ok(results)
     }

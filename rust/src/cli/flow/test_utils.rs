@@ -8,7 +8,19 @@ use crate::cli::utils::template::{
     Template,
     TemplateExtGeneric,
 };
-use crate::schema::schema_preset_names::*;
+use crate::schema::schema_preset_names::{
+    STANDARD,
+    STANDARD_BASE,
+    STANDARD_BASE_CONTEXT,
+    STANDARD_BASE_PRERELEASE,
+    STANDARD_BASE_PRERELEASE_CONTEXT,
+    STANDARD_BASE_PRERELEASE_POST,
+    STANDARD_BASE_PRERELEASE_POST_CONTEXT,
+    STANDARD_BASE_PRERELEASE_POST_DEV,
+    STANDARD_BASE_PRERELEASE_POST_DEV_CONTEXT,
+    STANDARD_CONTEXT,
+    STANDARD_NO_CONTEXT,
+};
 use crate::test_utils::assert_version_expectation;
 use crate::test_utils::zerv::{
     ZervFixture,

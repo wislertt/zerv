@@ -21,7 +21,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 class TestRootPythonLint:
     def test_lints_root_tooling_at_the_root(self, repo: Path, runs: list[Run]) -> None:
         with context(chdir=repo, dry_run=True):
-            _Bakebook().lint(slow=1, include=["root-*"])
+            _Bakebook().lint(no_tiers=True, include=["root-*"])
 
         tools = [run for run in runs if run.cmd.startswith("uv run")]
         assert {run.cwd for run in tools} == {None}
@@ -37,6 +37,6 @@ class TestRootPythonLint:
 
     def test_package_lint_stays_in_the_package(self, repo: Path, runs: list[Run]) -> None:
         with context(chdir=repo, dry_run=True):
-            _Bakebook().lint(slow=1, include=["ruff-*", "ty"])
+            _Bakebook().lint(no_tiers=True, include=["ruff-*", "ty"])
 
         assert {run.cwd for run in runs if run.cmd.startswith("uv ")} == {"python"}

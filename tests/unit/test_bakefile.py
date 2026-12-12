@@ -92,6 +92,6 @@ class TestLint:
         self, root_bakefile: ModuleType, manifests: Path, runs: list[Run]
     ) -> None:
         with context(chdir=manifests, dry_run=True):
-            root_bakefile.MyBakebook().lint(include=["crate-files"])
+            root_bakefile.MyBakebook().lint(no_tiers=True, include=["crate-files"])
 
         assert runs == [Run("cargo package --list --allow-dirty --quiet", "rust")]
