@@ -67,7 +67,11 @@ jobs:
     build-bin:
         permissions:
             contents: read
+        needs: zerv-versioning
         uses: $/.github/workflows/build-bin.yml
+        with:
+            # bake build cannot derive a version from the shallow checkout
+            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
 
     test-shared:
         permissions:
