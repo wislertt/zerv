@@ -2,7 +2,6 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
-from bakelib import ZervFlowGitHubActionsSpace
 from bakelib.spaces.github_actions import (
     ZERV_CD_VERSIONING,
     ZERV_CI_VERSIONING,
@@ -12,6 +11,8 @@ from bakelib.spaces.github_actions import (
     ZervFlowWorkflow,
 )
 from bakelib.spaces.github_actions.shared_ci import BUILD
+
+from bakelib_next import ZervFlowGitHubActionsSpace
 
 SELF_REPO_USES = re.compile(
     r"""^(?P<head>\s*(?:- +)?uses: )["']?wislertt/zerv/(?P<path>[^@\s"']+)@[^\s"']+["']?"""
@@ -28,6 +29,8 @@ def _call_self_repo(jobs: Iterable[ZervFlowJob]) -> tuple[ZervFlowJob, ...]:
 
 
 class ZervFlowMixin(ZervFlowGitHubActionsSpace):
+    # every pull request builds all targets once; its deploys still wait for the label
+    ci_build = "always"
     zerv_flow = ZervFlowJobs(
         ci=ZervFlowWorkflow(
             versioning=_call_self_repo(ZERV_CI_VERSIONING),

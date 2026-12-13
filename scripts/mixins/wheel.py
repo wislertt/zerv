@@ -5,11 +5,10 @@ from pathlib import Path
 from typing import Annotated, Any, Unpack
 
 import typer
-from bake import Context, Step, SteppedOptions, Steps, command, console, stepped_command
+from bake import Context, Step, SteppedOptions, Steps, console, stepped_command
 from bakelib import (
     BuildTarget,
     BunSpace,
-    DeployJob,
     PythonLibSpace,
     PythonSpace,
     RustLibSpace,
@@ -29,9 +28,12 @@ from bakelib.spaces.python.pypi import PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 from bakelib.utils.dry_run import remove_tree
 
+from bakelib_next import DeployJob, GitHubReleaseSpace
+
 DIST = "dist"
 # the build job uploads each leg's dist/ as an artifact named dist-<target>
 ARTIFACT_PREFIX = "dist-"
+RELEASE_BIN = Path("bin")
 SDIST_TARGET = "x86_64-unknown-linux-gnu"
 BUILD_TARGETS = [
     BuildTarget("ubuntu-24.04", "x86_64-unknown-linux-gnu"),
@@ -44,13 +46,9 @@ BUILD_TARGETS = [
     BuildTarget("windows-latest", "aarch64-pc-windows-msvc"),
 ]
 
-ArtifactsOption = Annotated[
-    Path, typer.Option(help="Folder of downloaded build artifacts, one dist-<target> folder each")
-]
-BinOutOption = Annotated[Path, typer.Option(help="Folder to write zerv-<target>[.exe] into")]
 RegistryOption = Annotated[
     str | None,
-    typer.Option(help="Registry to upload to: test-pypi (default), pypi or crates"),
+    typer.Option(help="Registry to upload to: test-pypi (default), pypi, crates or github-release"),
 ]
 
 
@@ -160,7 +158,7 @@ def _check_wheel_glibc(target: str | None) -> None:
         )
 
 
-class WheelMixin(RustLibSpace, PythonLibSpace):
+class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         # registered after the method commands so it keeps its place at the end of `bake --help`
@@ -182,12 +180,25 @@ class WheelMixin(RustLibSpace, PythonLibSpace):
     def _get_build_targets(self) -> list[BuildTarget]:
         return BUILD_TARGETS
 
-    def _get_deploy_jobs(self) -> list[DeployJob]:
+    def _get_deploy_jobs(self) -> list[DeployJob]:  # ty: ignore[incompatible-method-override]
         return [
             DeployJob("cd", "test-pypi"),
             DeployJob("cd", "pypi"),
+            DeployJob("cd", "github-release"),
+            # cargo-binstall fetches the release binaries of the crate's version
+            DeployJob("cd", "crates", after=("github-release",)),
             DeployJob("ci", "test-pypi", when="pre-release-label"),
+            DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
         ]
+
+    def _get_release_assets(self, artifacts_dir: Path) -> list[Path]:
+        if self.ctx.dry_run:
+            console.echo(
+                f"Would extract zerv-<target>[.exe] from the wheels in {artifacts_dir}/ into "
+                f"{RELEASE_BIN}/"
+            )
+            return []
+        return _extract_release_binaries(artifacts_dir, RELEASE_BIN)
 
     def _get_version(self) -> str:
         return self._get_consistent_version((RustSpace, PythonSpace, BunSpace))
@@ -323,14 +334,3 @@ class WheelMixin(RustLibSpace, PythonLibSpace):
 
     def _python_package_name(self) -> str:
         return self._get_package_name_from_pyproject_toml()
-
-    @command(help="Extract the release binaries from the wheels of the downloaded build artifacts")
-    def extract_bins(
-        self, artifacts: ArtifactsOption = Path("artifacts"), out: BinOutOption = Path("bin")
-    ) -> list[Path]:
-        if self.ctx.dry_run:
-            console.echo(
-                f"Would extract zerv-<target>[.exe] from the wheels in {artifacts}/ into {out}/"
-            )
-            return []
-        return _extract_release_binaries(artifacts, out)

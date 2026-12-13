@@ -544,6 +544,6 @@ coverage/
 # mintlify dev server
 docs/.last-update
 
-# release binaries and the build artifacts `bake extract-bins` reads
+# the build artifacts `bake deploy --registry github-release` reads and the binaries it extracts
 /bin/
 /artifacts/

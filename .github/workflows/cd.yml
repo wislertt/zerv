@@ -135,6 +135,8 @@ jobs:
 
             - name: setup-mise
               uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  cache: false # a publishing job restores no cache
 
             - name: install-dependencies
               run: |
@@ -169,14 +171,16 @@ jobs:
                 shell: bash
         steps: *deploy-steps
 
-    # additional jobs
-    release-bin:
-        name: release-bin
-        needs: [zerv-versioning, build]
+    deploy-github-release:
+        name: deploy-github-release
+        needs: [build, zerv-versioning]
         runs-on: ubuntu-latest
         timeout-minutes: 15
         permissions:
-            contents: write # upload the binaries to the GitHub release
+            contents: write # upload the release assets
+        env:
+            REGISTRY: github-release
+            VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
         defaults:
             run:
                 shell: bash
@@ -187,10 +191,12 @@ jobs:
             - name: setup-mise
               uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
               with:
-                  cache: false # this job publishes release assets
+                  cache: false # a publishing job restores no cache
 
-            - name: setup-venv
-              run: uv sync --frozen
+            - name: install-dependencies
+              run: |
+                  bun install --frozen-lockfile --cwd nodejs --ignore-scripts
+                  uv sync --all-extras --all-groups --frozen --all-packages
 
             - name: setup-path
               run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
@@ -201,26 +207,19 @@ jobs:
                   pattern: dist-*
                   path: artifacts/
 
-            - name: extract-binaries
-              # the binaries come out of the same wheels PyPI gets
-              run: bake extract-bins --artifacts artifacts --out bin
+            - name: deploy
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bake deploy --registry "$REGISTRY" --version "$VERSION"
 
-            - name: upload-binaries-to-release
-              # jactionlint ignore=superfluous-actions
-              # it creates the release when missing; gh release upload does not
-              uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # 2.11.5
-              with:
-                  repo_token: ${{ secrets.GITHUB_TOKEN }}
-                  file: bin/*
-                  file_glob: true
-                  tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}
-                  overwrite: true
-
-    publish-crates:
+    deploy-crates:
+        name: deploy-crates
+        needs: [zerv-versioning, deploy-github-release]
         permissions:
             contents: read
-            id-token: write # required by publish-crates.yml: upload by crates.io trusted publishing
-        needs: [zerv-versioning, release-bin]
-        uses: $/.github/workflows/publish-crates.yml
+            id-token: write # upload by trusted publishing
+        uses: $/.github/workflows/deploy-crates.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
+
+    # additional jobs

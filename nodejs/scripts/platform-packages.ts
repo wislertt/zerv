@@ -1,5 +1,5 @@
 /**
- * Generate the npm platform packages from a directory of `bake extract-bins` release binaries
+ * Generate the npm platform packages from a directory of GitHub release binaries
  * (named `zerv-<rust target>[.exe]`), and pin them in the main package's
  * `optionalDependencies` at the same version.
  *

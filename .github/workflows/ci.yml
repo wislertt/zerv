@@ -64,16 +64,6 @@ jobs:
             contents: read
         uses: $/.github/workflows/pre-commit.yml
 
-    build-check:
-        permissions:
-            contents: read
-        needs: [zerv-versioning, check-pre-release]
-        # the generated `build` job covers labelled PRs, so every PR builds all targets once
-        if: ${{ needs.check-pre-release.outputs.has_label != 'true' }}
-        uses: $/.github/workflows/build.yml
-        with:
-            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
-
     test-shared:
         permissions:
             actions: write # required by test-shared.yml: dispatch the lock and unlock runs
@@ -128,8 +118,7 @@ jobs:
     # Deployment without environment
     # ====================================================
     build:
-        needs: [zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
+        needs: zerv-versioning
         uses: $/.github/workflows/build.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
@@ -154,6 +143,8 @@ jobs:
 
             - name: setup-mise
               uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  cache: false # a publishing job restores no cache
 
             - name: install-dependencies
               run: |
@@ -173,13 +164,15 @@ jobs:
             - name: deploy
               run: bake deploy --registry "$REGISTRY"
 
-    # additional jobs
-    publish-crates-dry-run:
+    deploy-crates:
+        name: deploy-crates
+        needs: [zerv-versioning, check-pre-release]
+        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
         permissions:
             contents: read
-        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
-        needs: [zerv-versioning, check-pre-release]
-        uses: $/.github/workflows/publish-crates.yml
+        uses: $/.github/workflows/deploy-crates.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
             dry_run: true
+
+    # additional jobs

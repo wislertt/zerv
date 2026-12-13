@@ -110,7 +110,7 @@ class TestBuild:
 
 
 class TestDeploy:
-    @pytest.mark.parametrize("registry", ["crates", "pypi", "test-pypi"])
+    @pytest.mark.parametrize("registry", ["crates", "pypi", "test-pypi", "github-release"])
     def test_dry_run_changes_nothing_on_disk(self, project: Path, registry: str) -> None:
         before = _snapshot(project)
 
@@ -132,7 +132,7 @@ class TestDeploy:
         assert runs == [Run("uv publish --trusted-publishing always", None)]
 
 
-class TestExtractBins:
+class TestReleaseBinaries:
     @staticmethod
     def _artifacts(root: Path) -> Path:
         for leg in BUILD_TARGETS:
@@ -141,34 +141,29 @@ class TestExtractBins:
             _fake_wheel(root / f"dist-{leg.target}", binary=binary, content=leg.target)
         return root
 
-    def test_names_each_binary_by_target(self, tmp_path: Path) -> None:
-        artifacts = self._artifacts(tmp_path / "artifacts")
+    def test_uploads_each_targets_binary_named_by_target(
+        self, project: Path, runs: list[Run]
+    ) -> None:
+        self._artifacts(project / "artifacts")
 
-        with context(chdir=tmp_path):
-            _Bakebook().extract_bins(artifacts=artifacts, out=tmp_path / "bin")
+        with context(chdir=project):
+            _Bakebook().deploy(registry="github-release", version="1.2.3")
 
-        names = sorted(path.name for path in (tmp_path / "bin").iterdir())
-        assert len(names) == len(BUILD_TARGETS)
-        assert "zerv-x86_64-pc-windows-msvc.exe" in names
-        assert (
-            tmp_path / "bin" / "zerv-aarch64-apple-darwin"
-        ).read_text() == "aarch64-apple-darwin"
+        names = sorted(
+            f"bin/zerv-{leg.target}{'.exe' if 'windows' in str(leg.target) else ''}"
+            for leg in BUILD_TARGETS
+        )
+        assert runs[-1].cmd == " ".join(["gh release upload v1.2.3", *names, "--clobber"])
+        assert (project / "bin/zerv-aarch64-apple-darwin").read_text() == "aarch64-apple-darwin"
 
-    def test_fails_when_a_target_is_missing(self, tmp_path: Path) -> None:
-        artifacts = self._artifacts(tmp_path / "artifacts")
+    def test_fails_when_a_target_is_missing(self, project: Path, runs: list[Run]) -> None:
+        artifacts = self._artifacts(project / "artifacts")
         for path in (artifacts / "dist-aarch64-apple-darwin").iterdir():
             path.unlink()
         (artifacts / "dist-aarch64-apple-darwin").rmdir()
 
-        with context(chdir=tmp_path), pytest.raises(typer.Exit):
-            _Bakebook().extract_bins(artifacts=artifacts, out=tmp_path / "bin")
+        with context(chdir=project), pytest.raises(typer.Exit):
+            _Bakebook().deploy(registry="github-release", version="1.2.3")
 
-        assert not (tmp_path / "bin").exists()
-
-    def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
-        artifacts = self._artifacts(tmp_path / "artifacts")
-
-        with context(chdir=tmp_path, dry_run=True):
-            _Bakebook().extract_bins(artifacts=artifacts, out=tmp_path / "bin")
-
-        assert not (tmp_path / "bin").exists()
+        assert not (project / "bin").exists()
+        assert not [run for run in runs if run.cmd.startswith("gh ")]
