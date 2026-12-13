@@ -1,22 +1,32 @@
 from pathlib import Path
+from typing import TYPE_CHECKING, ClassVar
 
 import typer
 from bake import Step, Steps, console
-from bakelib import BaseLibSpace
+from bakelib import BaseLibSpace, RegistryJob, TokenPermission
 
-from .deploy_jobs import ARTIFACTS_DIR, Permission, RegistryJob
-from .space import DeployJobsSpace
+if TYPE_CHECKING:
+    import zerv
 
+# bakelib's by-target dist download puts each build leg's dist/ under this directory
+ARTIFACTS_DIR = "artifacts"
 GITHUB_RELEASE = "github-release"
+
+
+class GitHubReleaseVersion:
+    needs_version: ClassVar[bool] = True
+    version_format: ClassVar["zerv.OutputFormat"] = "semver"
+
+
 GITHUB_RELEASE_JOB = RegistryJob(
-    {"contents": Permission("write", "upload the release assets")},
+    {"contents": TokenPermission("write", "upload the release assets")},
+    publisher=GitHubReleaseVersion(),
     dist="by-target",
-    version="semver",
     env={"GH_TOKEN": "${{ github.token }}"},
 )
 
 
-class GitHubReleaseSpace(BaseLibSpace, DeployJobsSpace):
+class GitHubReleaseSpace(BaseLibSpace):
     def get_publish_registries(self) -> set[str]:
         return super().get_publish_registries() | {GITHUB_RELEASE}
 
@@ -25,6 +35,13 @@ class GitHubReleaseSpace(BaseLibSpace, DeployJobsSpace):
         if registry == GITHUB_RELEASE:
             return registry
         return super()._resolve_registry(registry)
+
+    def _deploy_version(self, registry: str, version: str | None) -> str | None:
+        if registry == GITHUB_RELEASE:
+            return self._determine_new_version(
+                version, version_format=GitHubReleaseVersion.version_format
+            )
+        return super()._deploy_version(registry, version)
 
     def _get_registry_jobs(self) -> dict[str, RegistryJob]:
         return {**super()._get_registry_jobs(), GITHUB_RELEASE: GITHUB_RELEASE_JOB}

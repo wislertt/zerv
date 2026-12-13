@@ -7,9 +7,9 @@ from bakelib import (
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
+    ZervFlowGitHubActionsSpace,
 )
 
-from bakelib_next import ZervFlowGitHubActionsSpace
 from scripts.mixins import (
     CodegenMixin,
     CrateMixin,

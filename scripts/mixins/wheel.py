@@ -9,6 +9,7 @@ from bake import Context, Step, SteppedOptions, Steps, console, stepped_command
 from bakelib import (
     BuildTarget,
     BunSpace,
+    DeployJob,
     PythonLibSpace,
     PythonSpace,
     RustLibSpace,
@@ -28,7 +29,7 @@ from bakelib.spaces.python.pypi import PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
 from bakelib.utils.dry_run import remove_tree
 
-from bakelib_next import DeployJob, GitHubReleaseSpace
+from scripts.mixins.github_release import GitHubReleaseSpace
 
 DIST = "dist"
 # the build job uploads each leg's dist/ as an artifact named dist-<target>
@@ -180,7 +181,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
     def _get_build_targets(self) -> list[BuildTarget]:
         return BUILD_TARGETS
 
-    def _get_deploy_jobs(self) -> list[DeployJob]:  # ty: ignore[incompatible-method-override]
+    def _get_deploy_jobs(self) -> list[DeployJob]:
         return [
             DeployJob("cd", "test-pypi"),
             DeployJob("cd", "pypi"),
@@ -213,7 +214,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
     ) -> Steps[Step]:
         return self._get_build_steps(self._determine_new_version(version), target=target)
 
-    def _get_build_steps(  # ty: ignore[incompatible-method-override]
+    def _get_build_steps(
         self, version: str, *, target: str | None = None, **options: object
     ) -> Steps[Step]:
         steps = super()._get_build_steps(version, target=target, **options).remove("uv-build")

@@ -23,9 +23,9 @@ editable.checks = "    test:\n        permissions:\n            contents: read\n
 editable.deploy_with_env = "    check-deploy-env-labels:\n        permissions:\n            contents: read\n            pull-requests: read # required by shared-check-pr-labels-with-prefix.yml: read the labels of the pull request\n        name: check-deploy-env-labels\n        uses: $/.github/workflows/shared-check-pr-labels-with-prefix.yml\n        with:\n            prefix: \"deploy-\"\n\n    test-shared-global-lock:\n        permissions:\n            contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-global-lock\n        needs: check-deploy-env-labels\n        uses: $/.github/workflows/test-shared-global-lock.yml\n        with:\n            deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n            delay_before_lock_in_sec: 0\n\n    test-shared-service-lock:\n        permissions:\n            contents: write # required by test-shared-service-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-service-lock\n        needs: check-deploy-env-labels\n        uses: $/.github/workflows/test-shared-service-lock.yml\n        with:\n            deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n            delay_before_lock_in_sec: 0\n"
 
 [managed-content.".github/workflows/deploy-crates.yml"]
-template = "bakelib_next:deploy-crates.yml"
-hash = "sha256:0eb2849cbeedd38aff80b627ff4f1d321a65045448e134fad26b57a7ca5f9db8"
-editable.timeout = "20"
+template = "bakelib.spaces.github_actions:deploy-crates.yml"
+hash = "sha256:0a036f08cb3725f60cb1ac450e31af3f842286af963c9000682208d5795050e2"
+editable.deploy_crates_timeout = "20"
 
 [managed-content.".github/workflows/security.yml"]
 template = "bakelib.spaces.github_actions:security.yml"

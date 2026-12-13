@@ -2,6 +2,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
+from bakelib import ZervFlowGitHubActionsSpace
 from bakelib.spaces.github_actions import (
     ZERV_CD_VERSIONING,
     ZERV_CI_VERSIONING,
@@ -11,8 +12,6 @@ from bakelib.spaces.github_actions import (
     ZervFlowWorkflow,
 )
 from bakelib.spaces.github_actions.shared_ci import BUILD
-
-from bakelib_next import ZervFlowGitHubActionsSpace
 
 SELF_REPO_USES = re.compile(
     r"""^(?P<head>\s*(?:- +)?uses: )["']?wislertt/zerv/(?P<path>[^@\s"']+)@[^\s"']+["']?"""

@@ -6,7 +6,7 @@ import pytest
 import typer
 from bake import Context, context
 
-from bakelib_next import GitHubReleaseSpace
+from scripts.mixins.github_release import GitHubReleaseSpace
 
 UPLOAD = ["gh", "release", "upload", "v1.2.3"]
 
