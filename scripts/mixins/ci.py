@@ -11,6 +11,7 @@ from bakelib.spaces.github_actions import (
     ZervFlowSection,
     ZervFlowWorkflow,
 )
+from bakelib.spaces.github_actions.shared_ci import BUILD
 
 SELF_REPO_USES = re.compile(
     r"""^(?P<head>\s*(?:- +)?uses: )["']?wislertt/zerv/(?P<path>[^@\s"']+)@[^\s"']+["']?"""
@@ -40,4 +41,6 @@ class ZervFlowMixin(ZervFlowGitHubActionsSpace):
             deploy_with_env=ZervFlowSection(shown=True),
             deploy_without_env=ZervFlowSection(shown=True),
         ),
+        # build.yml alone: zerv keeps its own test.yml, so not ZERV_PYTHON_LIB_WORKFLOWS
+        workflows={BUILD.path: BUILD.template},
     )

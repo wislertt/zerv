@@ -1,0 +1,113 @@
+# managed by bakefile; run `bake mc view <path>` to see what you may edit
+name: build
+
+on:
+    workflow_call:
+        inputs:
+            version:
+                required: true
+                type: string
+                description: "PEP440 version string"
+            targets:
+                required: false
+                type: string
+                description: "JSON list of build legs, each with an os and an optional target"
+                default: |
+                    [
+                        {"os": "ubuntu-24.04", "target": "x86_64-unknown-linux-gnu"},
+                        {"os": "ubuntu-24.04", "target": "aarch64-unknown-linux-gnu"},
+                        {"os": "ubuntu-24.04", "target": "x86_64-unknown-linux-musl"},
+                        {"os": "ubuntu-24.04", "target": "aarch64-unknown-linux-musl"},
+                        {"os": "macos-latest", "target": "aarch64-apple-darwin"},
+                        {"os": "macos-latest", "target": "x86_64-apple-darwin"},
+                        {"os": "windows-latest", "target": "x86_64-pc-windows-msvc"},
+                        {"os": "windows-latest", "target": "aarch64-pc-windows-msvc"}
+                    ]
+            python_version:
+                required: false
+                type: string
+                description: "Python version; the repository's .python-version when empty"
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    build:
+        name: build
+        strategy:
+            fail-fast: false
+            matrix:
+                include: ${{ fromJSON(inputs.targets) }}
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 30
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: set-python-version
+              if: ${{ inputs.python_version != '' }}
+              env:
+                  PYTHON_VERSION: ${{ inputs.python_version }}
+              run: echo "$PYTHON_VERSION" > .python-version
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+            - name: verify-rust-toolchain
+              # rustup on Windows may leave a toolchain with no cargo (rust-lang/rustup#3104)
+              run: |
+                  if ! cargo --version &>/dev/null; then
+                      TOOLCHAIN=$(rustup show active-toolchain | head -1 | cut -d' ' -f1)
+                      rustup toolchain uninstall "$TOOLCHAIN" || true
+                      rustup toolchain install "$TOOLCHAIN" --no-self-update
+                  fi
+                  cargo --version
+
+            - name: cache-cargo
+              env:
+                  CACHE_KEY_PREFIX: cargo-${{ github.workflow }}-${{ github.job }}-${{ runner.os }}-${{ matrix.target }}
+                  CACHE_KEY_DEPS: ${{ hashFiles('Cargo.lock') }}
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: |
+                      target
+                      ~/.cargo/git/db
+                      ~/.cargo/registry/cache
+                      ~/.cargo/registry/index
+                  key: ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-${{ github.run_id }}-
+                      ${{ env.CACHE_KEY_PREFIX }}-${{ env.CACHE_KEY_DEPS }}-
+                      ${{ env.CACHE_KEY_PREFIX }}-
+
+            - name: install-dependencies
+              run: |
+                  bun install --frozen-lockfile --cwd nodejs --ignore-scripts
+                  uv sync --all-extras --all-groups --frozen --all-packages
+
+            - name: setup-path
+              run: |
+                  if [ "$RUNNER_OS" == "Windows" ]; then
+                      echo "$GITHUB_WORKSPACE/.venv/Scripts" >> "$GITHUB_PATH"
+                  else
+                      echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+                  fi
+
+            - name: build
+              env:
+                  TARGET: ${{ matrix.target }}
+                  VERSION: ${{ inputs.version }}
+              run: bake build --version "$VERSION" --target "$TARGET"
+
+            - name: upload-dist
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: dist-${{ matrix.target || 'default' }}
+                  path: dist/
+                  if-no-files-found: error
+
+    # additional jobs

@@ -543,3 +543,6 @@ coverage/
 
 # mintlify dev server
 docs/.last-update
+
+# binary `bake build` extracts from the wheel for the GitHub release
+/bin/

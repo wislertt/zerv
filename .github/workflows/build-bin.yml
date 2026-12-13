@@ -4,7 +4,7 @@ on:
     workflow_call:
         inputs:
             version:
-                description: "Version to set in rust/Cargo.toml (e.g., '1.0.0'). If not provided, version update is skipped"
+                description: "Version to build (e.g., '1.0.0'). If not provided, bake derives one from git"
                 type: string
                 required: false
             tag:
@@ -97,14 +97,6 @@ jobs:
               shell: bash
               run: uv sync --frozen
 
-            - name: update-cargo-toml-version
-              if: ${{ inputs.version != '' }}
-              shell: bash
-              run: |
-                  bake version "${INPUTS_VERSION}"
-              env:
-                  INPUTS_VERSION: ${{ inputs.version }}
-
             - name: setup-path
               shell: bash
               run: |
@@ -119,7 +111,8 @@ jobs:
               shell: bash
               env:
                   MATRIX_TARGET: ${{ matrix.target }}
-              run: bake build --target "${MATRIX_TARGET}"
+                  INPUTS_VERSION: ${{ inputs.version }}
+              run: bake build ${INPUTS_VERSION:+--version "${INPUTS_VERSION}"} --target "${MATRIX_TARGET}"
 
             - name: upload-binary-to-release
               if: ${{ inputs.upload_to_release == true && inputs.tag != '' }}
@@ -128,7 +121,7 @@ jobs:
               uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # 2.11.5
               with:
                   repo_token: ${{ secrets.GITHUB_TOKEN }}
-                  file: dist/${{ matrix.artifact_name }}
+                  file: bin/${{ matrix.artifact_name }}
                   asset_name: ${{ matrix.asset_name }}
                   tag: ${{ inputs.tag }}
                   overwrite: true

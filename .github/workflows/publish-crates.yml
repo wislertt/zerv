@@ -6,10 +6,11 @@ on:
             version:
                 required: true
                 type: string
-        secrets:
-            # pass token in empty string will be in dry-run mode
-            CRATES_API_TOKEN:
-                required: true
+            dry_run:
+                description: "Run cargo publish --dry-run: no token, nothing uploaded"
+                type: boolean
+                required: false
+                default: false
 
 permissions:
     contents: read
@@ -29,25 +30,8 @@ jobs:
 
             - name: setup-mise
               uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-
-            - name: cache-publish
-              env:
-                  CACHE_KEY_PREFIX: publish-${{ github.workflow }}-${{ github.job }}-${{ runner.os }}
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
-                  path: |
-                      ~/.cargo/bin/
-                      ~/.cargo/registry/index/
-                      ~/.cargo/registry/cache/
-                      ~/.cargo/git/db/
-                      ~/.local/share/uv
-                      ~/.cache/uv
-                      ${{ github.workspace }}/target/
-                      ${{ github.workspace }}/.venv
-                  key: ${{ env.CACHE_KEY_PREFIX }}-${{ github.run_id }}-${{ github.run_attempt }}
-                  restore-keys: |
-                      ${{ env.CACHE_KEY_PREFIX }}-${{ github.run_id }}-
-                      ${{ env.CACHE_KEY_PREFIX }}-
+                  cache: false # this job publishes the crate
 
             - name: install-dependencies
               shell: bash
@@ -55,12 +39,20 @@ jobs:
                   uv sync --all-extras --all-groups --frozen
                   echo "${GITHUB_WORKSPACE}/.venv/bin" >> "$GITHUB_PATH"
 
-            - name: publish
-              run: |
-                  BAKE_PUBLISH_TOKEN="${SECRETS_CRATES_API_TOKEN}" \
-                  bake publish \
-                      --registry crates \
-                      --version "${INPUTS_VERSION}"
+            - name: crates-io-auth
+              if: ${{ !inputs.dry_run }}
+              id: crates-io-auth
+              uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+            - name: deploy
+              if: ${{ !inputs.dry_run }}
+              run: bake deploy --registry crates --version "${INPUTS_VERSION}"
               env:
-                  SECRETS_CRATES_API_TOKEN: ${{ secrets.CRATES_API_TOKEN }}
+                  BAKE_PUBLISH_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
+                  INPUTS_VERSION: ${{ inputs.version }}
+
+            - name: deploy-dry-run
+              if: ${{ inputs.dry_run }}
+              run: bake deploy --registry crates --dry-run --version "${INPUTS_VERSION}"
+              env:
                   INPUTS_VERSION: ${{ inputs.version }}
