@@ -1,6 +1,6 @@
 export type Libc = "glibc" | "musl"
 
-/** One npm platform package, matching one `build-bin` target. */
+/** One npm platform package, matching one `build` target. */
 export interface PlatformTarget {
     readonly packageName: string
     readonly os: string

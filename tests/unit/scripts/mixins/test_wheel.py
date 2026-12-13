@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import typer
 from bake import Context, context
 from bakelib import BunSpace
 
-from scripts.mixins.wheel import WheelMixin
+from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
 from tests.unit.conftest import Run
 
 _MANIFESTS = {
@@ -48,10 +49,10 @@ def _snapshot(project: Path) -> dict[str, str]:
     }
 
 
-def _fake_wheel(dist: Path) -> None:
-    dist.mkdir(exist_ok=True)
+def _fake_wheel(dist: Path, binary: str = "zerv", content: str = "binary") -> None:
+    dist.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(dist / "zerv_version-1.2.3-py3-none-any.whl", "w") as wheel:
-        wheel.writestr("zerv_version-1.2.3.data/scripts/zerv", "binary")
+        wheel.writestr(f"zerv_version-1.2.3.data/scripts/{binary}", content)
 
 
 @pytest.fixture
@@ -79,34 +80,16 @@ class TestBuild:
     @pytest.mark.parametrize(
         ("target", "steps"),
         [
-            (None, ["clean-dist", "clean-data", "maturin-build", "sdist", "extract-bin"]),
+            (None, ["clean-dist", "clean-data", "maturin-build", "sdist"]),
             (
                 _LINUX_GNU,
-                [
-                    "rust-target",
-                    "clean-dist",
-                    "clean-data",
-                    "maturin-build",
-                    "sdist",
-                    "libc-check",
-                    "extract-bin",
-                ],
+                ["rust-target", "clean-dist", "clean-data", "maturin-build", "sdist", "libc-check"],
             ),
             (
                 _LINUX_MUSL,
-                [
-                    "rust-target",
-                    "clean-dist",
-                    "clean-data",
-                    "maturin-build",
-                    "libc-check",
-                    "extract-bin",
-                ],
+                ["rust-target", "clean-dist", "clean-data", "maturin-build", "libc-check"],
             ),
-            (
-                "aarch64-apple-darwin",
-                ["rust-target", "clean-dist", "clean-data", "maturin-build", "extract-bin"],
-            ),
+            ("aarch64-apple-darwin", ["rust-target", "clean-dist", "clean-data", "maturin-build"]),
         ],
     )
     def test_steps_by_target(self, project: Path, target: str | None, steps: list[str]) -> None:
@@ -124,13 +107,6 @@ class TestBuild:
             "zerv_version-1.2.3-py3-none-any.whl"
         ]
         assert not (project / "python/src/zerv.data").exists()
-
-    @pytest.mark.usefixtures("maturin_writes_wheel")
-    def test_extracts_the_binary_outside_dist(self, project: Path) -> None:
-        with context(chdir=project):
-            _Bakebook().build(version="1.2.3")
-
-        assert (project / "bin" / "zerv").read_text() == "binary"
 
 
 class TestDeploy:
@@ -154,3 +130,45 @@ class TestDeploy:
             _Bakebook().deploy(registry="pypi")
 
         assert runs == [Run("uv publish --trusted-publishing always", None)]
+
+
+class TestExtractBins:
+    @staticmethod
+    def _artifacts(root: Path) -> Path:
+        for leg in BUILD_TARGETS:
+            assert leg.target
+            binary = "zerv.exe" if "windows" in leg.target else "zerv"
+            _fake_wheel(root / f"dist-{leg.target}", binary=binary, content=leg.target)
+        return root
+
+    def test_names_each_binary_by_target(self, tmp_path: Path) -> None:
+        artifacts = self._artifacts(tmp_path / "artifacts")
+
+        with context(chdir=tmp_path):
+            _Bakebook().extract_bins(artifacts=artifacts, out=tmp_path / "bin")
+
+        names = sorted(path.name for path in (tmp_path / "bin").iterdir())
+        assert len(names) == len(BUILD_TARGETS)
+        assert "zerv-x86_64-pc-windows-msvc.exe" in names
+        assert (
+            tmp_path / "bin" / "zerv-aarch64-apple-darwin"
+        ).read_text() == "aarch64-apple-darwin"
+
+    def test_fails_when_a_target_is_missing(self, tmp_path: Path) -> None:
+        artifacts = self._artifacts(tmp_path / "artifacts")
+        for path in (artifacts / "dist-aarch64-apple-darwin").iterdir():
+            path.unlink()
+        (artifacts / "dist-aarch64-apple-darwin").rmdir()
+
+        with context(chdir=tmp_path), pytest.raises(typer.Exit):
+            _Bakebook().extract_bins(artifacts=artifacts, out=tmp_path / "bin")
+
+        assert not (tmp_path / "bin").exists()
+
+    def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
+        artifacts = self._artifacts(tmp_path / "artifacts")
+
+        with context(chdir=tmp_path, dry_run=True):
+            _Bakebook().extract_bins(artifacts=artifacts, out=tmp_path / "bin")
+
+        assert not (tmp_path / "bin").exists()

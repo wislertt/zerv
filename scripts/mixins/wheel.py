@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated, Any, Unpack
 
 import typer
-from bake import Context, Step, SteppedOptions, Steps, console, stepped_command
+from bake import Context, Step, SteppedOptions, Steps, command, console, stepped_command
 from bakelib import (
     BuildTarget,
     BunSpace,
@@ -30,8 +30,8 @@ from bakelib.spaces.rust.crates import CratesPublisher
 from bakelib.utils.dry_run import remove_tree
 
 DIST = "dist"
-# outside dist/, so `bake deploy` never uploads the bare binary to PyPI
-BIN = "bin"
+# the build job uploads each leg's dist/ as an artifact named dist-<target>
+ARTIFACT_PREFIX = "dist-"
 SDIST_TARGET = "x86_64-unknown-linux-gnu"
 BUILD_TARGETS = [
     BuildTarget("ubuntu-24.04", "x86_64-unknown-linux-gnu"),
@@ -44,6 +44,10 @@ BUILD_TARGETS = [
     BuildTarget("windows-latest", "aarch64-pc-windows-msvc"),
 ]
 
+ArtifactsOption = Annotated[
+    Path, typer.Option(help="Folder of downloaded build artifacts, one dist-<target> folder each")
+]
+BinOutOption = Annotated[Path, typer.Option(help="Folder to write zerv-<target>[.exe] into")]
 RegistryOption = Annotated[
     str | None,
     typer.Option(help="Registry to upload to: test-pypi (default), pypi or crates"),
@@ -83,10 +87,10 @@ def _build_wheel(ctx: Context, target: str | None, project_dir: str) -> None:
     ctx.run(cmd, env=env, cwd=project_dir)
 
 
-def _read_wheel_binary() -> tuple[Path, str, bytes]:
-    wheels = list(Path(DIST).glob("*.whl"))
+def _read_wheel_binary(dist: Path = Path(DIST)) -> tuple[Path, str, bytes]:
+    wheels = list(dist.glob("*.whl"))
     if len(wheels) != 1:
-        console.error(f"Expected exactly one wheel in dist/, found: {[w.name for w in wheels]}")
+        console.error(f"Expected exactly one wheel in {dist}/, found: {[w.name for w in wheels]}")
         raise typer.Exit(1)
 
     with zipfile.ZipFile(wheels[0]) as zf:
@@ -102,13 +106,27 @@ def _read_wheel_binary() -> tuple[Path, str, bytes]:
         return wheels[0], Path(bins[0]).name, zf.read(bins[0])
 
 
-def _extract_wheel_binary() -> None:
-    wheel, name, binary = _read_wheel_binary()
-    Path(BIN).mkdir(exist_ok=True)
-    binary_path = Path(BIN) / name
-    binary_path.write_bytes(binary)
-    binary_path.chmod(0o755)
-    console.success(f"Extracted {binary_path} from {wheel.name}")
+def _extract_release_binaries(artifacts: Path, out: Path) -> list[Path]:
+    expected = {leg.target for leg in BUILD_TARGETS if leg.target}
+    found = {
+        path.name.removeprefix(ARTIFACT_PREFIX): path
+        for path in artifacts.glob(f"{ARTIFACT_PREFIX}*")
+        if path.is_dir()
+    }
+    if found.keys() != expected:
+        console.error(f"Expected build artifacts for {sorted(expected)}, found: {sorted(found)}")
+        raise typer.Exit(1)
+
+    out.mkdir(parents=True, exist_ok=True)
+    binaries = []
+    for target, dist in sorted(found.items()):
+        wheel, name, binary = _read_wheel_binary(dist)
+        binary_path = out / f"zerv-{target}{Path(name).suffix}"
+        binary_path.write_bytes(binary)
+        binary_path.chmod(0o755)
+        console.success(f"Extracted {binary_path} from {wheel.name}")
+        binaries.append(binary_path)
+    return binaries
 
 
 def _check_wheel_glibc(target: str | None) -> None:
@@ -222,26 +240,12 @@ class WheelMixin(RustLibSpace, PythonLibSpace):
                     )
                 }
             )
-        steps.add(
-            {
-                "extract-bin": Step(
-                    self._extract_built_binary,
-                    help=f"Extract the zerv binary from the wheel into {BIN}/",
-                )
-            }
-        )
         return steps
 
     def _check_built_wheel(self, target: str | None) -> None:
         # a dry run's build only printed, so dist/ holds no wheel
         if not self.ctx.dry_run:
             _check_wheel_glibc(target)
-
-    def _extract_built_binary(self) -> None:
-        if self.ctx.dry_run:
-            console.echo(f"Would extract the zerv binary from the wheel into {BIN}/")
-            return
-        _extract_wheel_binary()
 
     def _remove_data_dirs(self) -> None:
         for path in Path(self.python_project_dir, "src").glob("*.data"):
@@ -319,3 +323,14 @@ class WheelMixin(RustLibSpace, PythonLibSpace):
 
     def _python_package_name(self) -> str:
         return self._get_package_name_from_pyproject_toml()
+
+    @command(help="Extract the release binaries from the wheels of the downloaded build artifacts")
+    def extract_bins(
+        self, artifacts: ArtifactsOption = Path("artifacts"), out: BinOutOption = Path("bin")
+    ) -> list[Path]:
+        if self.ctx.dry_run:
+            console.echo(
+                f"Would extract zerv-<target>[.exe] from the wheels in {artifacts}/ into {out}/"
+            )
+            return []
+        return _extract_release_binaries(artifacts, out)

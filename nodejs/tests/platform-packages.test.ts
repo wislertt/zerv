@@ -86,7 +86,7 @@ describe("platform-packages script", () => {
         }
     })
 
-    test("writes one package per build-bin target", () => {
+    test("writes one package per build target", () => {
         assert.deepEqual([...packageDirs.keys()].sort(), Object.keys(EXPECTED).sort())
     })
 

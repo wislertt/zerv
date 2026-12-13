@@ -4,9 +4,6 @@ rules:
     mutable-runner-label: off
 
 ignores:
-    - file: .github/workflows/build-bin.yml
-      rule: excessive-permissions
-      reason: callers set the permissions; cd grants contents write to upload release assets and ci grants read
     - file: .github/workflows/shared-{affected-projects,check-pr-label-and-branch,check-pr-labels-with-prefix}.yml
       rule: excessive-permissions
       reason: other repos call these workflows and set the permissions; asking for more here fails callers that grant less

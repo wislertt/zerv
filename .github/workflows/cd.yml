@@ -171,14 +171,50 @@ jobs:
 
     # additional jobs
     release-bin:
+        name: release-bin
+        needs: [zerv-versioning, build]
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
         permissions:
-            contents: write # required by build-bin.yml: upload the binaries to the GitHub release
-        needs: zerv-versioning
-        uses: $/.github/workflows/build-bin.yml
-        with:
-            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-            tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}
-            upload_to_release: true
+            contents: write # upload the binaries to the GitHub release
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  cache: false # this job publishes release assets
+
+            - name: setup-venv
+              run: uv sync --frozen
+
+            - name: setup-path
+              run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - name: download-dist
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: dist-*
+                  path: artifacts/
+
+            - name: extract-binaries
+              # the binaries come out of the same wheels PyPI gets
+              run: bake extract-bins --artifacts artifacts --out bin
+
+            - name: upload-binaries-to-release
+              # jactionlint ignore=superfluous-actions
+              # it creates the release when missing; gh release upload does not
+              uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # 2.11.5
+              with:
+                  repo_token: ${{ secrets.GITHUB_TOKEN }}
+                  file: bin/*
+                  file_glob: true
+                  tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}
+                  overwrite: true
 
     publish-crates:
         permissions:
