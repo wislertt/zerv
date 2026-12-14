@@ -321,6 +321,19 @@ class TestVerdaccioRehearsal:
         assert "npm 11.21.3 (>= 11.5.1)" in strip_ansi(output.out + output.err)
         assert npm.uploads == []
 
+    def test_a_registry_dry_run_prints_the_publishes_and_starts_no_container(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _deploy(project, "1.2.3-rc.1", dry_run=True)
+
+        publishes = [line for line in _output(capsys) if line.startswith("Would publish ")]
+        assert len(publishes) == 9
+        assert publishes[8] == f"Would publish {MAIN}@1.2.3-rc.1 under next"
+        assert not [
+            cmd for cmd in npm.commands if cmd[0] == "docker" or cmd[:2] == ["npm", "publish"]
+        ]
+        assert npm.uploads == []
+
     def test_removes_the_container_after_a_failed_step(self, project: Path, npm: FakeNpm) -> None:
         npm.failing.add(PLATFORMS[4])
 

@@ -1,5 +1,6 @@
 import time
 import urllib.error
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,6 +37,8 @@ NO_OIDC = (
     "a job. Pass --dry-run to see the publishes."
 )
 PRESENT, MISSING, LOOKUP_FAILED = "Present", "Missing", "Lookup failed"
+# where a real run's Verdaccio would listen, for the commands a dry run prints
+VERDACCIO_DRY_RUN_URL = "http://127.0.0.1:<port>/"
 # seconds to wait before each new lookup of what is missing: the registry replicates a publish
 CHECK_RETRY_DELAYS = (10, 20)
 # a run killed after this many uploads leaves the first Publish phase half done
@@ -90,9 +93,14 @@ class NodeLibSpace(BaseLibSpace):
             version=version, registry=registry, token=token, dry_run=dry_run, **options
         )
         if registry == NPM and version is not None:
-            return self._npm_deploy_steps(steps, version, dry_run=dry_run)
+            return self._npm_deploy_steps(steps, NPM, version, NPM_ARGS, dry_run=dry_run)
         if registry != VERDACCIO or version is None:
             return steps
+        if dry_run:
+            # a dry run starts no container, so it rehearses nothing: it prints the publishes
+            return self._npm_deploy_steps(
+                steps, VERDACCIO, version, ("--registry", VERDACCIO_DRY_RUN_URL), dry_run=True
+            )
         publisher = NpmPublisher(registry)
         verdaccio = Verdaccio(self.ctx)
         rehearsal = _Rehearsal()
@@ -171,8 +179,16 @@ class NodeLibSpace(BaseLibSpace):
             help="Removes the Verdaccio container, even after a failed step",
         )
 
-    def _npm_deploy_steps(self, steps: Steps[Step], version: str, *, dry_run: bool) -> Steps[Step]:
-        publisher = NpmPublisher(NPM)
+    def _npm_deploy_steps(
+        self,
+        steps: Steps[Step],
+        registry: str,
+        version: str,
+        npm_args: Sequence[str],
+        *,
+        dry_run: bool,
+    ) -> Steps[Step]:
+        publisher = NpmPublisher(registry)
         phases: list[list[Path]] = []
 
         def pack() -> None:
@@ -182,7 +198,7 @@ class NodeLibSpace(BaseLibSpace):
             if not (dry_run or self.ctx.dry_run or bake_settings.github_actions):
                 console.error(NO_OIDC, markup=False)
                 raise typer.Exit(1)
-            report = publisher.publish_phases(self.ctx, phases, version, NPM_ARGS, dry_run=dry_run)
+            report = publisher.publish_phases(self.ctx, phases, version, npm_args, dry_run=dry_run)
             console.info(f"npm-publish: {report.summary()}", markup=False)
             mark_step("passed", report.summary())
 
