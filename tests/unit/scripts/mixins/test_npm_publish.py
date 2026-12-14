@@ -386,6 +386,16 @@ class TestNpmDeploy:
 
         assert not [cmd for cmd in npm.commands if cmd[:2] == ["npm", "pack"]]
 
+    def test_a_dry_run_refuses_an_npm_older_than_11_5_1_before_packing(
+        self, project: Path, npm: FakeNpm
+    ) -> None:
+        npm.cli_version = "11.5.0"
+
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3", registry="npm", dry_run=True)
+
+        assert not [cmd for cmd in npm.commands if cmd[:2] == ["npm", "pack"]]
+
 
 class TestNpmCheckDeploy:
     def test_reports_every_package_present_and_passes(
