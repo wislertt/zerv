@@ -1,6 +1,8 @@
 from bakelib import (
+    BaseFactory,
     BaseLibSpace,
     BunSpace,
+    LocalMarkdownTrackerFactory,
     MintlifySpace,
     PreCommitSpace,
     PythonSpace,
@@ -37,6 +39,8 @@ class MyBakebook(
     RenovateSpace,
     MintlifySpace,
     PreCommitSpace,
+    LocalMarkdownTrackerFactory,
+    BaseFactory,
     BaseLibSpace,
 ):
     bake_manage_content = True

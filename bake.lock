@@ -54,6 +54,84 @@ hash = "sha256:704b7f4767a3e7b3a0f4d8357788ff49437e557d9a6fb250c47f15c39ad011d0"
 template = "bakelib.spaces.github_actions:releaserc.mjs"
 hash = "sha256:de4828af972e58d6457ce582243c9624989d0b8b4f1fc789edf53ac16cfc75f8"
 
+[managed-content.".tracker/active/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/archive/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/backlog/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/state/retro/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content."AGENTS.md"]
+template = "bakelib.factories:agents.md"
+hash = "sha256:4a01bf397e0ed807fcfceb552520544341edb681797e351f36101331df6916e0"
+editable.intro = "Zerv is a dynamic versioning CLI in Rust that generates a version for any commit from git (SemVer, PEP440, CalVer), shipped as a crate, a Python wheel and an npm package. The crate lives in `rust/`, but the root `Cargo.toml` is a virtual workspace, so run cargo and `bake` from the root. The npm package in `nodejs/` installs and runs its scripts with bun, and its tests run on Node.\n"
+editable.pointers = "- Read `docs/reference/architecture/pipeline.md`, `docs/reference/architecture/modules.md` and `docs/reference/architecture/cli.md` before changing the pipeline, the module layout or the CLI.\n- Read `docs/reference/standards/code-style.md`, `docs/reference/standards/error-handling.md`, `docs/reference/standards/logging.md` and `docs/reference/standards/constants.md` before writing or reviewing Rust code.\n- Read `docs/reference/testing/overview.md`, `docs/reference/testing/unit-tests.md` and `docs/reference/testing/integration-tests.md` before writing a new test suite.\n- Read `docs/reference/documentation-maintenance.md` before a large docs edit or a release.\n"
+editable.rules = "- Use `crate::utils::constants::*` for field, format, source and schema names, and `crate::config::EnvVars::*` for environment variables, never bare strings.\n- Return `ZervError` for custom errors and `io::Error::other()` for IO errors, with detailed context in every message; never call `unwrap()` or `expect()` in production code.\n- Get Git through `get_git_impl()`, one per directory, never reused across directories.\n- Gate Docker-dependent tests with `should_run_docker_tests()`, and run Git-related tests with `ZERV_TEST_NATIVE_GIT=false ZERV_TEST_DOCKER=true`.\n- Check `rust/src/test_utils/` before writing a test helper; test through `bake test` and isolated fixtures, never an ad-hoc Git repo or test script.\n- Put `use` statements at the top of the file or module, and group tests in `mod` blocks, not comment dividers.\n- During work, run only the related test: `cargo +nightly test --lib <name>` or `cargo +nightly test --test integration -- <filter>`.\n- Run `bake -c lint test` once per milestone, captured as `bake -c lint test > /tmp/zerv_bake.log 2>&1; echo \"EXIT=$?\"`, and grep that log instead of running it again.\n- Back every code example in `README.md` and the docs with a test whose output it matches exactly, marked `<!-- Corresponding test: <path>:<test_fn> -->`; tests for `.mdx` examples go in `rust/tests/integration_tests/docs/`.\n- Use GitHub Issues on `wislertt/zerv` only when the maintainer asks for one.\n"
+
+[managed-content."CODING_STANDARDS.md"]
+template = "bakelib.factories:coding-standards.md"
+hash = "sha256:b13693877f86e1e3a1ef35285f9e9d691cf463e60092d2cabdb1d9dcefff7040"
+editable.body = "- In an integration test, call `TestCommand::run_with_stdin()`; reach for the builder only to check a failure, stderr or several assertions. The default reads in one line.\n- In a docs example, show real output (an actual 7-character hash, not `{hex}`), and change the test first, then the doc to match. A reader copies what the doc shows.\n"
+
+[managed-content."CONTRIBUTING.md"]
+template = "bakelib.factories:contributing.md"
+hash = "sha256:b0ed87ba43c8136038b0a28e6640e4b33d09c30d0bc4cdf701b4d3072f810259"
+editable.repo = "- Test the npm package: `bake test --no-tiers --include cargo-build --include bun-install --include npm-package`, then `bake smoke-js`. bun owns `nodejs/bun.lock`, and `bake lint` fails on an npm lockfile there.\n- Regenerate `python/src/zerv/_generated.py` from `zerv describe-args` with `bake codegen`; CI runs it with `--check`.\n- `bake test` runs the full suite with Docker Git and Docker tests, and writes `coverage/` (lcov, HTML, cobertura). To analyse it: `docs/reference/workflows/coverage.md`.\n- More commands: `docs/reference/workflows/commands.md`.\n- Release pipeline and semantic-release (maintainers): `docs/reference/workflows/cicd.md`. Every commit type merged to `main` cuts at least a patch release.\n- Verify a release on every channel with the `verify-release` skill.\n"
+
+[managed-content."GLOSSARY-MAP.md"]
+template = "bakelib.factories:glossary-map.md"
+hash = "sha256:648d006bf657454c83c9f8d51f41072b833efadf8e28c84c3b632bfcdf2c9252"
+
+[managed-content."docs/adr/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content."docs/agents/debrief.md"]
+template = "bakelib.factories:debrief.md"
+hash = "sha256:83624ca755e107337fdbf7ba1ba2d3802656247c42cbc232bc50c7cba856555c"
+
+[managed-content."docs/agents/domain.md"]
+template = "bakelib.factories:domain.md"
+hash = "sha256:1744129badaab7f2373e7c33fa7da2689dfbad57b74c27dbe4e545e96908b3f2"
+
+[managed-content."docs/agents/issue-tracker.md"]
+template = "bakelib.factories.tracker:local-markdown-issue-tracker.md"
+hash = "sha256:620380f1a7e585fe88c1a945a333eeecab58616c319225bbececa3e18372b28e"
+
+[managed-content."docs/agents/pstack/LICENSE.md"]
+template = "bakelib.factories:pstack-license.md"
+hash = "sha256:66286273b197099858f560104bb365e0c6e1ce989115f8a01832feace035b70e"
+
+[managed-content."docs/agents/pstack/comment-sicko.md"]
+template = "bakelib.factories:comment-sicko.md"
+hash = "sha256:f39849de0a2f20c482e56c17f46ee17ba94bd831ce42da214a2bbfe524cb1edb"
+
+[managed-content."docs/agents/pstack/unslop.md"]
+template = "bakelib.factories:unslop.md"
+hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
+
+[managed-content."docs/agents/steering.md"]
+template = "bakelib.factories:steering.md"
+hash = "sha256:f0289f9c2c45ff674fbb6ef7d5afdc1d65333f238fb3de1ec56fdb2a435386b2"
+editable.repo = "| File                                          | Load    | Read by                     | Edit when                        |\n| --------------------------------------------- | ------- | --------------------------- | -------------------------------- |\n| `README.md`                                   | pointed | Explore                     | Navigation, Stale steering       |\n| `docs/reference/architecture/pipeline.md`     | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/architecture/modules.md`      | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/architecture/cli.md`          | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/standards/code-style.md`      | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/error-handling.md`  | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/logging.md`         | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/constants.md`       | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/testing/overview.md`          | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/testing/unit-tests.md`        | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/testing/integration-tests.md` | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/documentation-maintenance.md` | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/workflows/commands.md`        | pointed | Implement                   | Navigation, Stale steering       |\n| `docs/reference/workflows/coverage.md`        | pointed | Implement                   | Navigation, Stale steering       |\n| `docs/reference/workflows/cicd.md`            | pointed | Implement                   | Navigation, Stale steering       |\n"
+
+[managed-content."docs/agents/triage-labels.md"]
+template = "bakelib.factories.tracker:local-markdown-triage-labels.md"
+hash = "sha256:f3f19cb3adcfd8c31c24b0372b4ce9d5da92cee289b7ed8b9164000c02fcd554"
+
+[managed-content."docs/reference/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
 [managed-content."oxfmt.config.ts"]
 template = "bakelib.spaces.base:oxfmt-config.ts"
 hash = "sha256:c3d0dac7c08a570c3167e70186e3276b2587b6a3ced5f794c1efc33d93ffbba3"

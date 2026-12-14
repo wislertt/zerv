@@ -1,3 +1,5 @@
+<!-- managed by bakefile; run `bake mc view <path>` to see what you may edit -->
+
 # Triage Labels
 
 The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
@@ -13,5 +15,3 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 On the local tracker these are `Status:` values; `resolved` is the terminal state.
-
-Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
