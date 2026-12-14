@@ -82,6 +82,8 @@ class NpmPublisher(Publisher):
             check=False,
             capture_output=True,
             stream=False,
+            # a missing version exits 1 with E404, an answer and not a failure to show
+            echo=False,
         )
         return result.returncode == 0 and (result.stdout or "").strip() == version
 
