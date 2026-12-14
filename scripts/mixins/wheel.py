@@ -49,7 +49,11 @@ BUILD_TARGETS = [
 
 RegistryOption = Annotated[
     str | None,
-    typer.Option(help="Registry to upload to: test-pypi (default), pypi, crates or github-release"),
+    typer.Option(
+        help=(
+            "Registry to upload to: test-pypi (default), pypi, crates, github-release or verdaccio"
+        )
+    ),
 ]
 
 
@@ -105,7 +109,7 @@ def _read_wheel_binary(dist: Path = Path(DIST)) -> tuple[Path, str, bytes]:
         return wheels[0], Path(bins[0]).name, zf.read(bins[0])
 
 
-def _extract_release_binaries(artifacts: Path, out: Path) -> list[Path]:
+def extract_release_binaries(artifacts: Path, out: Path) -> list[Path]:
     expected = {leg.target for leg in BUILD_TARGETS if leg.target}
     found = {
         path.name.removeprefix(ARTIFACT_PREFIX): path
@@ -199,7 +203,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
                 f"{RELEASE_BIN}/"
             )
             return []
-        return _extract_release_binaries(artifacts_dir, RELEASE_BIN)
+        return extract_release_binaries(artifacts_dir, RELEASE_BIN)
 
     def _get_version(self) -> str:
         return self._get_consistent_version((RustSpace, PythonSpace, BunSpace))

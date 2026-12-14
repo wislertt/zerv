@@ -1,0 +1,139 @@
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import typer
+from bake import Step, Steps, console
+from bake.ui.run.step import mark_step
+from bakelib.spaces.base import RegistryJob
+from bakelib.spaces.lib import BaseLibSpace, Publisher
+
+from .npm import NpmPublisher, PhaseReport, refuse_build_metadata
+from .verdaccio import VERDACCIO_IMAGE, Verdaccio
+
+VERDACCIO = "verdaccio"
+# the release binaries come from each build leg's artifact
+VERDACCIO_JOB = RegistryJob({}, publisher=NpmPublisher, dist="by-target")
+# a run killed after this many uploads leaves the first Publish phase half done
+PARTIAL_UPLOADS = 3
+
+
+@dataclass
+class _Rehearsal:
+    phases: list[list[Path]] = field(default_factory=list)
+
+
+class NodeLibSpace(BaseLibSpace):
+    """Publishes npm packages in Publish phases, rehearsed first on a throwaway Verdaccio.
+
+    A downstream Space packs the tarballs in `_npm_publish_phases` and checks an install in
+    `_npm_rehearse`.
+    """
+
+    def get_publish_registries(self) -> set[str]:
+        return super().get_publish_registries() | set(NpmPublisher.valid_registries)
+
+    def get_publisher(self, registry: str) -> Publisher:
+        if registry in NpmPublisher.valid_registries:
+            return NpmPublisher(registry)
+        return super().get_publisher(registry)
+
+    def _get_registry_jobs(self) -> dict[str, RegistryJob]:
+        return {**super()._get_registry_jobs(), VERDACCIO: VERDACCIO_JOB}
+
+    def _npm_publish_phases(self, version: str) -> list[list[Path]]:
+        _ = version
+        self._method_not_available("_npm_publish_phases")
+
+    def _npm_rehearse(self, registry_url: str, version: str) -> None:
+        _ = registry_url, version
+        self._method_not_available("_npm_rehearse")
+
+    def _get_deploy_steps(
+        self,
+        *,
+        version: str | None = None,
+        registry: str | None = None,
+        token: str | None = None,
+        dry_run: bool = False,
+        **options: object,
+    ) -> Steps[Step]:
+        steps = super()._get_deploy_steps(
+            version=version, registry=registry, token=token, dry_run=dry_run, **options
+        )
+        if registry != VERDACCIO or version is None:
+            return steps
+        publisher = NpmPublisher(registry)
+        verdaccio = Verdaccio(self.ctx)
+        rehearsal = _Rehearsal()
+
+        def publish(step: str, *, limit: int | None = None) -> PhaseReport:
+            report = publisher.publish_phases(
+                self.ctx, rehearsal.phases, version, verdaccio.npm_args, limit=limit
+            )
+            console.info(f"{step}: {report.summary()}", markup=False)
+            mark_step("passed", report.summary())
+            return report
+
+        def publish_again() -> None:
+            report = publish("npm-publish-again")
+            if report.uploaded:
+                console.error(
+                    f"Expected every package on {registry} already, but uploaded "
+                    f"{', '.join(report.uploaded)}.",
+                    markup=False,
+                )
+                raise typer.Exit(1)
+
+        def publish_partial() -> None:
+            publish("npm-publish-partial", limit=PARTIAL_UPLOADS)
+
+        def publish_all() -> None:
+            publish("npm-publish")
+
+        def pack() -> None:
+            rehearsal.phases = self._npm_publish_phases(version)
+
+        steps.add(
+            {
+                "npm-version-check": Step(
+                    lambda: refuse_build_metadata(version),
+                    help="Refuse a version with + build metadata, which npm drops",
+                ),
+                "npm-pack": Step(
+                    pack, after="npm-version-check", help="Pack the tarballs of each Publish phase"
+                ),
+                "verdaccio-start": Step(
+                    verdaccio.start,
+                    after="npm-pack",
+                    help=f"Start Verdaccio from {VERDACCIO_IMAGE.split('@')[0]} at its digest",
+                ),
+                "npm-publish-partial": Step(
+                    publish_partial,
+                    after="verdaccio-start",
+                    help=f"Upload {PARTIAL_UPLOADS} packages of the first phase: a partial failure",
+                ),
+                "npm-publish": Step(
+                    publish_all,
+                    after="npm-publish-partial",
+                    help="Upload every phase in order, skipping what the Registry has",
+                ),
+                "npm-publish-again": Step(
+                    publish_again,
+                    after="npm-publish",
+                    help="Upload every phase again: every package must be skipped",
+                ),
+                "npm-rehearse": Step(
+                    lambda: self._npm_rehearse(verdaccio.url, version),
+                    after="npm-publish-again",
+                    help="Install from the Registry and run the package",
+                ),
+            }
+        )
+        return steps.add_context(
+            "verdaccio",
+            verdaccio.removed_at_exit,
+            help="Removes the Verdaccio container, even after a failed step",
+        )
+
+
+__all__ = ["VERDACCIO", "NodeLibSpace"]
