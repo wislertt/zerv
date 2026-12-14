@@ -1,0 +1,29 @@
+# 07: Owner sitting 1: npm setup and the prerelease label
+
+Status: ready-for-human
+
+**What to do:** Do all of these in one sitting, in this order. The CI npm job is already built, so the 2-day window for a new trusted publisher is safe.
+
+1. **H1.** On npmjs.com, go to `zerv-version` → Settings → Trusted publishing. Check whether a package can hold two GitHub publishers (`ci.yml` and `cd.yml`). Record "two or more" or "one".
+2. **H2.** Run the 8 commands the agent hands over. Each one is `npm publish --access public` in a prepared Platform package Placeholder folder (version `0.0.0`, exact `repository.url`, no binary), and each needs the 2FA prompt.
+3. **H3.**
+    - **Two or more:** add a trusted publisher to all 9 packages with:
+        - user `wisl`,
+        - repo `wislertt/zerv`,
+        - workflows `ci.yml` and `cd.yml`,
+        - no environment,
+        - Allowed actions including `npm publish`.
+    - **One:** skip H3 and H4. Trust goes on `cd.yml` in sitting 2.
+4. **H4.** Add the `pre-release` label to the integration PR. This also publishes to TestPyPI.
+5. Run `npm deprecate <pkg>@0.0.0 "placeholder"` for all 9 packages. Turn on "Require 2FA and disallow tokens" for all 9. Neither affects trusted publishing.
+
+**Blocked by:** 01, 04
+
+- [ ] Before the sitting, the agent generates the 8 Placeholder folders and their commands under a gitignored path, and checks each with `npm pack --dry-run`.
+- [ ] Afterwards, the agent confirms:
+    - `npm view @wisl/zerv-<each>@0.0.0 version` returns `0.0.0` for all 8,
+    - all 9 `0.0.0` versions show as deprecated.
+- [ ] Record the H1 answer and the H3 date under `## Comments`.
+- [ ] On "one": mark 04 and 08 `wontfix`. Ticket 10 then needs only 05 and 06. Ticket 09 moves after 10, and ticket 11 waits for 09.
+
+## Comments
