@@ -242,4 +242,4 @@ Port these to bakefile after the first real npm release. Each ticket ticks its o
 - [x] A third `NodeLibSpace` hook, `_npm_packages()`, the package names per Publish phase, so `check-deploy` needs no artifacts (ticket 03)
 - [x] `check-deploy --registry npm` retries its lookups of what is missing, at most twice (ticket 03)
 - [x] `check_deploy` takes its version format from the publisher (ticket 03): bakelib's `BaseLibSpace.check_deploy` already does; only zerv's `WheelMixin.check_deploy` override needed it
-- [ ] The npm deploy jobs in CI and CD, each needing the Verdaccio job (tickets 04 and 05)
+- [x] The npm deploy jobs in CI and CD, each needing the Verdaccio job (tickets 04 and 05)
