@@ -17,6 +17,7 @@ from .npm import (
     NpmPublisher,
     PhaseReport,
     refuse_build_metadata,
+    refuse_release_on_pull_request,
     require_npm_cli,
 )
 from .verdaccio import VERDACCIO_IMAGE, Verdaccio
@@ -191,6 +192,12 @@ class NodeLibSpace(BaseLibSpace):
         publisher = NpmPublisher(registry)
         phases: list[list[Path]] = []
 
+        def check_version() -> None:
+            refuse_build_metadata(version)
+            # Verdaccio is a Test registry: a pull request rehearses `latest` there
+            if registry == NPM:
+                refuse_release_on_pull_request(version)
+
         def pack() -> None:
             phases[:] = self._npm_publish_phases(version)
 
@@ -205,8 +212,8 @@ class NodeLibSpace(BaseLibSpace):
         return steps.add(
             {
                 "npm-version-check": Step(
-                    lambda: refuse_build_metadata(version),
-                    help="Refuse a version with + build metadata, which npm drops",
+                    check_version,
+                    help="Refuse + build metadata, which npm drops, and latest from a pull request",
                 ),
                 "npm-cli-check": Step(
                     lambda: require_npm_cli(self.ctx),

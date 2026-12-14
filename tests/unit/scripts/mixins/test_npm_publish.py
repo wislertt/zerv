@@ -19,6 +19,7 @@ from bake.utils.settings import bake_settings
 from bakelib import DeployJob
 
 from bakefile import MyBakebook
+from bakelib_next.spaces.node.npm import GITHUB_EVENT_NAME, PULL_REQUEST_EVENT
 from scripts.mixins.npm import NpmMixin
 from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
 
@@ -211,6 +212,17 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
+@pytest.fixture(autouse=True)
+def outside_a_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CI runs these tests on pull_request runs, where the event would refuse a `latest` publish
+    monkeypatch.delenv(GITHUB_EVENT_NAME, raising=False)
+
+
+@pytest.fixture
+def on_a_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(GITHUB_EVENT_NAME, PULL_REQUEST_EVENT)
+
+
 @pytest.fixture
 def npm(monkeypatch: pytest.MonkeyPatch) -> FakeNpm:
     fake = FakeNpm()
@@ -334,6 +346,14 @@ class TestVerdaccioRehearsal:
         ]
         assert npm.uploads == []
 
+    @pytest.mark.usefixtures("on_a_pull_request")
+    def test_rehearses_a_latest_publish_on_a_pull_request(
+        self, project: Path, npm: FakeNpm
+    ) -> None:
+        _deploy(project, "1.2.3")
+
+        assert {tag for _, tag in npm.uploads} == {"latest"}
+
     def test_removes_the_container_after_a_failed_step(self, project: Path, npm: FakeNpm) -> None:
         npm.failing.add(PLATFORMS[4])
 
@@ -426,6 +446,26 @@ class TestNpmDeploy:
 
         assert npm.attempts == []
         assert any("E503" in line for line in _output(capsys))
+
+    @pytest.mark.usefixtures("in_github_actions", "on_a_pull_request")
+    def test_refuses_a_latest_publish_on_a_pull_request_before_packing(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3", registry="npm")
+
+        assert not [cmd for cmd in npm.commands if cmd[:2] == ["npm", "pack"]]
+        assert npm.uploads == []
+        assert any("latest" in line and "pull_request" in line for line in _output(capsys))
+
+    @pytest.mark.usefixtures("in_github_actions", "on_a_pull_request")
+    def test_publishes_a_prerelease_under_next_on_a_pull_request(
+        self, project: Path, npm: FakeNpm
+    ) -> None:
+        _deploy(project, "1.2.3-rc.1", registry="npm")
+
+        assert len(npm.uploads) == 9
+        assert {tag for _, tag in npm.uploads} == {"next"}
 
     @pytest.mark.usefixtures("outside_github_actions")
     def test_refuses_to_upload_outside_github_actions(self, project: Path, npm: FakeNpm) -> None:
