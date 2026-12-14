@@ -1,6 +1,6 @@
 # 07: Owner sitting 1: npm setup and the prerelease label
 
-Status: ready-for-human
+Status: resolved
 
 **What to do:** Do all of these in one sitting, in this order. The CI npm job is already built, so the 2-day window for a new trusted publisher is safe.
 
@@ -23,7 +23,7 @@ Status: ready-for-human
 - [x] Afterwards, the agent confirms:
     - `npm view @wisl/zerv-<each>@0.0.0 version` returns `0.0.0` for all 8,
     - all 9 `0.0.0` versions show as deprecated.
-- [ ] Turn on "Require two-factor authentication and disallow bypass 2fa tokens" for `zerv-version` (deferred, see the last comment).
+- [x] Turn on "Require two-factor authentication and disallow bypass 2fa tokens" for `zerv-version` (deferred, see the last comment).
 - [x] Record the H1 answer and the H3 date under `## Comments`.
 - [x] N/A (the answer was "two or more"). On "one": mark 04 and 08 `wontfix`. Ticket 10 then needs only 05 and 06. Ticket 09 moves after 10, and ticket 11 waits for 09.
 
@@ -44,3 +44,7 @@ The 8 Platform package Placeholder folders are in `.scratch/npm-placeholders/` (
 
 - **Deprecate:** the owner ran `npm deprecate <pkg>@0.0.0 "placeholder"` for all 9. `npm view <pkg>@0.0.0 deprecated --prefer-online` returns `placeholder` for all 9, and `npm view @wisl/zerv-<each>@0.0.0 version --prefer-online` returns `0.0.0` for all 8.
 - **Publishing access:** npm now words the setting "Require two-factor authentication and disallow bypass 2fa tokens (recommended)". The other choice still lets a granular token with bypass 2FA publish. The owner set it on the 8 Platform packages. Saving it on `zerv-version` got HTTP 429 (rate limit after the burst of approvals), so it stays on the old setting for now. Set it later on the website or with `npm access set mfa=publish zerv-version`. Trusted publishing uses no token, so neither setting affects it.
+
+### 2026-12-14: 2FA on `zerv-version`
+
+The owner turned on "Require two-factor authentication and disallow bypass 2fa tokens" for `zerv-version`, so all 9 packages now have it. Not checked from here: `npm access get mfa` needs an npm login.

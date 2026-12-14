@@ -1,6 +1,6 @@
 # Spec: publish zerv to npm
 
-Status: ready-for-agent
+Status: resolved
 
 Replaces the backlog note `npm-publish.md` (deleted 2026-12-14). Tickets are in `issues/`. Each ticket adds its generic pieces to "bakelib_next to port" at the end of this spec.
 
@@ -240,7 +240,7 @@ Port these to bakefile after the first real npm release. Each ticket ticks its o
 - [x] (a) The npm version lookup, as an `npm` branch of `lookup_release` (ticket 03)
 - [x] (c) The npm `RegistryJob` with `id-token: write` (ticket 03)
 - [x] A third `NodeLibSpace` hook, `_npm_packages()`, the package names per Publish phase, so `check-deploy` needs no artifacts (ticket 03)
-- [x] `check-deploy --registry npm` retries its lookups of what is missing or got no answer (a 5xx or a network error), at most twice, and reports each package `Present`, `Missing` or `Lookup failed` (ticket 03, review fixes)
+- [x] `check-deploy --registry npm` polls for what is missing or got no answer (a 5xx or a network error) every 10s for at most 600s, the same budget as the publisher's phase wait, since npm serves a new version minutes after upload, and reports each package `Present`, `Missing` or `Lookup failed` (ticket 03, review fixes)
 - [x] `check_deploy` takes its version format from the publisher (ticket 03): bakelib's `BaseLibSpace.check_deploy` already does; only zerv's `WheelMixin.check_deploy` override needed it
 - [x] The npm deploy jobs in CI and CD, each needing the Verdaccio job (tickets 04 and 05)
 - [x] The upload-time skip-if-present fails on a failed `npm view` instead of reading it as absent; only `E404` means absent (review fixes)
