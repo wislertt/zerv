@@ -16,9 +16,9 @@ import typer
 from bake import Context, context
 from bake.ui.logger.capsys import strip_ansi
 from bake.utils.settings import bake_settings
-from bakelib import DeployJob
 
-from bakefile import MyBakebook
+from bakelib_next.spaces.lib.registry import NPM_REGISTRY
+from bakelib_next.spaces.node.npm import GITHUB_EVENT_NAME, PULL_REQUEST_EVENT
 from scripts.mixins.npm import NpmMixin
 from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
 
@@ -77,8 +77,13 @@ class FakeNpm:
         # per spec, how many more registry lookups miss it before it shows: replication lag
         self.lag: dict[str, int] = {}
         self.lookups: list[str] = []
+        # per spec, how many more registry lookups fail before one answers: an outage
+        self.outage: dict[str, int] = {}
+        self.outage_error = "503"
         self.sleeps: list[float] = []
         self.cli_version = "11.21.3"
+        # stderr of every `npm view`, which then exits 1: the registry did not answer
+        self.view_failure: str | None = None
 
     def run(self, ctx: Context, cmd: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         args = cmd.split() if isinstance(cmd, str) else [str(part) for part in cmd]
@@ -95,7 +100,7 @@ class FakeNpm:
             case ["npm", "pack", "--json", "--pack-destination", out, *dirs]:
                 return self._done(args, json.dumps([self._pack(cwd / d, cwd / out) for d in dirs]))
             case ["npm", "view", spec, "version", *_]:
-                return self._done(args, f"{self.registry[spec]}\n" if spec in self.registry else "")
+                return self._view(args, spec)
             case ["npm", "publish", tarball, "--tag", tag, *_]:
                 return self._publish(args, cwd / tarball, tag)
             case ["docker", "run", *rest]:
@@ -110,11 +115,15 @@ class FakeNpm:
 
     def urlopen(self, request: urllib.request.Request, **_: Any) -> io.BytesIO:
         url = request.full_url
-        prefix = "https://registry.npmjs.org/"
-        assert url.startswith(prefix), url
-        name, version = urllib.parse.unquote(url.removeprefix(prefix)).rsplit("/", 1)
+        assert url.startswith(NPM_REGISTRY), url
+        name, version = urllib.parse.unquote(url.removeprefix(NPM_REGISTRY)).rsplit("/", 1)
         spec = f"{name}@{version}"
         self.lookups.append(spec)
+        if self.outage.get(spec, 0) > 0:
+            self.outage[spec] -= 1
+            if self.outage_error == "network":
+                raise urllib.error.URLError("Connection reset by peer")
+            raise urllib.error.HTTPError(url, 503, "Service Unavailable", Message(), None)
         if self.lag.get(spec, 0) > 0:
             self.lag[spec] -= 1
         elif spec in self.registry:
@@ -126,8 +135,10 @@ class FakeNpm:
         return [spec for spec, _ in self.uploads]
 
     @staticmethod
-    def _done(args: list[str], stdout: str = "", code: int = 0) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(args=args, returncode=code, stdout=stdout, stderr="")
+    def _done(
+        args: list[str], stdout: str = "", code: int = 0, stderr: str = ""
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=args, returncode=code, stdout=stdout, stderr=stderr)
 
     @staticmethod
     def _platform_packages(options: dict[str, str]) -> None:
@@ -151,6 +162,17 @@ class FakeNpm:
             tar.addfile(info, io.BytesIO(data))
         return {"name": manifest["name"], "version": manifest["version"], "filename": filename}
 
+    def _view(self, args: list[str], spec: str) -> subprocess.CompletedProcess[str]:
+        if self.view_failure is not None:
+            return self._done(args, code=1, stderr=self.view_failure)
+        if spec in self.registry:
+            return self._done(args, f"{self.registry[spec]}\n")
+        name = spec.rsplit("@", 1)[0]
+        if any(known.rsplit("@", 1)[0] == name for known in self.registry):
+            # npm answers an unknown version of a known package with nothing, exit 0
+            return self._done(args)
+        return self._done(args, code=1, stderr=f"npm error code E404\nnpm error 404 '{spec}'\n")
+
     def sleep_for(self, seconds: float) -> None:
         self.sleeps.append(seconds)
 
@@ -160,9 +182,7 @@ class FakeNpm:
         manifest = _tarball_manifest(tarball)
         spec = f"{manifest['name']}@{manifest['version']}"
         self.attempts.append(spec)
-        if manifest["name"] in self.failing:
-            return self._done(args, code=1)
-        if spec in self.registry:
+        if manifest["name"] in self.failing or spec in self.registry:
             return self._done(args, code=1)
         self.registry[spec] = manifest["version"]
         self.uploads.append((spec, tag))
@@ -186,6 +206,17 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         _fake_wheel(tmp_path / "artifacts" / f"dist-{leg.target}", binary)
     monkeypatch.chdir(tmp_path)
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def outside_a_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CI runs these tests on pull_request runs, where the event would refuse a `latest` publish
+    monkeypatch.delenv(GITHUB_EVENT_NAME, raising=False)
+
+
+@pytest.fixture
+def on_a_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(GITHUB_EVENT_NAME, PULL_REQUEST_EVENT)
 
 
 @pytest.fixture
@@ -212,7 +243,7 @@ def _output(capsys: pytest.CaptureFixture[str]) -> list[str]:
     return strip_ansi(captured.out + captured.err).splitlines()
 
 
-class TestVerdaccioRehearsal:
+class TestVerdaccioDeploy:
     def test_publishes_every_platform_package_before_the_main_package(
         self, project: Path, npm: FakeNpm
     ) -> None:
@@ -298,6 +329,27 @@ class TestVerdaccioRehearsal:
         assert "npm 11.21.3 (>= 11.5.1)" in strip_ansi(output.out + output.err)
         assert npm.uploads == []
 
+    def test_a_registry_dry_run_prints_the_publishes_and_starts_no_container(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _deploy(project, "1.2.3-rc.1", dry_run=True)
+
+        publishes = [line for line in _output(capsys) if line.startswith("Would publish ")]
+        assert len(publishes) == 9
+        assert publishes[8] == f"Would publish {MAIN}@1.2.3-rc.1 under next"
+        assert not [
+            cmd for cmd in npm.commands if cmd[0] == "docker" or cmd[:2] == ["npm", "publish"]
+        ]
+        assert npm.uploads == []
+
+    @pytest.mark.usefixtures("on_a_pull_request")
+    def test_rehearses_a_latest_publish_on_a_pull_request(
+        self, project: Path, npm: FakeNpm
+    ) -> None:
+        _deploy(project, "1.2.3")
+
+        assert {tag for _, tag in npm.uploads} == {"latest"}
+
     def test_removes_the_container_after_a_failed_step(self, project: Path, npm: FakeNpm) -> None:
         npm.failing.add(PLATFORMS[4])
 
@@ -379,6 +431,38 @@ class TestNpmDeploy:
         assert {tag for _, tag in npm.uploads} == {"latest"}
         assert not [cmd for cmd in npm.commands if cmd[:2] == ["docker", "run"]]
 
+    @pytest.mark.usefixtures("in_github_actions")
+    def test_a_failed_lookup_fails_the_upload_instead_of_reading_as_absent(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.view_failure = "npm error code E503\nnpm error 503 Service Unavailable\n"
+
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3", registry="npm")
+
+        assert npm.attempts == []
+        assert any("E503" in line for line in _output(capsys))
+
+    @pytest.mark.usefixtures("in_github_actions", "on_a_pull_request")
+    def test_refuses_a_latest_publish_on_a_pull_request_before_packing(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3", registry="npm")
+
+        assert not [cmd for cmd in npm.commands if cmd[:2] == ["npm", "pack"]]
+        assert npm.uploads == []
+        assert any("latest" in line and "pull_request" in line for line in _output(capsys))
+
+    @pytest.mark.usefixtures("in_github_actions", "on_a_pull_request")
+    def test_publishes_a_prerelease_under_next_on_a_pull_request(
+        self, project: Path, npm: FakeNpm
+    ) -> None:
+        _deploy(project, "1.2.3-rc.1", registry="npm")
+
+        assert len(npm.uploads) == 9
+        assert {tag for _, tag in npm.uploads} == {"next"}
+
     @pytest.mark.usefixtures("outside_github_actions")
     def test_refuses_to_upload_outside_github_actions(self, project: Path, npm: FakeNpm) -> None:
         with pytest.raises(typer.Exit):
@@ -445,49 +529,42 @@ class TestNpmCheckDeploy:
         assert any(line.startswith("Retrying ") for line in lines)
         assert len(npm.sleeps) == 1
 
+    @pytest.mark.parametrize("error", ["503", "network"])
+    def test_a_failed_lookup_is_retried_like_a_missing_package(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str], error: str
+    ) -> None:
+        npm.registry.update({f"{name}@1.2.3": "1.2.3" for name in [*PLATFORMS, MAIN]})
+        npm.outage[f"{MAIN}@1.2.3"] = 1
+        npm.outage_error = error
+
+        _check_deploy(project, "1.2.3")
+
+        lines = _output(capsys)
+        assert len([line for line in lines if line.startswith("Present ")]) == 9
+        assert len(npm.sleeps) == 1
+
+    @pytest.mark.parametrize("error", ["503", "network"])
+    def test_a_lookup_that_keeps_failing_is_reported_and_fails(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str], error: str
+    ) -> None:
+        npm.registry.update({f"{name}@1.2.3": "1.2.3" for name in [*PLATFORMS, MAIN]})
+        npm.outage[f"{MAIN}@1.2.3"] = 99
+        npm.outage_error = error
+
+        with pytest.raises(typer.Exit) as exit_info:
+            _check_deploy(project, "1.2.3")
+
+        lines = _output(capsys)
+        assert exit_info.value.exit_code == 1
+        assert len([line for line in lines if line.startswith("Present ")]) == 8
+        assert [line.split()[2] for line in lines if line.startswith("Lookup failed ")] == [
+            f"{MAIN}@1.2.3:"
+        ]
+        assert 1 <= len(npm.sleeps) <= 3
+
     def test_checks_the_semver_version_npm_publishes(self, project: Path, npm: FakeNpm) -> None:
         npm.registry.update({f"{name}@1.2.3-rc.1": "1.2.3-rc.1" for name in [*PLATFORMS, MAIN]})
 
         _check_deploy(project, "1.2.3-rc.1")
 
         assert set(npm.lookups) == {f"{name}@1.2.3-rc.1" for name in [*PLATFORMS, MAIN]}
-
-
-class _FlowBakebook(MyBakebook):
-    """The repo's Bakebook with npm deploy jobs declared, whatever the committed workflows hold."""
-
-    def _get_deploy_jobs(self) -> list[DeployJob]:
-        return [
-            DeployJob("ci", "verdaccio"),
-            DeployJob("ci", "npm", when="pre-release-label", after=("verdaccio",)),
-            DeployJob("cd", "verdaccio"),
-            DeployJob("cd", "npm", after=("verdaccio",)),
-        ]
-
-
-def _rendered_job(workflow: str, name: str) -> list[str]:
-    with context():
-        jobs = getattr(_FlowBakebook()._get_zerv_flow_jobs(), workflow).deploy_without_env.jobs
-    (job,) = [job for job in jobs if job.name == name]
-    return job.text.splitlines()
-
-
-class TestNpmDeployJob:
-    @pytest.mark.parametrize("workflow", ["ci", "cd"])
-    def test_uploads_by_trusted_publishing_after_the_rehearsal(self, workflow: str) -> None:
-        lines = _rendered_job(workflow, "deploy-npm")
-
-        (needs,) = [line for line in lines if line.startswith("needs: ")]
-        assert "deploy-verdaccio" in needs
-        assert "build" in needs
-        permissions = lines[lines.index("permissions:") + 1 :]
-        assert permissions[0] == "    contents: read"
-        assert permissions[1].startswith("    id-token: write")
-        assert (
-            "    VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}" in lines
-        )
-
-    def test_runs_in_ci_only_on_a_pre_release_label(self) -> None:
-        lines = _rendered_job("ci", "deploy-npm")
-
-        assert "if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}" in lines

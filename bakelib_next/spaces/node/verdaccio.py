@@ -99,7 +99,7 @@ class Verdaccio:
                 console.echo(f"Verdaccio is up at {self.url}", highlight=False)
                 return
             time.sleep(1)
-        console.error(f"Verdaccio did not answer at {self.url} in {READY_ATTEMPTS}s.")
+        console.error(f"Verdaccio did not answer at {self.url} in {READY_ATTEMPTS}s.", markup=False)
         raise typer.Exit(1)
 
     def remove(self) -> None:

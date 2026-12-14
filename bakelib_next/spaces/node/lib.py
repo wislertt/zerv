@@ -1,4 +1,6 @@
 import time
+import urllib.error
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -12,15 +14,16 @@ from bakelib.spaces.lib import BaseLibSpace, Publisher
 from ..lib.registry import NPM_REGISTRY, lookup_release
 from .npm import (
     MIN_NPM_CLI_TEXT,
+    NPM,
+    VERDACCIO,
     NpmPublisher,
     PhaseReport,
     refuse_build_metadata,
+    refuse_release_on_pull_request,
     require_npm_cli,
 )
 from .verdaccio import VERDACCIO_IMAGE, Verdaccio
 
-VERDACCIO = "verdaccio"
-NPM = "npm"
 # the release binaries come from each build leg's artifact
 VERDACCIO_JOB = RegistryJob({}, publisher=NpmPublisher, dist="by-target")
 NPM_JOB = RegistryJob(
@@ -34,6 +37,9 @@ NO_OIDC = (
     "npm uploads by trusted publishing, which needs the OIDC token only GitHub Actions gives "
     "a job. Pass --dry-run to see the publishes."
 )
+PRESENT, MISSING, LOOKUP_FAILED = "Present", "Missing", "Lookup failed"
+# where a real run's Verdaccio would listen, for the commands a dry run prints
+VERDACCIO_DRY_RUN_URL = "http://127.0.0.1:<port>/"
 # seconds to wait before each new lookup of what is missing: the registry replicates a publish
 CHECK_RETRY_DELAYS = (10, 20)
 # a run killed after this many uploads leaves the first Publish phase half done
@@ -41,7 +47,9 @@ PARTIAL_UPLOADS = 3
 
 
 @dataclass
-class _Rehearsal:
+class _Packed:
+    """The tarballs the npm-pack step leaves for the publish steps after it."""
+
     phases: list[list[Path]] = field(default_factory=list)
 
 
@@ -87,27 +95,91 @@ class NodeLibSpace(BaseLibSpace):
         steps = super()._get_deploy_steps(
             version=version, registry=registry, token=token, dry_run=dry_run, **options
         )
-        if registry == NPM and version is not None:
-            return self._npm_deploy_steps(steps, version, dry_run=dry_run)
-        if registry != VERDACCIO or version is None:
+        if version is None or registry not in NpmPublisher.valid_registries:
             return steps
+        packed = _Packed()
+        steps.add(self._npm_pack_steps(registry, version, packed))
+        if registry == VERDACCIO and not dry_run:
+            return self._verdaccio_steps(steps, version, packed)
+        # a Verdaccio dry run starts no container, so like npm's it only prints the publishes
+        npm_args = NPM_ARGS if registry == NPM else ("--registry", VERDACCIO_DRY_RUN_URL)
         publisher = NpmPublisher(registry)
+
+        def publish() -> None:
+            if registry == NPM and not (
+                dry_run or self.ctx.dry_run or bake_settings.github_actions
+            ):
+                console.error(NO_OIDC, markup=False)
+                raise typer.Exit(1)
+            self._npm_publish(publisher, "npm-publish", packed, version, npm_args, dry_run=dry_run)
+
+        return steps.add(
+            {
+                "npm-publish": Step(
+                    publish,
+                    after="npm-pack",
+                    help=f"Upload every phase in order to {registry}, skipping what it has",
+                )
+            }
+        )
+
+    def _npm_pack_steps(self, registry: str, version: str, packed: "_Packed") -> dict[str, Step]:
+        def check_version() -> None:
+            refuse_build_metadata(version)
+            # Verdaccio is a Test registry: a pull request rehearses `latest` there
+            if registry == NPM:
+                refuse_release_on_pull_request(version)
+
+        def pack() -> None:
+            packed.phases = self._npm_publish_phases(version)
+
+        return {
+            "npm-version-check": Step(
+                check_version,
+                help="Refuse + build metadata, which npm drops, and latest from a pull request",
+            ),
+            "npm-cli-check": Step(
+                lambda: require_npm_cli(self.ctx),
+                after="npm-version-check",
+                help=f"Require npm {MIN_NPM_CLI_TEXT} or later, which trusted publishing needs",
+            ),
+            "npm-pack": Step(
+                pack, after="npm-cli-check", help="Pack the tarballs of each Publish phase"
+            ),
+        }
+
+    def _npm_publish(
+        self,
+        publisher: NpmPublisher,
+        step: str,
+        packed: "_Packed",
+        version: str,
+        npm_args: Sequence[str],
+        *,
+        limit: int | None = None,
+        dry_run: bool = False,
+    ) -> PhaseReport:
+        report = publisher.publish_phases(
+            self.ctx, packed.phases, version, npm_args, limit=limit, dry_run=dry_run
+        )
+        console.info(f"{step}: {report.summary()}", markup=False)
+        mark_step("passed", report.summary())
+        return report
+
+    def _verdaccio_steps(self, steps: Steps[Step], version: str, packed: "_Packed") -> Steps[Step]:
+        publisher = NpmPublisher(VERDACCIO)
         verdaccio = Verdaccio(self.ctx)
-        rehearsal = _Rehearsal()
 
         def publish(step: str, *, limit: int | None = None) -> PhaseReport:
-            report = publisher.publish_phases(
-                self.ctx, rehearsal.phases, version, verdaccio.npm_args, limit=limit
+            return self._npm_publish(
+                publisher, step, packed, version, verdaccio.npm_args, limit=limit
             )
-            console.info(f"{step}: {report.summary()}", markup=False)
-            mark_step("passed", report.summary())
-            return report
 
         def publish_again() -> None:
             report = publish("npm-publish-again")
             if report.uploaded:
                 console.error(
-                    f"Expected every package on {registry} already, but uploaded "
+                    f"Expected every package on {VERDACCIO} already, but uploaded "
                     f"{', '.join(report.uploaded)}.",
                     markup=False,
                 )
@@ -119,23 +191,8 @@ class NodeLibSpace(BaseLibSpace):
         def publish_all() -> None:
             publish("npm-publish")
 
-        def pack() -> None:
-            rehearsal.phases = self._npm_publish_phases(version)
-
         steps.add(
             {
-                "npm-version-check": Step(
-                    lambda: refuse_build_metadata(version),
-                    help="Refuse a version with + build metadata, which npm drops",
-                ),
-                "npm-cli-check": Step(
-                    lambda: require_npm_cli(self.ctx),
-                    after="npm-version-check",
-                    help=f"Require npm {MIN_NPM_CLI_TEXT} or later, which trusted publishing needs",
-                ),
-                "npm-pack": Step(
-                    pack, after="npm-cli-check", help="Pack the tarballs of each Publish phase"
-                ),
                 "verdaccio-start": Step(
                     verdaccio.start,
                     after="npm-pack",
@@ -169,43 +226,6 @@ class NodeLibSpace(BaseLibSpace):
             help="Removes the Verdaccio container, even after a failed step",
         )
 
-    def _npm_deploy_steps(self, steps: Steps[Step], version: str, *, dry_run: bool) -> Steps[Step]:
-        publisher = NpmPublisher(NPM)
-        phases: list[list[Path]] = []
-
-        def pack() -> None:
-            phases[:] = self._npm_publish_phases(version)
-
-        def publish() -> None:
-            if not (dry_run or self.ctx.dry_run or bake_settings.github_actions):
-                console.error(NO_OIDC, markup=False)
-                raise typer.Exit(1)
-            report = publisher.publish_phases(self.ctx, phases, version, NPM_ARGS, dry_run=dry_run)
-            console.info(f"npm-publish: {report.summary()}", markup=False)
-            mark_step("passed", report.summary())
-
-        return steps.add(
-            {
-                "npm-version-check": Step(
-                    lambda: refuse_build_metadata(version),
-                    help="Refuse a version with + build metadata, which npm drops",
-                ),
-                "npm-cli-check": Step(
-                    lambda: require_npm_cli(self.ctx),
-                    after="npm-version-check",
-                    help=f"Require npm {MIN_NPM_CLI_TEXT} or later, which trusted publishing needs",
-                ),
-                "npm-pack": Step(
-                    pack, after="npm-cli-check", help="Pack the tarballs of each Publish phase"
-                ),
-                "npm-publish": Step(
-                    publish,
-                    after="npm-pack",
-                    help="Upload every phase in order by trusted publishing, skipping what npm has",
-                ),
-            }
-        )
-
     def _get_check_deploy_steps(
         self, version: str, *, registry: str | None = None, **options: object
     ) -> Steps[Step]:
@@ -226,24 +246,38 @@ class NodeLibSpace(BaseLibSpace):
             console.echo(f"Would check npm for every package at {version}", highlight=False)
             return
         names = [name for phase in self._npm_packages() for name in phase]
-        missing = names
+        unresolved = dict.fromkeys(names, MISSING)
         for delay in (*CHECK_RETRY_DELAYS, None):
-            missing = [name for name in missing if lookup_release(NPM, name, version) is None]
-            if not missing or delay is None:
+            unresolved = {
+                name: state
+                for name in unresolved
+                if (state := _npm_lookup(name, version)) != PRESENT
+            }
+            if not unresolved or delay is None:
                 break
             console.echo(
-                f"Retrying in {delay}s: {len(missing)} of {len(names)} missing", highlight=False
+                f"Retrying in {delay}s: {len(unresolved)} of {len(names)} not confirmed",
+                highlight=False,
             )
             time.sleep(delay)
         for name in names:
-            state = "Missing" if name in missing else "Present"
-            console.echo(f"{state} {name}@{version}", highlight=False)
-        if missing:
+            label, _, error = unresolved.get(name, PRESENT).partition(": ")
+            detail = f": {error}" if error else ""
+            console.echo(f"{label} {name}@{version}{detail}", highlight=False)
+        if unresolved:
             console.error(
-                f"{len(missing)} of {len(names)} packages are not on npm at {version}.",
+                f"{len(unresolved)} of {len(names)} packages are unconfirmed on npm at {version}.",
                 markup=False,
             )
             raise typer.Exit(1)
+
+
+def _npm_lookup(name: str, version: str) -> str:
+    try:
+        return MISSING if lookup_release(NPM, name, version) is None else PRESENT
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        # a 5xx or a dropped connection says nothing about the package: ask again
+        return f"{LOOKUP_FAILED}: {error}"
 
 
 __all__ = ["NPM", "VERDACCIO", "NodeLibSpace"]

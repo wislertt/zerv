@@ -1,4 +1,5 @@
 import json
+import os
 import shlex
 import subprocess
 import tarfile
@@ -16,11 +17,17 @@ if TYPE_CHECKING:
     from bake.cli.common.context import Context
 
 NpmRegistry = Literal["verdaccio", "npm"]
+VERDACCIO, NPM = get_args(NpmRegistry)
 PRERELEASE_TAG = "next"
 RELEASE_TAG = "latest"
 # trusted publishing needs this npm CLI or later
 MIN_NPM_CLI = (11, 5, 1)
 MIN_NPM_CLI_TEXT = ".".join(map(str, MIN_NPM_CLI))
+# GitHub Actions names the event that started the run here
+GITHUB_EVENT_NAME = "GITHUB_EVENT_NAME"
+PULL_REQUEST_EVENT = "pull_request"
+# the npm error code of a package that has no such name: an answer, not a failed lookup
+NOT_FOUND = "E404"
 
 
 def dist_tag(version: str) -> str:
@@ -32,6 +39,17 @@ def refuse_build_metadata(version: str) -> None:
         console.error(
             f"{version} has + build metadata, which npm drops: two builds would collide on one "
             "npm version. Pass a version without it.",
+            markup=False,
+        )
+        raise typer.Exit(1)
+
+
+def refuse_release_on_pull_request(version: str) -> None:
+    """`latest` moves only from the default branch: a pull_request run publishes prereleases."""
+    if dist_tag(version) == RELEASE_TAG and os.environ.get(GITHUB_EVENT_NAME) == PULL_REQUEST_EVENT:
+        console.error(
+            f"{version} would publish under {RELEASE_TAG} from a {PULL_REQUEST_EVENT} run, which "
+            "would move what users install by default. Publish a prerelease version instead.",
             markup=False,
         )
         raise typer.Exit(1)
@@ -110,7 +128,18 @@ class NpmPublisher(Publisher):
             # a missing version exits 1 with E404, an answer and not a failure to show
             echo=False,
         )
-        return result.returncode == 0 and (result.stdout or "").strip() == version
+        if result.returncode == 0:
+            # an unknown version of a known package answers nothing, exit 0
+            return (result.stdout or "").strip() == version
+        stderr = (result.stderr or "").strip()
+        if NOT_FOUND in stderr:
+            return False
+        console.error(
+            f"Looking up {name}@{version} on {self.registry} failed, so whether to upload it is "
+            f"unknown:\n{stderr or f'npm view exited {result.returncode}'}",
+            markup=False,
+        )
+        raise typer.Exit(1)
 
     def publish_phases(
         self,
@@ -152,11 +181,16 @@ class NpmPublisher(Publisher):
 
 
 __all__ = [
+    "GITHUB_EVENT_NAME",
     "MIN_NPM_CLI_TEXT",
+    "NPM",
+    "PULL_REQUEST_EVENT",
+    "VERDACCIO",
     "NpmPublisher",
     "NpmRegistry",
     "PhaseReport",
     "dist_tag",
     "refuse_build_metadata",
+    "refuse_release_on_pull_request",
     "require_npm_cli",
 ]

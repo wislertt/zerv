@@ -125,16 +125,8 @@ class NpmMixin(BunSpace, NodeLibSpace):
                 f"npm pack {_sh(main)} {_sh(host_dir)} --pack-destination {_sh(tarballs)}",
                 cwd=work,
             )
-            self.ctx.run("npm init -y", cwd=project)
             packed = " ".join(_sh(path) for path in sorted(tarballs.glob("*.tgz")))
-            self.ctx.run(f"npm install --no-audit --no-fund {packed}", cwd=project)
-            result = self.ctx.run(
-                "npx --no-install zerv --version", cwd=project, capture_output=True
-            )
-            if not result.stdout.startswith("zerv "):
-                console.error(f"Unexpected `npx zerv --version` output: {result.stdout!r}")
-                raise typer.Exit(1)
-            console.success(f"npx zerv --version: {result.stdout.strip()}")
+            self._install_and_run_zerv(project, packed)
 
     def _npm_packages(self) -> list[list[str]]:
         result = self.ctx.run(
@@ -205,26 +197,19 @@ class NpmMixin(BunSpace, NodeLibSpace):
 
     def _npm_rehearse(self, registry_url: str, version: str) -> None:
         with tempfile.TemporaryDirectory(prefix="zerv-npm-rehearse-") as tmp:
-            project = Path(tmp)
-            self.ctx.run("npm init -y", cwd=project, capture_output=True)
-            self.ctx.run(
-                [
-                    "npm",
-                    "install",
-                    "--no-audit",
-                    "--no-fund",
-                    f"{MAIN_PACKAGE}@{version}",
-                    "--registry",
-                    registry_url,
-                ],
-                cwd=project,
+            self._install_and_run_zerv(
+                Path(tmp), f"{MAIN_PACKAGE}@{version} --registry {shlex.quote(registry_url)}"
             )
-            result = self.ctx.run(
-                ["npx", "--no-install", "zerv", "--version"], cwd=project, capture_output=True
+
+    def _install_and_run_zerv(self, project: Path, install: str) -> None:
+        self.ctx.run("npm init -y", cwd=project, capture_output=True)
+        self.ctx.run(f"npm install --no-audit --no-fund {install}", cwd=project)
+        result = self.ctx.run("npx --no-install zerv --version", cwd=project, capture_output=True)
+        if self.ctx.dry_run:
+            return
+        if not result.stdout.startswith("zerv "):
+            console.error(
+                f"Unexpected `npx zerv --version` output: {result.stdout!r}", markup=False
             )
-            if self.ctx.dry_run:
-                return
-            if not result.stdout.startswith("zerv "):
-                console.error(f"Unexpected `zerv --version` output: {result.stdout!r}")
-                raise typer.Exit(1)
-            console.success(f"zerv --version: {result.stdout.strip()}")
+            raise typer.Exit(1)
+        console.success(f"npx zerv --version: {result.stdout.strip()}")

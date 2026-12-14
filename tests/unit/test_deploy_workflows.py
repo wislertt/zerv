@@ -13,7 +13,7 @@ def _jobs(workflow: str) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
-class TestVerdaccioRehearsal:
+class TestVerdaccioDeployJob:
     def test_runs_on_every_run_with_the_build_and_its_version(self, workflow: str) -> None:
         job = _jobs(workflow)["deploy-verdaccio"]
 
@@ -36,12 +36,20 @@ class TestVerdaccioRehearsal:
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
-class TestNpmDeploy:
-    def test_runs_after_the_verdaccio_rehearsal(self, workflow: str) -> None:
-        assert "deploy-verdaccio" in _jobs(workflow)["deploy-npm"]["needs"]
+class TestNpmDeployJob:
+    def test_runs_after_the_build_and_the_verdaccio_rehearsal(self, workflow: str) -> None:
+        needs = _jobs(workflow)["deploy-npm"]["needs"]
 
-    def test_uploads_by_trusted_publishing(self, workflow: str) -> None:
-        assert _jobs(workflow)["deploy-npm"]["permissions"]["id-token"] == "write"
+        assert "build" in needs
+        assert "deploy-verdaccio" in needs
+
+    def test_uploads_by_trusted_publishing_and_only_reads_the_repository(
+        self, workflow: str
+    ) -> None:
+        assert _jobs(workflow)["deploy-npm"]["permissions"] == {
+            "contents": "read",
+            "id-token": "write",
+        }
 
     def test_deploys_to_npm_at_the_semver_version(self, workflow: str) -> None:
         job = _jobs(workflow)["deploy-npm"]

@@ -240,6 +240,9 @@ Port these to bakefile after the first real npm release. Each ticket ticks its o
 - [x] (a) The npm version lookup, as an `npm` branch of `lookup_release` (ticket 03)
 - [x] (c) The npm `RegistryJob` with `id-token: write` (ticket 03)
 - [x] A third `NodeLibSpace` hook, `_npm_packages()`, the package names per Publish phase, so `check-deploy` needs no artifacts (ticket 03)
-- [x] `check-deploy --registry npm` retries its lookups of what is missing, at most twice (ticket 03)
+- [x] `check-deploy --registry npm` retries its lookups of what is missing or got no answer (a 5xx or a network error), at most twice, and reports each package `Present`, `Missing` or `Lookup failed` (ticket 03, review fixes)
 - [x] `check_deploy` takes its version format from the publisher (ticket 03): bakelib's `BaseLibSpace.check_deploy` already does; only zerv's `WheelMixin.check_deploy` override needed it
 - [x] The npm deploy jobs in CI and CD, each needing the Verdaccio job (tickets 04 and 05)
+- [x] The upload-time skip-if-present fails on a failed `npm view` instead of reading it as absent; only `E404` means absent (review fixes)
+- [x] `latest` only from the default branch: the npm deploy refuses a release version when `GITHUB_EVENT_NAME` is `pull_request`, before packing; Verdaccio is exempt (review fixes)
+- [x] `deploy --registry verdaccio --dry-run` starts no container and prints the publishes, like the npm dry run (review fixes)
