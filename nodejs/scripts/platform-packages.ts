@@ -58,7 +58,7 @@ function pinOptionalDependencies(mainPackage: string, version: string): void {
     const manifest = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>
     manifest.version = version
     manifest.optionalDependencies = Object.fromEntries(
-        PLATFORM_TARGETS.map((target) => [target.packageName, `${version}-broken`])
+        PLATFORM_TARGETS.map((target) => [target.packageName, version])
     )
     writeJson(path, manifest)
 }
