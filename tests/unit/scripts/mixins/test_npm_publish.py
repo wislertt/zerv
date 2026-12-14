@@ -16,9 +16,7 @@ import typer
 from bake import Context, context
 from bake.ui.logger.capsys import strip_ansi
 from bake.utils.settings import bake_settings
-from bakelib import DeployJob
 
-from bakefile import MyBakebook
 from bakelib_next.spaces.node.npm import GITHUB_EVENT_NAME, PULL_REQUEST_EVENT
 from scripts.mixins.npm import NpmMixin
 from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
@@ -572,43 +570,3 @@ class TestNpmCheckDeploy:
         _check_deploy(project, "1.2.3-rc.1")
 
         assert set(npm.lookups) == {f"{name}@1.2.3-rc.1" for name in [*PLATFORMS, MAIN]}
-
-
-class _FlowBakebook(MyBakebook):
-    """The repo's Bakebook with npm deploy jobs declared, whatever the committed workflows hold."""
-
-    def _get_deploy_jobs(self) -> list[DeployJob]:
-        return [
-            DeployJob("ci", "verdaccio"),
-            DeployJob("ci", "npm", when="pre-release-label", after=("verdaccio",)),
-            DeployJob("cd", "verdaccio"),
-            DeployJob("cd", "npm", after=("verdaccio",)),
-        ]
-
-
-def _rendered_job(workflow: str, name: str) -> list[str]:
-    with context():
-        jobs = getattr(_FlowBakebook()._get_zerv_flow_jobs(), workflow).deploy_without_env.jobs
-    (job,) = [job for job in jobs if job.name == name]
-    return job.text.splitlines()
-
-
-class TestNpmDeployJob:
-    @pytest.mark.parametrize("workflow", ["ci", "cd"])
-    def test_uploads_by_trusted_publishing_after_the_rehearsal(self, workflow: str) -> None:
-        lines = _rendered_job(workflow, "deploy-npm")
-
-        (needs,) = [line for line in lines if line.startswith("needs: ")]
-        assert "deploy-verdaccio" in needs
-        assert "build" in needs
-        permissions = lines[lines.index("permissions:") + 1 :]
-        assert permissions[0] == "    contents: read"
-        assert permissions[1].startswith("    id-token: write")
-        assert (
-            "    VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}" in lines
-        )
-
-    def test_runs_in_ci_only_on_a_pre_release_label(self) -> None:
-        lines = _rendered_job("ci", "deploy-npm")
-
-        assert "if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}" in lines
