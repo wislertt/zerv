@@ -125,7 +125,7 @@ jobs:
 
     deploy-test-pypi:
         name: deploy-test-pypi
-        needs: [build, check-pre-release]
+        needs: [build, zerv-versioning, check-pre-release]
         if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
         runs-on: ubuntu-latest
         timeout-minutes: 15
@@ -134,6 +134,7 @@ jobs:
             id-token: write # upload by trusted publishing
         env:
             REGISTRY: test-pypi
+            VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
         defaults:
             run:
                 shell: bash
@@ -164,6 +165,9 @@ jobs:
             - name: deploy
               run: bake deploy --registry "$REGISTRY"
 
+            - name: check-deploy
+              run: bake check-deploy --registry "$REGISTRY" --version "$VERSION"
+
     deploy-crates:
         name: deploy-crates
         needs: [zerv-versioning, check-pre-release]
@@ -174,5 +178,58 @@ jobs:
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
             dry_run: true
+
+    deploy-local-npm:
+        name: deploy-local-npm
+        needs: [build, zerv-versioning]
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+        env:
+            REGISTRY: local-npm
+            VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  cache: false # a publishing job restores no cache
+
+            - name: install-dependencies
+              run: |
+                  bun install --frozen-lockfile --cwd nodejs --ignore-scripts
+                  uv sync --all-extras --all-groups --frozen --all-packages
+
+            - name: setup-path
+              run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - name: download-dist
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  pattern: dist-*
+                  path: artifacts/
+
+            - name: deploy
+              run: bake deploy --registry "$REGISTRY" --version "$VERSION"
+
+            - name: check-deploy
+              run: bake check-deploy --registry "$REGISTRY" --version "$VERSION"
+
+    deploy-npm:
+        name: deploy-npm
+        needs: [build, zerv-versioning, check-pre-release]
+        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
+        permissions:
+            contents: read
+            id-token: write # upload by trusted publishing
+        uses: $/.github/workflows/deploy-npm.yml
+        with:
+            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
 
     # additional jobs

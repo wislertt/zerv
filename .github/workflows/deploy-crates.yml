@@ -56,4 +56,8 @@ jobs:
                   BAKE_PUBLISH_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
               run: bake deploy --registry "$REGISTRY" --version "$VERSION" ${DRY_RUN:+"$DRY_RUN"}
 
+            - name: check-deploy
+              if: ${{ !inputs.dry_run }}
+              run: bake check-deploy --registry "$REGISTRY" --version "$VERSION"
+
     # additional jobs

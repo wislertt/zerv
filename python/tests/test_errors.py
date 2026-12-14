@@ -117,3 +117,10 @@ def test_version_without_installed_metadata(monkeypatch):
 
     monkeypatch.setattr(zerv, "_version", missing)
     assert zerv._get_version() == "0.0.0"
+
+
+def test_errors_documentation_example():
+    with pytest.raises(zerv.ZervError) as exc_info:
+        zerv.check("invalid", format="semver")
+    assert exc_info.value.kind == "InvalidVersion"
+    assert exc_info.value.message == "Invalid version: invalid - Invalid SemVer format"

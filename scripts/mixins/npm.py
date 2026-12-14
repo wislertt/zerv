@@ -8,8 +8,16 @@ from pathlib import Path
 import typer
 from bake import command, console
 from bakelib import BunSpace
+from bakelib.utils.dry_run import remove_tree
+
+from bakelib_next import NodeLibSpace
+from scripts.mixins.github_release import ARTIFACTS_DIR
+from scripts.mixins.wheel import extract_release_binaries
 
 JS_LCOV = "coverage/lcov.info"
+MAIN_PACKAGE = "zerv-version"
+# repacked on every deploy: the same artifacts pack to the same bytes
+NPM_WORK = Path("target") / "npm"
 
 JS_PLATFORMS_SNIPPET = """
 const p = await import("./dist/platforms.js")
@@ -20,6 +28,11 @@ console.log(JSON.stringify({
     host: { ...host, asset: asset(host) },
     assets: p.PLATFORM_TARGETS.map(asset),
 }))
+"""
+
+PLATFORM_NAMES_SNIPPET = """
+const { PLATFORM_TARGETS } = await import("./src/platforms.ts")
+console.log(JSON.stringify(PLATFORM_TARGETS.map((t) => t.packageName)))
 """
 
 
@@ -53,7 +66,7 @@ def _sh(path: Path) -> str:
     return shlex.quote(path.as_posix())
 
 
-class NpmMixin(BunSpace):
+class NpmMixin(BunSpace, NodeLibSpace):
     def _test_js(self) -> None:
         lcov = Path(self.node_project_dir) / JS_LCOV
         lcov.parent.mkdir(parents=True, exist_ok=True)
@@ -112,13 +125,91 @@ class NpmMixin(BunSpace):
                 f"npm pack {_sh(main)} {_sh(host_dir)} --pack-destination {_sh(tarballs)}",
                 cwd=work,
             )
-            self.ctx.run("npm init -y", cwd=project)
             packed = " ".join(_sh(path) for path in sorted(tarballs.glob("*.tgz")))
-            self.ctx.run(f"npm install --no-audit --no-fund {packed}", cwd=project)
-            result = self.ctx.run(
-                "npx --no-install zerv --version", cwd=project, capture_output=True
+            self._install_and_run_zerv(project, packed)
+
+    def _npm_packages(self) -> list[list[str]]:
+        result = self.ctx.run(
+            ["node", "--input-type=module", "-e", PLATFORM_NAMES_SNIPPET],
+            cwd=Path(self.node_project_dir).resolve(),
+            capture_output=True,
+            stream=False,
+            echo=False,
+        )
+        if self.ctx.dry_run:
+            return []
+        return [sorted(json.loads(result.stdout)), [MAIN_PACKAGE]]
+
+    def _npm_publish_phases(self, version: str) -> list[list[Path]]:
+        work = NPM_WORK.resolve()
+        if self.ctx.dry_run:
+            console.echo(
+                f"Would pack {MAIN_PACKAGE} and its Platform packages at {version} into "
+                f"{NPM_WORK.as_posix()}/ from the binaries in {ARTIFACTS_DIR}/",
+                highlight=False,
             )
-            if not result.stdout.startswith("zerv "):
-                console.error(f"Unexpected `npx zerv --version` output: {result.stdout!r}")
-                raise typer.Exit(1)
-            console.success(f"npx zerv --version: {result.stdout.strip()}")
+            return []
+        remove_tree(work, dry_run=False)
+        binaries = work / "bin"
+        extract_release_binaries(Path(ARTIFACTS_DIR), binaries)
+        package = Path(self.node_project_dir).resolve()
+        self._node_run("bun run build")
+        main = work / "main"
+        main.mkdir(parents=True)
+        shutil.copy2(package / "package.json", main / "package.json")
+        shutil.copytree(package / "dist", main / "dist")
+        packages = work / "packages"
+        self.ctx.run(
+            [
+                "node",
+                (package / "scripts" / "platform-packages.ts").as_posix(),
+                "--binaries",
+                binaries.as_posix(),
+                "--out",
+                packages.as_posix(),
+                "--version",
+                version,
+                "--main-package",
+                main.as_posix(),
+            ]
+        )
+        platforms = sorted(path for path in packages.iterdir() if path.is_dir())
+        return [
+            self._npm_pack(work / "tarballs", platforms),
+            self._npm_pack(work / "tarballs", [main]),
+        ]
+
+    def _npm_pack(self, out: Path, directories: list[Path]) -> list[Path]:
+        out.mkdir(parents=True, exist_ok=True)
+        result = self.ctx.run(
+            [
+                "npm",
+                "pack",
+                "--json",
+                "--pack-destination",
+                out.as_posix(),
+                *(directory.as_posix() for directory in directories),
+            ],
+            capture_output=True,
+            stream=False,
+        )
+        return [out / packed["filename"] for packed in json.loads(result.stdout)]
+
+    def _npm_rehearse(self, registry_url: str, version: str) -> None:
+        with tempfile.TemporaryDirectory(prefix="zerv-npm-rehearse-") as tmp:
+            self._install_and_run_zerv(
+                Path(tmp), f"{MAIN_PACKAGE}@{version} --registry {shlex.quote(registry_url)}"
+            )
+
+    def _install_and_run_zerv(self, project: Path, install: str) -> None:
+        self.ctx.run("npm init -y", cwd=project, capture_output=True)
+        self.ctx.run(f"npm install --no-audit --no-fund {install}", cwd=project)
+        result = self.ctx.run("npx --no-install zerv --version", cwd=project, capture_output=True)
+        if self.ctx.dry_run:
+            return
+        if not result.stdout.startswith("zerv "):
+            console.error(
+                f"Unexpected `npx zerv --version` output: {result.stdout!r}", markup=False
+            )
+            raise typer.Exit(1)
+        console.success(f"npx zerv --version: {result.stdout.strip()}")

@@ -49,7 +49,12 @@ BUILD_TARGETS = [
 
 RegistryOption = Annotated[
     str | None,
-    typer.Option(help="Registry to upload to: test-pypi (default), pypi, crates or github-release"),
+    typer.Option(
+        help=(
+            "Registry to upload to: test-pypi (default), pypi, crates, github-release, "
+            "local-npm or npm"
+        )
+    ),
 ]
 
 
@@ -105,7 +110,7 @@ def _read_wheel_binary(dist: Path = Path(DIST)) -> tuple[Path, str, bytes]:
         return wheels[0], Path(bins[0]).name, zf.read(bins[0])
 
 
-def _extract_release_binaries(artifacts: Path, out: Path) -> list[Path]:
+def extract_release_binaries(artifacts: Path, out: Path) -> list[Path]:
     expected = {leg.target for leg in BUILD_TARGETS if leg.target}
     found = {
         path.name.removeprefix(ARTIFACT_PREFIX): path
@@ -188,8 +193,12 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
             DeployJob("cd", "github-release"),
             # cargo-binstall fetches the release binaries of the crate's version
             DeployJob("cd", "crates", after=("github-release",)),
+            DeployJob("cd", "local-npm"),
+            DeployJob("cd", "npm"),
             DeployJob("ci", "test-pypi", when="pre-release-label"),
             DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
+            DeployJob("ci", "local-npm"),
+            DeployJob("ci", "npm", when="pre-release-label"),
         ]
 
     def _get_release_assets(self, artifacts_dir: Path) -> list[Path]:
@@ -199,7 +208,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
                 f"{RELEASE_BIN}/"
             )
             return []
-        return _extract_release_binaries(artifacts_dir, RELEASE_BIN)
+        return extract_release_binaries(artifacts_dir, RELEASE_BIN)
 
     def _get_version(self) -> str:
         return self._get_consistent_version((RustSpace, PythonSpace, BunSpace))
@@ -315,7 +324,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
         **_: Unpack[SteppedOptions],
     ) -> Steps[Step]:
         registry = self._resolve_registry(registry)
-        version_format = "semver" if registry in CratesPublisher.valid_registries else "pep440"
+        version_format = self.get_publisher(registry).version_format
         resolved = self._determine_new_version(version, version_format=version_format)
         return self._or_no_checks(self._get_check_deploy_steps(resolved, registry=registry))
 

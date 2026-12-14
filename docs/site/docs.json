@@ -41,6 +41,7 @@
                 "https://github.com/wislertt/zerv",
                 "https://pypi.org/project/zerv-version/",
                 "https://crates.io/crates/zerv",
+                "https://www.npmjs.com/package/zerv-version",
                 "https://wisl.dev"
             ]
         }
@@ -63,6 +64,10 @@
                     {
                         "label": "crates.io",
                         "href": "https://crates.io/crates/zerv"
+                    },
+                    {
+                        "label": "npm",
+                        "href": "https://www.npmjs.com/package/zerv-version"
                     },
                     {
                         "label": "zerv-flow demo",
@@ -123,7 +128,7 @@
             },
             {
                 "group": "Library API",
-                "pages": ["library/rust"]
+                "pages": ["library/rust", "library/javascript"]
             },
             {
                 "group": "Troubleshooting",

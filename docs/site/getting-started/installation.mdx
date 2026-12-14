@@ -1,13 +1,15 @@
 ---
-title: Install zerv from PyPI, crates.io, or binaries
+title: Install zerv from PyPI, npm, crates.io, or binaries
 sidebarTitle: Installation
-description: Install zerv from PyPI, crates.io, or a pre-built binary.
+description: Install zerv from PyPI, npm, crates.io, or a pre-built binary.
 ---
 
 ## Requirements
 
 - **PyPI wheel**: Python 3.11 through 3.15. The wheel bundles the compiled binary; no Rust
   toolchain is needed.
+- **npm package**: Node 22 or later. npm installs only the platform package for your OS, CPU
+  and libc; no Rust toolchain is needed.
 - **crates.io / pre-built binaries**: no runtime dependencies at all.
 - **Operating systems**: Linux (glibc >= 2.17 or musl), macOS 10.12+, Windows x64/arm64.
 
@@ -29,6 +31,24 @@ Python as a project dependency:
 
 ```bash
 uv add zerv-version
+```
+
+Node via npm, as a project dependency:
+
+```bash
+npm install zerv-version
+```
+
+Node via npm, as a global CLI tool:
+
+```bash
+npm install -g zerv-version
+```
+
+Node via npx, without installing:
+
+```bash
+npx zerv-version --version
 ```
 
 Rust via cargo:
@@ -75,6 +95,27 @@ zerv.version(source="stdin", stdin=ZERV_RON, output_format="semver")
 
 Every CLI option of `version`, `flow`, `check` and `render` maps to a snake_case keyword argument, except `--directory`, which is `repo_path`.
 
+A failed call raises `zerv.ZervError`, a `RuntimeError`. Match on `err.kind`, the same stable
+kind the CLI writes with `ZERV_ERROR_FORMAT=json` (see [Error kinds](/cli/zerv#error-kinds)).
+`err.message` is the CLI error message and may change between releases:
+
+```python
+import zerv
+
+try:
+    zerv.check("invalid", format="semver")
+except zerv.ZervError as err:
+    err.kind     # "InvalidVersion"
+    err.message  # "Invalid version: invalid - Invalid SemVer format"
+```
+
+{/* Corresponding test: python/tests/test_errors.py:test_errors_documentation_example */}
+
+## Use from JavaScript and TypeScript
+
+The npm package also exposes a JavaScript and TypeScript API, with async and sync calls. See
+the [JavaScript and TypeScript API](/library/javascript).
+
 ## Uninstall
 
 ```bash
@@ -86,6 +127,10 @@ pip uninstall zerv-version
 
 # Python (uv tool)
 uv tool uninstall zerv-version
+
+# Node (npm)
+npm uninstall zerv-version
+npm uninstall -g zerv-version
 
 # Manual binary
 rm ~/.local/bin/zerv
