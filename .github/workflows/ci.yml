@@ -188,7 +188,7 @@ jobs:
         defaults:
             run:
                 shell: bash
-        steps:
+        steps: &deploy-steps-2
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -213,5 +213,22 @@ jobs:
 
             - name: deploy
               run: bake deploy --registry "$REGISTRY" --version "$VERSION"
+
+    deploy-npm:
+        name: deploy-npm
+        needs: [build, zerv-versioning, check-pre-release, deploy-verdaccio]
+        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+            id-token: write # upload by trusted publishing
+        env:
+            REGISTRY: npm
+            VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
+        defaults:
+            run:
+                shell: bash
+        steps: *deploy-steps-2
 
     # additional jobs
