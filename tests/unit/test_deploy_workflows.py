@@ -33,3 +33,32 @@ class TestVerdaccioRehearsal:
 
         assert "merge-multiple" not in steps["download-dist"]["with"]
         assert steps["deploy"]["run"] == 'bake deploy --registry "$REGISTRY" --version "$VERSION"'
+
+
+@pytest.mark.parametrize("workflow", ["ci", "cd"])
+class TestNpmDeploy:
+    def test_runs_after_the_verdaccio_rehearsal(self, workflow: str) -> None:
+        assert "deploy-verdaccio" in _jobs(workflow)["deploy-npm"]["needs"]
+
+    def test_uploads_by_trusted_publishing(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-npm"]["permissions"]["id-token"] == "write"
+
+    def test_deploys_to_npm_at_the_semver_version(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-npm"]
+        steps = {step["name"]: step for step in job["steps"]}
+
+        assert job["env"]["REGISTRY"] == "npm"
+        assert (
+            job["env"]["VERSION"]
+            == "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
+        )
+        assert steps["deploy"]["run"] == 'bake deploy --registry "$REGISTRY" --version "$VERSION"'
+
+    def test_runs_only_on_pre_release_labelled_prs_in_ci(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-npm"]
+
+        if workflow == "ci":
+            assert "check-pre-release" in job["needs"]
+            assert job["if"] == "${{ needs.check-pre-release.outputs.has_label == 'true' }}"
+        else:
+            assert "if" not in job
