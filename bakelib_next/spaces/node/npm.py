@@ -21,6 +21,8 @@ RELEASE_TAG = "latest"
 # trusted publishing needs this npm CLI or later
 MIN_NPM_CLI = (11, 5, 1)
 MIN_NPM_CLI_TEXT = ".".join(map(str, MIN_NPM_CLI))
+# the npm error code of a package that has no such name: an answer, not a failed lookup
+NOT_FOUND = "E404"
 
 
 def dist_tag(version: str) -> str:
@@ -110,7 +112,18 @@ class NpmPublisher(Publisher):
             # a missing version exits 1 with E404, an answer and not a failure to show
             echo=False,
         )
-        return result.returncode == 0 and (result.stdout or "").strip() == version
+        if result.returncode == 0:
+            # an unknown version of a known package answers nothing, exit 0
+            return (result.stdout or "").strip() == version
+        stderr = (result.stderr or "").strip()
+        if NOT_FOUND in stderr:
+            return False
+        console.error(
+            f"Looking up {name}@{version} on {self.registry} failed, so whether to upload it is "
+            f"unknown:\n{stderr or f'npm view exited {result.returncode}'}",
+            markup=False,
+        )
+        raise typer.Exit(1)
 
     def publish_phases(
         self,

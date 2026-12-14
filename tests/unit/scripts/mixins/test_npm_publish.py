@@ -77,8 +77,13 @@ class FakeNpm:
         # per spec, how many more registry lookups miss it before it shows: replication lag
         self.lag: dict[str, int] = {}
         self.lookups: list[str] = []
+        # per spec, how many more registry lookups fail before one answers: an outage
+        self.outage: dict[str, int] = {}
+        self.outage_error = "503"
         self.sleeps: list[float] = []
         self.cli_version = "11.21.3"
+        # stderr of every `npm view`, which then exits 1: the registry did not answer
+        self.view_failure: str | None = None
 
     def run(self, ctx: Context, cmd: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         args = cmd.split() if isinstance(cmd, str) else [str(part) for part in cmd]
@@ -95,7 +100,7 @@ class FakeNpm:
             case ["npm", "pack", "--json", "--pack-destination", out, *dirs]:
                 return self._done(args, json.dumps([self._pack(cwd / d, cwd / out) for d in dirs]))
             case ["npm", "view", spec, "version", *_]:
-                return self._done(args, f"{self.registry[spec]}\n" if spec in self.registry else "")
+                return self._view(args, spec)
             case ["npm", "publish", tarball, "--tag", tag, *_]:
                 return self._publish(args, cwd / tarball, tag)
             case ["docker", "run", *rest]:
@@ -115,6 +120,11 @@ class FakeNpm:
         name, version = urllib.parse.unquote(url.removeprefix(prefix)).rsplit("/", 1)
         spec = f"{name}@{version}"
         self.lookups.append(spec)
+        if self.outage.get(spec, 0) > 0:
+            self.outage[spec] -= 1
+            if self.outage_error == "network":
+                raise urllib.error.URLError("Connection reset by peer")
+            raise urllib.error.HTTPError(url, 503, "Service Unavailable", Message(), None)
         if self.lag.get(spec, 0) > 0:
             self.lag[spec] -= 1
         elif spec in self.registry:
@@ -126,8 +136,10 @@ class FakeNpm:
         return [spec for spec, _ in self.uploads]
 
     @staticmethod
-    def _done(args: list[str], stdout: str = "", code: int = 0) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(args=args, returncode=code, stdout=stdout, stderr="")
+    def _done(
+        args: list[str], stdout: str = "", code: int = 0, stderr: str = ""
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=args, returncode=code, stdout=stdout, stderr=stderr)
 
     @staticmethod
     def _platform_packages(options: dict[str, str]) -> None:
@@ -150,6 +162,17 @@ class FakeNpm:
         with tarfile.open(out / filename, "w:gz") as tar:
             tar.addfile(info, io.BytesIO(data))
         return {"name": manifest["name"], "version": manifest["version"], "filename": filename}
+
+    def _view(self, args: list[str], spec: str) -> subprocess.CompletedProcess[str]:
+        if self.view_failure is not None:
+            return self._done(args, code=1, stderr=self.view_failure)
+        if spec in self.registry:
+            return self._done(args, f"{self.registry[spec]}\n")
+        name = spec.rsplit("@", 1)[0]
+        if any(known.rsplit("@", 1)[0] == name for known in self.registry):
+            # npm answers an unknown version of a known package with nothing, exit 0
+            return self._done(args)
+        return self._done(args, code=1, stderr=f"npm error code E404\nnpm error 404 '{spec}'\n")
 
     def sleep_for(self, seconds: float) -> None:
         self.sleeps.append(seconds)
@@ -379,6 +402,18 @@ class TestNpmDeploy:
         assert {tag for _, tag in npm.uploads} == {"latest"}
         assert not [cmd for cmd in npm.commands if cmd[:2] == ["docker", "run"]]
 
+    @pytest.mark.usefixtures("in_github_actions")
+    def test_a_failed_lookup_fails_the_upload_instead_of_reading_as_absent(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.view_failure = "npm error code E503\nnpm error 503 Service Unavailable\n"
+
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3", registry="npm")
+
+        assert npm.attempts == []
+        assert any("E503" in line for line in _output(capsys))
+
     @pytest.mark.usefixtures("outside_github_actions")
     def test_refuses_to_upload_outside_github_actions(self, project: Path, npm: FakeNpm) -> None:
         with pytest.raises(typer.Exit):
@@ -444,6 +479,39 @@ class TestNpmCheckDeploy:
         assert len([line for line in lines if line.startswith("Present ")]) == 9
         assert any(line.startswith("Retrying ") for line in lines)
         assert len(npm.sleeps) == 1
+
+    @pytest.mark.parametrize("error", ["503", "network"])
+    def test_a_failed_lookup_is_retried_like_a_missing_package(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str], error: str
+    ) -> None:
+        npm.registry.update({f"{name}@1.2.3": "1.2.3" for name in [*PLATFORMS, MAIN]})
+        npm.outage[f"{MAIN}@1.2.3"] = 1
+        npm.outage_error = error
+
+        _check_deploy(project, "1.2.3")
+
+        lines = _output(capsys)
+        assert len([line for line in lines if line.startswith("Present ")]) == 9
+        assert len(npm.sleeps) == 1
+
+    @pytest.mark.parametrize("error", ["503", "network"])
+    def test_a_lookup_that_keeps_failing_is_reported_and_fails(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str], error: str
+    ) -> None:
+        npm.registry.update({f"{name}@1.2.3": "1.2.3" for name in [*PLATFORMS, MAIN]})
+        npm.outage[f"{MAIN}@1.2.3"] = 99
+        npm.outage_error = error
+
+        with pytest.raises(typer.Exit) as exit_info:
+            _check_deploy(project, "1.2.3")
+
+        lines = _output(capsys)
+        assert exit_info.value.exit_code == 1
+        assert len([line for line in lines if line.startswith("Present ")]) == 8
+        assert [line.split()[2] for line in lines if line.startswith("Lookup failed ")] == [
+            f"{MAIN}@1.2.3:"
+        ]
+        assert 1 <= len(npm.sleeps) <= 3
 
     def test_checks_the_semver_version_npm_publishes(self, project: Path, npm: FakeNpm) -> None:
         npm.registry.update({f"{name}@1.2.3-rc.1": "1.2.3-rc.1" for name in [*PLATFORMS, MAIN]})

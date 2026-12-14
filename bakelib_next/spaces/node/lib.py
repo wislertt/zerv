@@ -1,4 +1,5 @@
 import time
+import urllib.error
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -34,6 +35,7 @@ NO_OIDC = (
     "npm uploads by trusted publishing, which needs the OIDC token only GitHub Actions gives "
     "a job. Pass --dry-run to see the publishes."
 )
+PRESENT, MISSING, LOOKUP_FAILED = "Present", "Missing", "Lookup failed"
 # seconds to wait before each new lookup of what is missing: the registry replicates a publish
 CHECK_RETRY_DELAYS = (10, 20)
 # a run killed after this many uploads leaves the first Publish phase half done
@@ -226,24 +228,38 @@ class NodeLibSpace(BaseLibSpace):
             console.echo(f"Would check npm for every package at {version}", highlight=False)
             return
         names = [name for phase in self._npm_packages() for name in phase]
-        missing = names
+        unresolved = dict.fromkeys(names, MISSING)
         for delay in (*CHECK_RETRY_DELAYS, None):
-            missing = [name for name in missing if lookup_release(NPM, name, version) is None]
-            if not missing or delay is None:
+            unresolved = {
+                name: state
+                for name in unresolved
+                if (state := _npm_lookup(name, version)) != PRESENT
+            }
+            if not unresolved or delay is None:
                 break
             console.echo(
-                f"Retrying in {delay}s: {len(missing)} of {len(names)} missing", highlight=False
+                f"Retrying in {delay}s: {len(unresolved)} of {len(names)} not confirmed",
+                highlight=False,
             )
             time.sleep(delay)
         for name in names:
-            state = "Missing" if name in missing else "Present"
-            console.echo(f"{state} {name}@{version}", highlight=False)
-        if missing:
+            label, _, error = unresolved.get(name, PRESENT).partition(": ")
+            detail = f": {error}" if error else ""
+            console.echo(f"{label} {name}@{version}{detail}", highlight=False)
+        if unresolved:
             console.error(
-                f"{len(missing)} of {len(names)} packages are not on npm at {version}.",
+                f"{len(unresolved)} of {len(names)} packages are unconfirmed on npm at {version}.",
                 markup=False,
             )
             raise typer.Exit(1)
+
+
+def _npm_lookup(name: str, version: str) -> str:
+    try:
+        return MISSING if lookup_release(NPM, name, version) is None else PRESENT
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        # a 5xx or a dropped connection says nothing about the package: ask again
+        return f"{LOOKUP_FAILED}: {error}"
 
 
 __all__ = ["NPM", "VERDACCIO", "NodeLibSpace"]
