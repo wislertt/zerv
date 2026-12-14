@@ -10,7 +10,13 @@ from bakelib.spaces.base import RegistryJob, TokenPermission
 from bakelib.spaces.lib import BaseLibSpace, Publisher
 
 from ..lib.registry import NPM_REGISTRY, lookup_release
-from .npm import NpmPublisher, PhaseReport, refuse_build_metadata
+from .npm import (
+    MIN_NPM_CLI_TEXT,
+    NpmPublisher,
+    PhaseReport,
+    refuse_build_metadata,
+    require_npm_cli,
+)
 from .verdaccio import VERDACCIO_IMAGE, Verdaccio
 
 VERDACCIO = "verdaccio"
@@ -122,8 +128,13 @@ class NodeLibSpace(BaseLibSpace):
                     lambda: refuse_build_metadata(version),
                     help="Refuse a version with + build metadata, which npm drops",
                 ),
+                "npm-cli-check": Step(
+                    lambda: require_npm_cli(self.ctx),
+                    after="npm-version-check",
+                    help=f"Require npm {MIN_NPM_CLI_TEXT} or later, which trusted publishing needs",
+                ),
                 "npm-pack": Step(
-                    pack, after="npm-version-check", help="Pack the tarballs of each Publish phase"
+                    pack, after="npm-cli-check", help="Pack the tarballs of each Publish phase"
                 ),
                 "verdaccio-start": Step(
                     verdaccio.start,

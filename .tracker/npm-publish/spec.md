@@ -236,6 +236,7 @@ Port these to bakefile after the first real npm release. Each ticket ticks its o
 - [x] `NpmPublisher` (ticket 01)
 - [x] The Verdaccio Test registry, started and removed by the deploy step (ticket 01)
 - [x] (b) A service container in generated deploy jobs: not needed (ticket 01)
+- [x] The `npm-cli-check` step: npm 11.5.1 or later before packing, also in a dry run (ticket 02)
 - [x] (a) The npm version lookup, as an `npm` branch of `lookup_release` (ticket 03)
 - [x] (c) The npm `RegistryJob` with `id-token: write` (ticket 03)
 - [x] A third `NodeLibSpace` hook, `_npm_packages()`, the package names per Publish phase, so `check-deploy` needs no artifacts (ticket 03)

@@ -192,8 +192,10 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
             DeployJob("cd", "github-release"),
             # cargo-binstall fetches the release binaries of the crate's version
             DeployJob("cd", "crates", after=("github-release",)),
+            DeployJob("cd", "verdaccio"),
             DeployJob("ci", "test-pypi", when="pre-release-label"),
             DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
+            DeployJob("ci", "verdaccio"),
         ]
 
     def _get_release_assets(self, artifacts_dir: Path) -> list[Path]:

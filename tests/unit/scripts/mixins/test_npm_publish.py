@@ -78,14 +78,18 @@ class FakeNpm:
         self.lag: dict[str, int] = {}
         self.lookups: list[str] = []
         self.sleeps: list[float] = []
+        self.cli_version = "11.21.3"
 
     def run(self, ctx: Context, cmd: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         args = cmd.split() if isinstance(cmd, str) else [str(part) for part in cmd]
         self.commands.append(args)
-        if ctx.obj.dry_run:
+        # dry_run=False runs a read-only command even in a dry run
+        if ctx.obj.dry_run and kwargs.get("dry_run") is not False:
             return self._done(args)
         cwd = Path(kwargs.get("cwd") or ".")
         match args:
+            case ["npm", "--version"]:
+                return self._done(args, f"{self.cli_version}\n")
             case ["node", script, *rest] if script.endswith("platform-packages.ts"):
                 self._platform_packages(dict(zip(rest[::2], rest[1::2], strict=True)))
             case ["npm", "pack", "--json", "--pack-destination", out, *dirs]:
@@ -265,6 +269,35 @@ class TestVerdaccioRehearsal:
         assert npm.uploads == []
         assert not (project / "target").exists()
 
+    @pytest.mark.parametrize("cli_version", ["11.5.0", "10.9.2", "9.99.99"])
+    def test_refuses_an_npm_older_than_trusted_publishing_needs_before_packing(
+        self, project: Path, npm: FakeNpm, cli_version: str
+    ) -> None:
+        npm.cli_version = cli_version
+
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3")
+
+        assert not [cmd for cmd in npm.commands if cmd[:2] in (["npm", "pack"], ["docker", "run"])]
+
+    @pytest.mark.parametrize("cli_version", ["11.5.1", "11.21.3", "12.0.0"])
+    def test_accepts_npm_from_11_5_1(self, project: Path, npm: FakeNpm, cli_version: str) -> None:
+        npm.cli_version = cli_version
+
+        _deploy(project, "1.2.3")
+
+        assert len(npm.uploaded) == 9
+
+    def test_a_dry_run_reads_the_npm_cli_version_and_uploads_nothing(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with context(chdir=project, dry_run=True):
+            _Bakebook().deploy("1.2.3", registry="verdaccio")
+
+        output = capsys.readouterr()
+        assert "npm 11.21.3 (>= 11.5.1)" in strip_ansi(output.out + output.err)
+        assert npm.uploads == []
+
     def test_removes_the_container_after_a_failed_step(self, project: Path, npm: FakeNpm) -> None:
         npm.failing.add(PLATFORMS[4])
 
@@ -293,6 +326,7 @@ class TestVerdaccioRehearsal:
         output = strip_ansi(capsys.readouterr().out)
         steps = [
             "npm-version-check",
+            "npm-cli-check",
             "npm-pack",
             "verdaccio-start",
             "npm-publish-partial",
