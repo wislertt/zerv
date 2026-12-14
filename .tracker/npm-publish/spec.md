@@ -19,11 +19,11 @@ zerv ships to PyPI, crates.io and GitHub releases, but not to npm.
 
 Every CD release publishes the 8 Platform packages, and then the Main package, to npm at the tag version under `latest`. It uses trusted publishing, with no token. The two Publish phases come in that order.
 
-Before any real upload, the same job runs a Rehearsal on a throwaway Verdaccio:
+Every CI and CD run also runs a Rehearsal on `local-npm`, a throwaway Verdaccio on the runner:
 
 - It publishes all 9 packages in phase order.
 - It installs `zerv-version` and runs `zerv --version`.
-- A failure blocks the real upload.
+- It runs alongside the real upload and does not gate it: the PR branching strategy is the gate, and the PR's own Rehearsal run is where a packaging break shows.
 
 Every PR runs the Rehearsal too. A PR carrying the `pre-release` label also publishes a real npm prerelease under the `next` dist-tag, the same way it publishes to TestPyPI.
 
@@ -43,8 +43,8 @@ The generic parts are built in `bakelib_next` and listed in this spec's "bakelib
 8. As a JS/TS developer on linux musl or arm64, I want a matching Platform package, so that zerv runs in Alpine and on ARM servers.
 9. As a JS/TS developer, I want an install page and a JS/TS API page with working examples, so that I can start without reading the source.
 10. As a maintainer, I want the Main package published only after all 8 Platform packages, so that no user installs a Main package whose optional dependencies are missing.
-11. As a maintainer, I want a Rehearsal on a throwaway registry before every real upload, so that ordering, manifest and `optionalDependencies` mistakes fail CI and not users.
-12. As a maintainer, I want the Rehearsal to block the real upload, so that a broken release can't reach npm.
+11. As a maintainer, I want a Rehearsal on a throwaway registry on every CI and CD run, so that ordering, manifest and `optionalDependencies` mistakes fail CI and not users.
+12. As a maintainer, I want the real upload not to wait for the Rehearsal, so that a release is not slowed by a check the PR already ran.
 13. As a maintainer, I want the Rehearsal to run on every PR, so that I find packaging breaks before merging.
 14. As a maintainer, I want to run the same Rehearsal locally with one command, so that I can debug it without pushing.
 15. As a maintainer, I want the Rehearsal to clean up its registry container even when it fails, so that local runs leave nothing behind.
@@ -85,7 +85,7 @@ Owner's decision of 2026-12-14, following the integration-branch rule of the iss
 - **Already on the registry:** checked by asking the registry for `name@version` before each upload. Error text isn't parsed, because the two registries word their errors differently.
 - **Dist-tag:** derived from the version. A version with a prerelease part gets `next`, and any other version gets `latest`. A version with `+` build metadata is refused before packing.
 - **Registries:**
-    - `verdaccio`: the Test registry. The deploy step starts it as a container from a pinned digest, uses a dummy token, and always removes it. It needs no job permissions.
+    - `local-npm`: the Test registry, a throwaway Verdaccio. The deploy step starts it as a container from a pinned digest, uses a dummy token, and always removes it. It needs no job permissions.
     - `npm`: trusted publishing with `id-token: write` and no token.
     - Both take the release binaries from the per-target build artifacts and a semver `--version`.
 
@@ -112,7 +112,7 @@ Owner's decision of 2026-12-14, following the integration-branch rule of the iss
     Its Rehearsal hook installs `zerv-version` and checks that `zerv --version` starts with `zerv `.
 
 - **The bakefile** keeps importing bakelib. Nothing from bakelib is copied.
-- **Deploy jobs:** the Verdaccio Rehearsal runs on every CI and CD run. The npm job runs on labelled PRs in CI and on every CD release, and each npm job needs the Verdaccio job. The workflows are regenerated, not hand-edited.
+- **Deploy jobs:** `deploy-local-npm`, the Rehearsal, runs on every CI and CD run. `deploy-npm` runs on labelled PRs in CI and on every CD release, in parallel with the Rehearsal, by calling the reusable `deploy-npm.yml` (trusted publishing checks only the calling workflow). The workflows are regenerated, not hand-edited.
 - **Tooling:** node goes in mise, so the deploy job gets npm 11.5.1 or later.
 
 ### Corrections to the original brief (checked at bakefile 0.0.111)
@@ -134,7 +134,7 @@ Owner's decision of 2026-12-14, following the integration-branch rule of the iss
 
 - **Seam 1: the `bake` commands on a test Bakebook, with `Context.run` faked.**
     - A `FakeNpm` holds the registry state. It answers version lookups and records each publish with its dist-tag. The style follows the GitHub CLI fake in the GitHub release mixin tests.
-    - The tests drive `deploy --registry verdaccio|npm`, `check-deploy --registry npm`, `--plan` and `--dry-run`.
+    - The tests drive `deploy --registry local-npm|npm`, `check-deploy --registry npm`, `--plan` and `--dry-run`.
     - They cover:
         - the phase order,
         - skip-if-present (3 present, 6 uploaded),
@@ -145,7 +145,7 @@ Owner's decision of 2026-12-14, following the integration-branch rule of the iss
         - the dry-run output.
     - No test calls `NodeLibSpace` or `NpmMixin` methods directly, so one fake covers the generic and the zerv parts.
     - Prior art: the wheel mixin tests (a test Bakebook with the recorded-runs fixture) and the GitHub release mixin tests (a fake CLI with state).
-- **Seam 2: the workflows generated by `bake mc`.** Render tests check that the npm deploy job has `id-token: write`, needs the Verdaccio job, and carries the label `if:` in CI. jactionlint, through `bake lint`, checks the regenerated files.
+- **Seam 2: the workflows generated by `bake mc`.** Render tests check that the npm deploy job calls `deploy-npm.yml` with `id-token: write`, does not need the Rehearsal job, and carries the label `if:` in CI. jactionlint, through `bake lint`, checks the regenerated files.
 - **Live checks, not unit tests.** These stay as checkboxes on each ticket, each with a negative check where the ticket names one:
     - the real Docker and Verdaccio run, locally on downloaded CI artifacts and then in CI,
     - the read-only npmjs.com lookups,
@@ -245,5 +245,6 @@ Port these to bakefile after the first real npm release. Each ticket ticks its o
 - [x] The npm deploy jobs in CI and CD, each needing the Verdaccio job (tickets 04 and 05)
 - [x] The upload-time skip-if-present fails on a failed `npm view` instead of reading it as absent; only `E404` means absent (review fixes)
 - [x] `latest` only from the default branch: the npm deploy refuses a release version when `GITHUB_EVENT_NAME` is `pull_request`, before packing; Verdaccio is exempt (review fixes)
-- [x] `deploy --registry verdaccio --dry-run` starts no container and prints the publishes, like the npm dry run (review fixes)
+- [x] `deploy --registry local-npm --dry-run` starts no container and prints the publishes, like the npm dry run (review fixes)
 - [x] A phase waits until the registry serves every package of the previous one (`npm view --prefer-online`, every 10s, at most 600s, then fails before the next phase); a publish refused for a version the registry then serves counts as a skip (ticket 12)
+- [x] The Test registry is named `local-npm`; the npm upload is a reusable workflow, `deploy-npm.yml`, and does not need the Rehearsal job (ticket 13)

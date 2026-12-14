@@ -7,7 +7,7 @@ Status: open
 - After each phase but the last, poll `npm view <pkg>@V version --prefer-online` for the phase's packages every 10s. Stop as soon as all are served; after 600s, fail before the next phase.
 - The skip-if-present lookup passes `--prefer-online`, so npm's local cache does not answer for the registry.
 - A publish that fails for a version the registry then serves counts as a skip: a re-run inside the lag sees it missing and npm refuses it as already published.
-- Verdaccio serves a publish at once, so the Rehearsal's first poll passes.
+- `local-npm` (Verdaccio) serves a publish at once, so the Rehearsal's first poll passes.
 
 **Blocked by:** 08
 

@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     import zerv
     from bake.cli.common.context import Context
 
-NpmRegistry = Literal["verdaccio", "npm"]
-VERDACCIO, NPM = get_args(NpmRegistry)
+NpmRegistry = Literal["local-npm", "npm"]
+LOCAL_NPM, NPM = get_args(NpmRegistry)
 PRERELEASE_TAG = "next"
 RELEASE_TAG = "latest"
 # trusted publishing needs this npm CLI or later
@@ -246,10 +246,10 @@ class NpmPublisher(Publisher):
 
 __all__ = [
     "GITHUB_EVENT_NAME",
+    "LOCAL_NPM",
     "MIN_NPM_CLI_TEXT",
     "NPM",
     "PULL_REQUEST_EVENT",
-    "VERDACCIO",
     "NpmPublisher",
     "NpmRegistry",
     "PhaseReport",

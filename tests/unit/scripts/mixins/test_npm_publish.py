@@ -241,7 +241,7 @@ def npm(monkeypatch: pytest.MonkeyPatch) -> FakeNpm:
     return fake
 
 
-def _deploy(project: Path, version: str, registry: str = "verdaccio", **options: Any) -> None:
+def _deploy(project: Path, version: str, registry: str = "local-npm", **options: Any) -> None:
     with context(chdir=project):
         _Bakebook().deploy(version, registry=registry, **options)
 
@@ -256,7 +256,7 @@ def _output(capsys: pytest.CaptureFixture[str]) -> list[str]:
     return strip_ansi(captured.out + captured.err).splitlines()
 
 
-class TestVerdaccioDeploy:
+class TestLocalNpmDeploy:
     def test_publishes_every_platform_package_before_the_main_package(
         self, project: Path, npm: FakeNpm
     ) -> None:
@@ -337,7 +337,7 @@ class TestVerdaccioDeploy:
         self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
     ) -> None:
         with context(chdir=project, dry_run=True):
-            _Bakebook().deploy("1.2.3", registry="verdaccio")
+            _Bakebook().deploy("1.2.3", registry="local-npm")
 
         output = capsys.readouterr()
         assert "npm 11.21.3 (>= 11.5.1)" in strip_ansi(output.out + output.err)

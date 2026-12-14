@@ -21,7 +21,7 @@ A registry that accepts a rehearsal upload and never serves users: TestPyPI for 
 _Avoid_: staging registry, mock registry
 
 **Rehearsal**:
-A full release to a Test registry, then an install from it, run before the real upload and blocking that upload on failure.
+A full release to a Test registry, then an install from it, to catch packaging breaks in CI. It does not gate the real upload.
 _Avoid_: dry run (that means no upload at all), smoke test
 
 **Placeholder**:

@@ -52,7 +52,7 @@ RegistryOption = Annotated[
     typer.Option(
         help=(
             "Registry to upload to: test-pypi (default), pypi, crates, github-release, "
-            "verdaccio or npm"
+            "local-npm or npm"
         )
     ),
 ]
@@ -193,12 +193,12 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
             DeployJob("cd", "github-release"),
             # cargo-binstall fetches the release binaries of the crate's version
             DeployJob("cd", "crates", after=("github-release",)),
-            DeployJob("cd", "verdaccio"),
-            DeployJob("cd", "npm", after=("verdaccio",)),
+            DeployJob("cd", "local-npm"),
+            DeployJob("cd", "npm"),
             DeployJob("ci", "test-pypi", when="pre-release-label"),
             DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
-            DeployJob("ci", "verdaccio"),
-            DeployJob("ci", "npm", when="pre-release-label", after=("verdaccio",)),
+            DeployJob("ci", "local-npm"),
+            DeployJob("ci", "npm", when="pre-release-label"),
         ]
 
     def _get_release_assets(self, artifacts_dir: Path) -> list[Path]:

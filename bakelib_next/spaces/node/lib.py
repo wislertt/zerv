@@ -13,9 +13,9 @@ from bakelib.spaces.lib import BaseLibSpace, Publisher
 
 from ..lib.registry import NPM_REGISTRY, lookup_release
 from .npm import (
+    LOCAL_NPM,
     MIN_NPM_CLI_TEXT,
     NPM,
-    VERDACCIO,
     NpmPublisher,
     PhaseReport,
     refuse_build_metadata,
@@ -25,11 +25,13 @@ from .npm import (
 from .verdaccio import VERDACCIO_IMAGE, Verdaccio
 
 # the release binaries come from each build leg's artifact
-VERDACCIO_JOB = RegistryJob({}, publisher=NpmPublisher, dist="by-target")
+LOCAL_NPM_JOB = RegistryJob({}, publisher=NpmPublisher, dist="by-target")
 NPM_JOB = RegistryJob(
     {"id-token": TokenPermission("write", "upload by trusted publishing")},
     publisher=NpmPublisher,
     dist="by-target",
+    # npm trusted publishing checks only the calling workflow, so ci and cd share one upload
+    reusable=True,
 )
 # a scoped package is private on its first publish unless told otherwise
 NPM_ARGS = ("--registry", NPM_REGISTRY, "--access", "public")
@@ -69,7 +71,7 @@ class NodeLibSpace(BaseLibSpace):
         return super().get_publisher(registry)
 
     def _get_registry_jobs(self) -> dict[str, RegistryJob]:
-        return {**super()._get_registry_jobs(), VERDACCIO: VERDACCIO_JOB, NPM: NPM_JOB}
+        return {**super()._get_registry_jobs(), LOCAL_NPM: LOCAL_NPM_JOB, NPM: NPM_JOB}
 
     def _npm_packages(self) -> list[list[str]]:
         """The package names of each Publish phase, without packing anything."""
@@ -99,7 +101,7 @@ class NodeLibSpace(BaseLibSpace):
             return steps
         packed = _Packed()
         steps.add(self._npm_pack_steps(registry, version, packed))
-        if registry == VERDACCIO and not dry_run:
+        if registry == LOCAL_NPM and not dry_run:
             return self._verdaccio_steps(steps, version, packed)
         # a Verdaccio dry run starts no container, so like npm's it only prints the publishes
         npm_args = NPM_ARGS if registry == NPM else ("--registry", VERDACCIO_DRY_RUN_URL)
@@ -167,7 +169,7 @@ class NodeLibSpace(BaseLibSpace):
         return report
 
     def _verdaccio_steps(self, steps: Steps[Step], version: str, packed: "_Packed") -> Steps[Step]:
-        publisher = NpmPublisher(VERDACCIO)
+        publisher = NpmPublisher(LOCAL_NPM)
         verdaccio = Verdaccio(self.ctx)
 
         def publish(step: str, *, limit: int | None = None) -> PhaseReport:
@@ -179,7 +181,7 @@ class NodeLibSpace(BaseLibSpace):
             report = publish("npm-publish-again")
             if report.uploaded:
                 console.error(
-                    f"Expected every package on {VERDACCIO} already, but uploaded "
+                    f"Expected every package on {LOCAL_NPM} already, but uploaded "
                     f"{', '.join(report.uploaded)}.",
                     markup=False,
                 )
@@ -280,4 +282,4 @@ def _npm_lookup(name: str, version: str) -> str:
         return f"{LOOKUP_FAILED}: {error}"
 
 
-__all__ = ["NPM", "VERDACCIO", "NodeLibSpace"]
+__all__ = ["LOCAL_NPM", "NPM", "NodeLibSpace"]

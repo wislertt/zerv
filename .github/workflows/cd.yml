@@ -222,20 +222,20 @@ jobs:
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
 
-    deploy-verdaccio:
-        name: deploy-verdaccio
+    deploy-local-npm:
+        name: deploy-local-npm
         needs: [build, zerv-versioning]
         runs-on: ubuntu-latest
         timeout-minutes: 15
         permissions:
             contents: read
         env:
-            REGISTRY: verdaccio
+            REGISTRY: local-npm
             VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
         defaults:
             run:
                 shell: bash
-        steps: &deploy-steps-3
+        steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -263,18 +263,12 @@ jobs:
 
     deploy-npm:
         name: deploy-npm
-        needs: [build, zerv-versioning, deploy-verdaccio]
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
+        needs: [build, zerv-versioning]
         permissions:
             contents: read
             id-token: write # upload by trusted publishing
-        env:
-            REGISTRY: npm
-            VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-        defaults:
-            run:
-                shell: bash
-        steps: *deploy-steps-3
+        uses: $/.github/workflows/deploy-npm.yml
+        with:
+            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
 
     # additional jobs
