@@ -1,6 +1,6 @@
 ---
 name: verify-release
-description: Verify a zerv release across all distribution channels. Use after semantic-release cuts a version on main, after merging a PR that touches release workflows/assets, or when asked to check release health. Checks GitHub release assets, PyPI files, crates.io, downloads and audits binaries, smoke-tests install.sh and pip wheel installs in containers, and installs via cargo-binstall.
+description: Verify a zerv release across all distribution channels. Use after semantic-release cuts a version on main, after merging a PR that touches release workflows/assets, or when asked to check release health. Checks GitHub release assets, PyPI files, crates.io, npm packages and dist-tags, downloads and audits binaries, smoke-tests install.sh, pip wheel and npm installs in containers, and installs via cargo-binstall.
 ---
 
 # Verify zerv release
@@ -10,7 +10,8 @@ Complete state every release must reach. Run each check; anything off = investig
 ## Inputs
 
 - `$VER` — released version, bare semver (e.g. `0.8.29`). Default: `gh release list --limit 1`.
-- Tag = `v$VER`. PyPI package = `zerv-version`. crates.io crate = `zerv`. Repo = `wislertt/zerv`.
+- Tag = `v$VER`. PyPI package = `zerv-version`. crates.io crate = `zerv`. npm Main package = `zerv-version`, plus 8 Platform packages `@wisl/zerv-<os>-<cpu>[-musl]`. Repo = `wislertt/zerv`.
+- For a prerelease (npm only, from a PR with the `pre-release` label), `$VER` is the semver from that run's `zerv-versioning` job, e.g. `0.8.58-alpha.14571.post.41`; run sections 1 (npm part) and 6 only.
 
 ## 1. Channel presence
 
@@ -24,6 +25,11 @@ d=json.load(sys.stdin)
 print(d['info']['version'])
 print('\n'.join(sorted(f['filename'] for f in d['releases']['$VER'])))"
 curl -s -A "zerv-verify" https://crates.io/api/v1/crates/zerv | python3 -c "import json,sys; print(json.load(sys.stdin)['crate']['max_stable_version'])"
+for p in zerv-version @wisl/zerv-{darwin-arm64,darwin-x64,linux-arm64,linux-arm64-musl,linux-x64,linux-x64-musl,win32-arm64,win32-x64}; do
+  echo "$p $(npm view "$p@$VER" version --prefer-online 2>&1)"
+done
+npm view zerv-version dist-tags --prefer-online
+npm view zerv-version time --json --prefer-online | grep "\"$VER\""
 ```
 
 Expected:
@@ -32,6 +38,9 @@ Expected:
 - PyPI `$VER`: **9 files** — 8 wheels (manylinux_2_17 ×2 dual-tagged, musllinux_1_2 ×2, macosx ×2, win ×2) + 1 sdist
 - crates.io `max_stable_version` = `$VER`
 - crates.io needs the `-A` user agent or returns empty
+- npm: all **9** packages print `$VER`. Dist-tags: a release has `latest` = `$VER`; a prerelease has `next` = `$VER` and leaves `latest` alone
+- npm: `zerv-version`'s publish time for `$VER` is later than every Platform package's (`npm view @wisl/zerv-<each> time --json`), so no install ever saw the Main package without its binaries
+- npm caches 404s and stale metadata for minutes: always pass `--prefer-online`
 
 ## 2. Binary audit (linux assets)
 
@@ -146,6 +155,32 @@ Expected: `1.2.3`. The installer script ships the prebuilt cargo-binstall binary
 
 Real install on the local machine (writes `~/.cargo/bin/zerv`) only on explicit request.
 
+## 6. npm install (containers)
+
+Four legs: glibc (`node:24-bookworm-slim`) and musl (`node:24-alpine`), each on x64 and arm64. `--platform` runs the other arch under emulation (Docker Desktop has it; a Linux host needs QEMU binfmt):
+
+```bash
+for plat in linux/amd64 linux/arm64; do for img in node:24-bookworm-slim node:24-alpine; do
+  echo "== $img $plat"
+  docker run --rm --platform "$plat" -e VER="$VER" "$img" sh -c '
+    (apt-get update -qq && apt-get install -y -qq git) >/dev/null 2>&1 || apk add -q git >/dev/null 2>&1
+    git config --global user.email t@t && git config --global user.name t &&
+    mkdir /r && cd /r && git init -q && git commit -q --allow-empty -m x && git tag v1.2.3 &&
+    mkdir /app && cd /app && npm init -y >/dev/null &&
+    npm install --no-fund --no-audit --loglevel=error "zerv-version@$VER" >/dev/null &&
+    echo "platform: $(ls node_modules/@wisl)" && cd /r &&
+    echo "cli: $(/app/node_modules/.bin/zerv version)" &&
+    echo "api: $(node -e "import(\"/app/node_modules/zerv-version/dist/index.js\").then(m => console.log(m.versionSync()))")"'
+done; done
+```
+
+Expected per leg: exactly one Platform package, matching the container (`zerv-linux-x64`, `zerv-linux-x64-musl`, `zerv-linux-arm64`, `zerv-linux-arm64-musl`), and both `cli` and `api` print `1.2.3`.
+
+Gotchas:
+
+- install outside the git repo (`/app`), or the new `package.json` and `node_modules` make the tree dirty and the version grows `+master.0.g<hash>`
+- `BinaryNotFound` = the Platform package was missing at install time (npm skips a missing optional dependency silently); check the publish order in section 1
+
 ## Report
 
 End every run with a status report. One line per check: ✅ pass / ❌ fail, followed by the evidence (value found, expected). Every check NOT run due to a platform limit gets its own ⏭️ line with the reason — the report must state explicitly what was tested and what was skipped. Shape:
@@ -166,9 +201,11 @@ End every run with a status report. One line per check: ✅ pass / ❌ fail, fol
 - ✅ pip alpine — musllinux_1_2 wheel installs, `1.2.3`
 - ✅ cargo-binstall dry-run — resolves zerv@0.8.29 with pure defaults
 - ✅ cargo-binstall container — real install from GH asset, `1.2.3`
+- ✅ npm — 9/9 packages at 0.8.29, `latest` = 0.8.29, Main package published after all 8 Platform packages
+- ✅ npm install — glibc + musl × x64 + arm64, matching Platform package, cli + api `1.2.3`
 - ⏭️ windows .exe binaries — not executed: no windows runner in docker; structure-only audit (PE32+ / arch via `file`) covered in section 2
 - ⏭️ macOS darwin binaries — not executed: no macOS runner in docker; structure-only audit covered in section 2
-- ⏭️ non-host-arch binaries — not executed: containers run host arch only
+- ⏭️ non-host-arch binaries — not executed: containers run host arch only (the npm legs in section 6 are the exception, they run both arches)
 ```
 
 Any ❌ → investigation line under it with observed vs expected, then next action (rerun job, re-execute workflow, fix + new release). Do not fix silently inside the report — surface it.
