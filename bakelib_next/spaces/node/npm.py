@@ -1,0 +1,121 @@
+import json
+import subprocess
+import tarfile
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, ClassVar, Literal, get_args
+
+import typer
+from bake import console
+from bakelib.spaces.lib.publisher import Publisher
+
+if TYPE_CHECKING:
+    import zerv
+    from bake.cli.common.context import Context
+
+NpmRegistry = Literal["verdaccio"]
+PRERELEASE_TAG = "next"
+RELEASE_TAG = "latest"
+
+
+def dist_tag(version: str) -> str:
+    return PRERELEASE_TAG if "-" in version.split("+")[0] else RELEASE_TAG
+
+
+def refuse_build_metadata(version: str) -> None:
+    if "+" in version:
+        console.error(
+            f"{version} has + build metadata, which npm drops: two builds would collide on one "
+            "npm version. Pass a version without it.",
+            markup=False,
+        )
+        raise typer.Exit(1)
+
+
+def tarball_spec(tarball: Path) -> tuple[str, str]:
+    with tarfile.open(tarball) as tar:
+        member = tar.extractfile("package/package.json")
+        if member is None:
+            console.error(f"{tarball} has no package/package.json.", markup=False)
+            raise typer.Exit(1)
+        manifest = json.loads(member.read())
+    return manifest["name"], manifest["version"]
+
+
+@dataclass
+class PhaseReport:
+    uploaded: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+
+    def summary(self) -> str:
+        return f"{len(self.uploaded)} uploaded, {len(self.skipped)} skipped"
+
+
+class NpmPublisher(Publisher):
+    """Publisher for npm registries: uploads Publish phases of tarballs, skipping what is there."""
+
+    valid_registries: tuple[str, ...] = get_args(NpmRegistry)
+    version_format: ClassVar["zerv.OutputFormat"] = "semver"
+    needs_version: ClassVar[bool] = True
+
+    def _upload_command(self, *, token: bool, check: bool) -> str:
+        _ = token
+        return "npm publish --dry-run" if check else "npm publish"
+
+    def _token_env(self, token: str) -> dict[str, str]:
+        return {"NODE_AUTH_TOKEN": token}
+
+    def _is_already_exists_error(self, result: subprocess.CompletedProcess[str]) -> bool:
+        # never read from error text: the registries word it differently, so ask before uploading
+        _ = result
+        return False
+
+    def _is_auth_failure(self, result: subprocess.CompletedProcess[str]) -> bool:
+        return result.returncode != 0 and any(
+            code in result.stderr for code in ("E401", "E403", "ENEEDAUTH")
+        )
+
+    def has_version(self, ctx: "Context", name: str, version: str, npm_args: Sequence[str]) -> bool:
+        result = ctx.run(
+            ["npm", "view", f"{name}@{version}", "version", *npm_args],
+            check=False,
+            capture_output=True,
+            stream=False,
+        )
+        return result.returncode == 0 and (result.stdout or "").strip() == version
+
+    def publish_phases(
+        self,
+        ctx: "Context",
+        phases: Sequence[Sequence[Path]],
+        version: str,
+        npm_args: Sequence[str],
+        *,
+        limit: int | None = None,
+    ) -> PhaseReport:
+        report = PhaseReport()
+        tag = dist_tag(version)
+        tarballs = [tarball for phase in phases for tarball in phase]
+        for tarball in tarballs[:limit]:
+            name, packed = tarball_spec(tarball)
+            spec = f"{name}@{packed}"
+            if packed != version:
+                console.error(f"{tarball.name} holds {spec}, not version {version}.", markup=False)
+                raise typer.Exit(1)
+            if self.has_version(ctx, name, version, npm_args):
+                console.echo(f"Skipped {spec}: already on {self.registry}", highlight=False)
+                report.skipped.append(spec)
+                continue
+            # without ./ or an absolute path npm reads a tarball path as a GitHub shorthand
+            command = ["npm", "publish", tarball.resolve().as_posix(), "--tag", tag, *npm_args]
+            result = ctx.run(command, check=False, capture_output=True)
+            if result.returncode != 0:
+                console.error(f"Publishing {spec} to {self.registry} failed.", markup=False)
+                raise typer.Exit(1)
+            console.echo(f"Uploaded {spec} under {tag}", highlight=False)
+            report.uploaded.append(spec)
+        return report
+
+
+__all__ = ["NpmPublisher", "NpmRegistry", "PhaseReport", "dist_tag", "refuse_build_metadata"]
