@@ -17,6 +17,7 @@ from bake import Context, context
 from bake.ui.logger.capsys import strip_ansi
 from bake.utils.settings import bake_settings
 
+from bakelib_next.spaces.lib.registry import NPM_REGISTRY
 from bakelib_next.spaces.node.npm import GITHUB_EVENT_NAME, PULL_REQUEST_EVENT
 from scripts.mixins.npm import NpmMixin
 from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
@@ -114,9 +115,8 @@ class FakeNpm:
 
     def urlopen(self, request: urllib.request.Request, **_: Any) -> io.BytesIO:
         url = request.full_url
-        prefix = "https://registry.npmjs.org/"
-        assert url.startswith(prefix), url
-        name, version = urllib.parse.unquote(url.removeprefix(prefix)).rsplit("/", 1)
+        assert url.startswith(NPM_REGISTRY), url
+        name, version = urllib.parse.unquote(url.removeprefix(NPM_REGISTRY)).rsplit("/", 1)
         spec = f"{name}@{version}"
         self.lookups.append(spec)
         if self.outage.get(spec, 0) > 0:
@@ -182,9 +182,7 @@ class FakeNpm:
         manifest = _tarball_manifest(tarball)
         spec = f"{manifest['name']}@{manifest['version']}"
         self.attempts.append(spec)
-        if manifest["name"] in self.failing:
-            return self._done(args, code=1)
-        if spec in self.registry:
+        if manifest["name"] in self.failing or spec in self.registry:
             return self._done(args, code=1)
         self.registry[spec] = manifest["version"]
         self.uploads.append((spec, tag))
@@ -245,7 +243,7 @@ def _output(capsys: pytest.CaptureFixture[str]) -> list[str]:
     return strip_ansi(captured.out + captured.err).splitlines()
 
 
-class TestVerdaccioRehearsal:
+class TestVerdaccioDeploy:
     def test_publishes_every_platform_package_before_the_main_package(
         self, project: Path, npm: FakeNpm
     ) -> None:

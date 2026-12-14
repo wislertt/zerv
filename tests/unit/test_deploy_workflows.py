@@ -13,7 +13,7 @@ def _jobs(workflow: str) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
-class TestVerdaccioRehearsal:
+class TestVerdaccioDeployJob:
     def test_runs_on_every_run_with_the_build_and_its_version(self, workflow: str) -> None:
         job = _jobs(workflow)["deploy-verdaccio"]
 
@@ -36,7 +36,7 @@ class TestVerdaccioRehearsal:
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
-class TestNpmDeploy:
+class TestNpmDeployJob:
     def test_runs_after_the_build_and_the_verdaccio_rehearsal(self, workflow: str) -> None:
         needs = _jobs(workflow)["deploy-npm"]["needs"]
 
