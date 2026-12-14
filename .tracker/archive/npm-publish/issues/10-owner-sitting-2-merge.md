@@ -1,6 +1,6 @@
 # 10: Owner sitting 2: merge and release
 
-Status: ready-for-human
+Status: resolved
 
 **What to do:**
 
@@ -9,6 +9,10 @@ Status: ready-for-human
 
 **Blocked by:** 05, 06, 08, 09
 
-- [ ] The integration PR is squash-merged.
+- [x] The integration PR is squash-merged.
 
 ## Comments
+
+### 2026-12-14: merged
+
+The integration PR was squash-merged to `main` as `e87a0b9`, and CD released it as v0.8.58.
