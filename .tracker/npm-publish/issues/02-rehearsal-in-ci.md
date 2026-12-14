@@ -7,14 +7,14 @@ Status: ready-for-agent
 **Blocked by:** 01
 
 - [x] `bake lint` passes on the regenerated workflows.
-- [ ] Ask the owner, then push `feat/npm-publish` and open the draft integration PR to `main` (spec, "Landing model").
-- [ ] Live check on that PR's run:
+- [x] Ask the owner, then push `feat/npm-publish` and open the draft integration PR to `main` (spec, "Landing model").
+- [x] Live check on that PR's run:
     - `deploy-verdaccio` is green,
     - its log shows the ticket 01 sequence,
     - `npm --version` is 11.5.1 or later,
     - the step reports `zerv <PR version>`.
 - [ ] Negative check: a throwaway commit that breaks `optionalDependencies` turns `deploy-verdaccio` red. Drop that commit afterwards.
-- [ ] Perf: record the job's duration next to ticket 01's local number, and explain any gap over 2 minutes.
+- [x] Perf: record the job's duration next to ticket 01's local number, and explain any gap over 2 minutes.
 
 ## Comments
 
@@ -30,3 +30,20 @@ Status: ready-for-agent
 - Seam 2 (`tests/unit/test_deploy_workflows.py`): reads the committed `ci.yml` and `cd.yml` (bake lint's `managed-content-drift` keeps them equal to what `bake mc` renders) and checks `deploy-verdaccio`'s needs, missing `if:`, read-only permissions, version env, by-target download and deploy command. Tickets 04 and 05 add their `deploy-npm` checks here.
 
 **Waiting for the push.** The push/draft PR, the live run, the negative check and the CI perf boxes stay open: the owner hasn't approved the push yet.
+
+### 2026-12-14: live check on the integration PR
+
+The owner approved the push. `feat/npm-publish` was pushed and draft PR [wislertt/zerv#350](https://github.com/wislertt/zerv/pull/350) opened.
+
+The first run (49216339319, at b79ce0d) failed every Linux and Windows Python leg on `test_refuses_to_upload_outside_github_actions`: the runner sets `GITHUB_ACTIONS`, so the refusal never fired. 45045c2 pins the flag to false in that test.
+
+CI run [49218404752](https://github.com/wislertt/zerv/actions/runs/49218404752) at 6fdb77a is green. In job `deploy-verdaccio` (151417100064):
+
+- `npm 11.21.3 (>= 11.5.1)`
+- `npm-publish-partial: 3 uploaded, 0 skipped`, then `npm-publish: 6 uploaded, 3 skipped`, then `npm-publish-again: 0 uploaded, 9 skipped`, every upload `under next`
+- `zerv --version: zerv 0.8.58-alpha.14571.post.23`, the PR's `VERSION`, so CI builds at the deploy version (the mismatch from ticket 01's local run doesn't occur here)
+- `docker rm --force bake-verdaccio-20828cbf` ran
+
+Perf: the job took 1m47s (05:25:56 to 05:27:43), against 34 s locally on a warm image. The gap is 73 s, under 2 minutes: checkout, mise setup and the artifact download, before the Rehearsal itself (05:27:06 to 05:27:40, 34 s).
+
+The negative check is still open.
