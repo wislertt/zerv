@@ -196,9 +196,11 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
             DeployJob("cd", "local-npm"),
             DeployJob("cd", "npm"),
             DeployJob("ci", "test-pypi", when="pre-release-label"),
+            # real registries keep every version, so only a tagged release candidate publishes
+            DeployJob("ci", "pypi", when="release-candidate"),
             DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
             DeployJob("ci", "local-npm"),
-            DeployJob("ci", "npm", when="pre-release-label"),
+            DeployJob("ci", "npm", when="release-candidate"),
         ]
 
     def _get_release_assets(self, artifacts_dir: Path) -> list[Path]:
