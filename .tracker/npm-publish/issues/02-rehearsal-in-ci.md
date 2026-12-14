@@ -1,6 +1,6 @@
 # 02: Run the Rehearsal in CI on every PR and release
 
-Status: ready-for-agent
+Status: resolved
 
 **What to build:** Every CI run and every CD run gets a `deploy-verdaccio` job that runs ticket 01's Rehearsal. The job gets npm 11.5.1 or later from mise, not from the runner image. The workflows are regenerated, not hand-edited.
 
@@ -13,7 +13,7 @@ Status: ready-for-agent
     - its log shows the ticket 01 sequence,
     - `npm --version` is 11.5.1 or later,
     - the step reports `zerv <PR version>`.
-- [ ] Negative check: a throwaway commit that breaks `optionalDependencies` turns `deploy-verdaccio` red. Drop that commit afterwards.
+- [x] Negative check: a throwaway commit that breaks `optionalDependencies` turns `deploy-verdaccio` red. Drop that commit afterwards.
 - [x] Perf: record the job's duration next to ticket 01's local number, and explain any gap over 2 minutes.
 
 ## Comments
@@ -47,3 +47,7 @@ CI run [49218404752](https://github.com/wislertt/zerv/actions/runs/49218404752) 
 Perf: the job took 1m47s (05:25:56 to 05:27:43), against 34 s locally on a warm image. The gap is 73 s, under 2 minutes: checkout, mise setup and the artifact download, before the Rehearsal itself (05:27:06 to 05:27:40, 34 s).
 
 The negative check is still open.
+
+### 2026-12-14: negative check
+
+74f2eca pinned every `optionalDependencies` entry to `<version>-broken`. CI run [49224921400](https://github.com/wislertt/zerv/actions/runs/49224921400) failed. In job `deploy-verdaccio` (151437527096) the publish phases still passed (3, then 6 plus 3 skipped, then 9 skipped), `npm install zerv-version@0.8.58-alpha.14571.post.37` added only the Main package, and `npx --no-install zerv --version` exited 1 with `BinaryNotFound: No zerv binary found for linux-x64: install @wisl/zerv-linux-x64`. `npm-rehearse` failed, `docker rm --force` still ran, and the job exited 1. The JS unit tests in `nodejs/tests/platform-packages.test.ts` failed on the same pin. The PR is past its first push, so the commit was not dropped: ba0be1e reverts it as a new commit.

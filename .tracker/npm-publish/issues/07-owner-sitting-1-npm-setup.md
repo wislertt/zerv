@@ -19,7 +19,7 @@ Status: ready-for-human
 
 **Blocked by:** 01, 04
 
-- [ ] Before the sitting, the agent generates the 8 Placeholder folders and their commands under a gitignored path, and checks each with `npm pack --dry-run`.
+- [x] Before the sitting, the agent generates the 8 Placeholder folders and their commands under a gitignored path, and checks each with `npm pack --dry-run`.
 - [ ] Afterwards, the agent confirms:
     - `npm view @wisl/zerv-<each>@0.0.0 version` returns `0.0.0` for all 8,
     - all 9 `0.0.0` versions show as deprecated.
@@ -27,3 +27,7 @@ Status: ready-for-human
 - [ ] On "one": mark 04 and 08 `wontfix`. Ticket 10 then needs only 05 and 06. Ticket 09 moves after 10, and ticket 11 waits for 09.
 
 ## Comments
+
+### 2026-12-14: Placeholders prepared
+
+The 8 Platform package Placeholder folders are in `.scratch/npm-placeholders/` (gitignored), one per `PLATFORM_TARGETS` entry. Each has a `package.json` (name, version `0.0.0`, description, `Apache-2.0`, `repository.url` `git+https://github.com/wislertt/zerv.git`, the same as the real packages) and a README, and no binary. `npm pack --dry-run` on each packs `README.md` and `package.json` at `0.0.0`. `npm view` returns E404 for all 8 names, so none exists yet. The H2 commands and the follow-up check are in `.scratch/npm-placeholders/COMMANDS.md`.
