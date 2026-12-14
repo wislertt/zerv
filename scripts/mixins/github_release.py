@@ -3,13 +3,12 @@ from typing import TYPE_CHECKING, ClassVar
 
 import typer
 from bake import Step, Steps, console
-from bakelib import BaseLibSpace, RegistryJob, TokenPermission
+from bakelib import DIST_DOWNLOAD_DIRS, BaseLibSpace, RegistryJob, TokenPermission
 
 if TYPE_CHECKING:
     import zerv
 
-# bakelib's by-target dist download puts each build leg's dist/ under this directory
-ARTIFACTS_DIR = "artifacts"
+ARTIFACTS_DIR = DIST_DOWNLOAD_DIRS["by-target"]
 GITHUB_RELEASE = "github-release"
 
 
