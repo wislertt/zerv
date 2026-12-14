@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import typer
 from bake import Context, context
+from bake.ui.logger.capsys import strip_ansi
 
 from scripts.mixins.npm import NpmMixin
 from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
@@ -194,7 +195,7 @@ class TestVerdaccioRehearsal:
         output = capsys.readouterr()
         reports = [
             line.split(": ", 1)[1]
-            for line in (output.out + output.err).splitlines()
+            for line in strip_ansi(output.out + output.err).splitlines()
             if line.startswith(("npm-publish-partial: ", "npm-publish: ", "npm-publish-again: "))
         ]
         assert reports == [
@@ -247,7 +248,7 @@ class TestVerdaccioRehearsal:
     ) -> None:
         _deploy(project, "1.2.3", plan=True)
 
-        output = capsys.readouterr().out
+        output = strip_ansi(capsys.readouterr().out)
         steps = [
             "npm-version-check",
             "npm-pack",
