@@ -51,7 +51,8 @@ RegistryOption = Annotated[
     str | None,
     typer.Option(
         help=(
-            "Registry to upload to: test-pypi (default), pypi, crates, github-release or verdaccio"
+            "Registry to upload to: test-pypi (default), pypi, crates, github-release, "
+            "verdaccio or npm"
         )
     ),
 ]
