@@ -16,6 +16,8 @@ from .npm import (
     LOCAL_NPM,
     MIN_NPM_CLI_TEXT,
     NPM,
+    VISIBLE_POLL_SECONDS,
+    VISIBLE_TIMEOUT_SECONDS,
     NpmPublisher,
     PhaseReport,
     refuse_build_metadata,
@@ -42,8 +44,6 @@ NO_OIDC = (
 PRESENT, MISSING, LOOKUP_FAILED = "Present", "Missing", "Lookup failed"
 # where a real run's Verdaccio would listen, for the commands a dry run prints
 VERDACCIO_DRY_RUN_URL = "http://127.0.0.1:<port>/"
-# seconds to wait before each new lookup of what is missing: the registry replicates a publish
-CHECK_RETRY_DELAYS = (10, 20)
 # a run killed after this many uploads leaves the first Publish phase half done
 PARTIAL_UPLOADS = 3
 
@@ -249,19 +249,22 @@ class NodeLibSpace(BaseLibSpace):
             return
         names = [name for phase in self._npm_packages() for name in phase]
         unresolved = dict.fromkeys(names, MISSING)
-        for delay in (*CHECK_RETRY_DELAYS, None):
+        waited = 0
+        while True:
             unresolved = {
                 name: state
                 for name in unresolved
                 if (state := _npm_lookup(name, version)) != PRESENT
             }
-            if not unresolved or delay is None:
+            if not unresolved or waited >= VISIBLE_TIMEOUT_SECONDS:
                 break
             console.echo(
-                f"Retrying in {delay}s: {len(unresolved)} of {len(names)} not confirmed",
+                f"Retrying in {VISIBLE_POLL_SECONDS}s: {len(unresolved)} of {len(names)} "
+                "not confirmed",
                 highlight=False,
             )
-            time.sleep(delay)
+            time.sleep(VISIBLE_POLL_SECONDS)
+            waited += VISIBLE_POLL_SECONDS
         for name in names:
             label, _, error = unresolved.get(name, PRESENT).partition(": ")
             detail = f": {error}" if error else ""

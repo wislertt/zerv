@@ -564,7 +564,7 @@ class TestNpmCheckDeploy:
         assert len(present) == 9
         assert npm.sleeps == []
 
-    def test_reports_the_missing_packages_and_fails_after_bounded_retries(
+    def test_reports_the_missing_packages_and_fails_after_the_publish_wait_budget(
         self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
     ) -> None:
         npm.registry[f"{MAIN}@0.0.0"] = "0.0.0"
@@ -577,7 +577,8 @@ class TestNpmCheckDeploy:
         assert [line for line in lines if line.startswith("Present ")] == [f"Present {MAIN}@0.0.0"]
         missing = [line.split()[1] for line in lines if line.startswith("Missing ")]
         assert sorted(missing) == sorted(f"{name}@0.0.0" for name in PLATFORMS)
-        assert 1 <= len(npm.sleeps) <= 3
+        assert set(npm.sleeps) == {10}
+        assert sum(npm.sleeps) == 600
         # each retry asks again only for what was missing
         assert npm.lookups.count(f"{MAIN}@0.0.0") == 1
 
@@ -593,6 +594,18 @@ class TestNpmCheckDeploy:
         assert len([line for line in lines if line.startswith("Present ")]) == 9
         assert any(line.startswith("Retrying ") for line in lines)
         assert len(npm.sleeps) == 1
+
+    def test_a_main_package_npm_serves_minutes_after_upload_passes(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.registry.update({f"{name}@1.2.3": "1.2.3" for name in [*PLATFORMS, MAIN]})
+        npm.lag[f"{MAIN}@1.2.3"] = 24
+
+        _check_deploy(project, "1.2.3")
+
+        lines = _output(capsys)
+        assert len([line for line in lines if line.startswith("Present ")]) == 9
+        assert sum(npm.sleeps) == 240
 
     @pytest.mark.parametrize("error", ["503", "network"])
     def test_a_failed_lookup_is_retried_like_a_missing_package(
@@ -625,7 +638,7 @@ class TestNpmCheckDeploy:
         assert [line.split()[2] for line in lines if line.startswith("Lookup failed ")] == [
             f"{MAIN}@1.2.3:"
         ]
-        assert 1 <= len(npm.sleeps) <= 3
+        assert sum(npm.sleeps) == 600
 
     def test_checks_the_semver_version_npm_publishes(self, project: Path, npm: FakeNpm) -> None:
         npm.registry.update({f"{name}@1.2.3-rc.1": "1.2.3-rc.1" for name in [*PLATFORMS, MAIN]})
