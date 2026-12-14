@@ -3,6 +3,7 @@ import os
 import shlex
 import subprocess
 import tarfile
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,6 +29,9 @@ GITHUB_EVENT_NAME = "GITHUB_EVENT_NAME"
 PULL_REQUEST_EVENT = "pull_request"
 # the npm error code of a package that has no such name: an answer, not a failed lookup
 NOT_FOUND = "E404"
+# npm accepts a publish with 202 and serves it minutes later; a phase waits for the one before
+VISIBLE_POLL_SECONDS = 10
+VISIBLE_TIMEOUT_SECONDS = 600
 
 
 def dist_tag(version: str) -> str:
@@ -121,7 +125,7 @@ class NpmPublisher(Publisher):
 
     def has_version(self, ctx: "Context", name: str, version: str, npm_args: Sequence[str]) -> bool:
         result = ctx.run(
-            ["npm", "view", f"{name}@{version}", "version", *npm_args],
+            ["npm", "view", f"{name}@{version}", "version", "--prefer-online", *npm_args],
             check=False,
             capture_output=True,
             stream=False,
@@ -153,31 +157,91 @@ class NpmPublisher(Publisher):
     ) -> PhaseReport:
         report = PhaseReport()
         tag = dist_tag(version)
-        tarballs = [tarball for phase in phases for tarball in phase]
-        for tarball in tarballs[:limit]:
-            name, packed = tarball_spec(tarball)
-            spec = f"{name}@{packed}"
-            if packed != version:
-                console.error(f"{tarball.name} holds {spec}, not version {version}.", markup=False)
-                raise typer.Exit(1)
-            # without ./ or an absolute path npm reads a tarball path as a GitHub shorthand
-            command = ["npm", "publish", tarball.resolve().as_posix(), "--tag", tag, *npm_args]
-            if dry_run:
-                console.echo(f"Would publish {spec} under {tag}", highlight=False)
-                console.echo(f"  {shlex.join(command)}", highlight=False)
-                report.planned.append(spec)
-                continue
+        remaining = sum(len(phase) for phase in phases) if limit is None else limit
+        for index, phase in enumerate(phases):
+            published: list[str] = []
+            for tarball in phase[:remaining]:
+                name, packed = tarball_spec(tarball)
+                spec = f"{name}@{packed}"
+                if packed != version:
+                    console.error(
+                        f"{tarball.name} holds {spec}, not version {version}.", markup=False
+                    )
+                    raise typer.Exit(1)
+                published.append(name)
+                self._publish_tarball(
+                    ctx, tarball, name, spec, version, tag, npm_args, report, dry_run=dry_run
+                )
+            remaining -= len(published)
+            is_last = index == len(phases) - 1
+            if not dry_run and not is_last and remaining > 0:
+                self.wait_until_served(ctx, published, version, npm_args)
+        return report
+
+    def _publish_tarball(
+        self,
+        ctx: "Context",
+        tarball: Path,
+        name: str,
+        spec: str,
+        version: str,
+        tag: str,
+        npm_args: Sequence[str],
+        report: PhaseReport,
+        *,
+        dry_run: bool,
+    ) -> None:
+        # without ./ or an absolute path npm reads a tarball path as a GitHub shorthand
+        command = ["npm", "publish", tarball.resolve().as_posix(), "--tag", tag, *npm_args]
+        if dry_run:
+            console.echo(f"Would publish {spec} under {tag}", highlight=False)
+            console.echo(f"  {shlex.join(command)}", highlight=False)
+            report.planned.append(spec)
+            return
+        if self.has_version(ctx, name, version, npm_args):
+            console.echo(f"Skipped {spec}: already on {self.registry}", highlight=False)
+            report.skipped.append(spec)
+            return
+        result = ctx.run(command, check=False, capture_output=True)
+        if result.returncode != 0:
+            # a re-run inside npm's publish lag sees the version missing, then npm refuses it
             if self.has_version(ctx, name, version, npm_args):
                 console.echo(f"Skipped {spec}: already on {self.registry}", highlight=False)
                 report.skipped.append(spec)
-                continue
-            result = ctx.run(command, check=False, capture_output=True)
-            if result.returncode != 0:
-                console.error(f"Publishing {spec} to {self.registry} failed.", markup=False)
+                return
+            console.error(f"Publishing {spec} to {self.registry} failed.", markup=False)
+            raise typer.Exit(1)
+        console.echo(f"Uploaded {spec} under {tag}", highlight=False)
+        report.uploaded.append(spec)
+
+    def wait_until_served(
+        self, ctx: "Context", names: Sequence[str], version: str, npm_args: Sequence[str]
+    ) -> None:
+        console.echo(
+            f"Waiting for {len(names)} packages at {version} to show on {self.registry}",
+            highlight=False,
+        )
+        missing = list(names)
+        waited = 0
+        while True:
+            missing = [
+                name for name in missing if not self.has_version(ctx, name, version, npm_args)
+            ]
+            if not missing:
+                return
+            if waited >= VISIBLE_TIMEOUT_SECONDS:
+                console.error(
+                    f"{', '.join(missing)} at {version} not served after {waited}s, so the next "
+                    "phase is not published. Re-run the job once npm serves them.",
+                    markup=False,
+                )
                 raise typer.Exit(1)
-            console.echo(f"Uploaded {spec} under {tag}", highlight=False)
-            report.uploaded.append(spec)
-        return report
+            console.echo(
+                f"{len(missing)} not served yet, checking again in {VISIBLE_POLL_SECONDS}s",
+                highlight=False,
+            )
+            time.sleep(VISIBLE_POLL_SECONDS)
+            waited += VISIBLE_POLL_SECONDS
 
 
 __all__ = [

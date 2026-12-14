@@ -81,7 +81,7 @@ Owner's decision of 2026-12-14, following the integration-branch rule of the iss
 
 ### Data shape
 
-- **Publish phases:** an ordered list of phases, each a list of tarballs: first the 8 Platform package tarballs, then the Main package tarball. A phase starts only after the previous one finished. Within a phase, a tarball whose `name@version` is already on the registry is skipped.
+- **Publish phases:** an ordered list of phases, each a list of tarballs: first the 8 Platform package tarballs, then the Main package tarball. A phase starts only after the registry serves every package of the previous one: npm accepts a publish with `202` and serves it minutes later, out of order. Within a phase, a tarball whose `name@version` is already on the registry is skipped.
 - **Already on the registry:** checked by asking the registry for `name@version` before each upload. Error text isn't parsed, because the two registries word their errors differently.
 - **Dist-tag:** derived from the version. A version with a prerelease part gets `next`, and any other version gets `latest`. A version with `+` build metadata is refused before packing.
 - **Registries:**
@@ -246,3 +246,4 @@ Port these to bakefile after the first real npm release. Each ticket ticks its o
 - [x] The upload-time skip-if-present fails on a failed `npm view` instead of reading it as absent; only `E404` means absent (review fixes)
 - [x] `latest` only from the default branch: the npm deploy refuses a release version when `GITHUB_EVENT_NAME` is `pull_request`, before packing; Verdaccio is exempt (review fixes)
 - [x] `deploy --registry verdaccio --dry-run` starts no container and prints the publishes, like the npm dry run (review fixes)
+- [x] A phase waits until the registry serves every package of the previous one (`npm view --prefer-online`, every 10s, at most 600s, then fails before the next phase); a publish refused for a version the registry then serves counts as a skip (ticket 12)

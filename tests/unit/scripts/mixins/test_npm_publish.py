@@ -84,6 +84,11 @@ class FakeNpm:
         self.cli_version = "11.21.3"
         # stderr of every `npm view`, which then exits 1: the registry did not answer
         self.view_failure: str | None = None
+        # how many `npm view` lookups miss each new upload before it shows: npm's async publish
+        self.publish_lag = 0
+        self.hidden: dict[str, int] = {}
+        # Platform packages npm was not yet serving when the Main package went up
+        self.hidden_at_main_publish: list[str] = []
 
     def run(self, ctx: Context, cmd: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         args = cmd.split() if isinstance(cmd, str) else [str(part) for part in cmd]
@@ -165,7 +170,9 @@ class FakeNpm:
     def _view(self, args: list[str], spec: str) -> subprocess.CompletedProcess[str]:
         if self.view_failure is not None:
             return self._done(args, code=1, stderr=self.view_failure)
-        if spec in self.registry:
+        if self.hidden.get(spec, 0) > 0:
+            self.hidden[spec] -= 1
+        elif spec in self.registry:
             return self._done(args, f"{self.registry[spec]}\n")
         name = spec.rsplit("@", 1)[0]
         if any(known.rsplit("@", 1)[0] == name for known in self.registry):
@@ -184,7 +191,13 @@ class FakeNpm:
         self.attempts.append(spec)
         if manifest["name"] in self.failing or spec in self.registry:
             return self._done(args, code=1)
+        if manifest["name"] == MAIN:
+            self.hidden_at_main_publish = [
+                known for known, misses in self.hidden.items() if misses > 0 and known != spec
+            ]
         self.registry[spec] = manifest["version"]
+        if self.publish_lag:
+            self.hidden[spec] = self.publish_lag
         self.uploads.append((spec, tag))
         return self._done(args)
 
@@ -251,6 +264,7 @@ class TestVerdaccioDeploy:
 
         assert sorted(npm.uploaded[:8]) == sorted(f"{name}@1.2.3" for name in PLATFORMS)
         assert npm.uploaded[8:] == [f"{MAIN}@1.2.3"]
+        assert npm.sleeps == []
 
     @pytest.mark.parametrize(
         ("version", "tag"),
@@ -430,6 +444,57 @@ class TestNpmDeploy:
         assert npm.uploaded[-1] == f"{MAIN}@1.2.3"
         assert {tag for _, tag in npm.uploads} == {"latest"}
         assert not [cmd for cmd in npm.commands if cmd[:2] == ["docker", "run"]]
+
+    @pytest.mark.usefixtures("in_github_actions")
+    def test_waits_until_npm_serves_every_platform_package_before_the_main_package(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.publish_lag = 2
+
+        _deploy(project, "1.2.3-rc.1", registry="npm")
+
+        assert npm.hidden_at_main_publish == []
+        assert npm.uploaded[-1] == f"{MAIN}@1.2.3-rc.1"
+        assert npm.sleeps == [10, 10]
+        assert any(
+            line.startswith("Waiting for 8 packages at 1.2.3-rc.1") for line in _output(capsys)
+        )
+
+    @pytest.mark.usefixtures("in_github_actions")
+    def test_a_platform_package_npm_never_serves_fails_before_the_main_package(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.publish_lag = 10_000
+
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3-rc.1", registry="npm")
+
+        assert f"{MAIN}@1.2.3-rc.1" not in npm.attempts
+        assert sum(npm.sleeps) == 600
+        assert any("not served after 600s" in line for line in _output(capsys))
+
+    @pytest.mark.usefixtures("in_github_actions")
+    def test_a_rerun_racing_npm_lag_skips_a_package_npm_refuses_as_already_published(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        spec = f"{PLATFORMS[0]}@1.2.3-rc.1"
+        npm.registry[spec] = "1.2.3-rc.1"
+        npm.hidden[spec] = 1
+
+        _deploy(project, "1.2.3-rc.1", registry="npm")
+
+        assert spec in npm.attempts
+        assert spec not in npm.uploaded
+        assert len(npm.uploads) == 8
+        assert f"Skipped {spec}: already on npm" in _output(capsys)
+
+    @pytest.mark.usefixtures("in_github_actions")
+    def test_looks_versions_up_past_the_npm_cache(self, project: Path, npm: FakeNpm) -> None:
+        _deploy(project, "1.2.3-rc.1", registry="npm")
+
+        views = [cmd for cmd in npm.commands if cmd[:2] == ["npm", "view"]]
+        assert views
+        assert all("--prefer-online" in cmd for cmd in views)
 
     @pytest.mark.usefixtures("in_github_actions")
     def test_a_failed_lookup_fails_the_upload_instead_of_reading_as_absent(

@@ -8,7 +8,7 @@ Status: ready-for-human
 2. **H2.** Run the 8 commands the agent hands over. Each one is `npm publish --access public` in a prepared Platform package Placeholder folder (version `0.0.0`, exact `repository.url`, no binary), and each needs the 2FA prompt.
 3. **H3.**
     - **Two or more:** add a trusted publisher to all 9 packages with:
-        - user `wisl`,
+        - GitHub owner `wislertt` (not the npm user `wisl`),
         - repo `wislertt/zerv`,
         - workflows `ci.yml` and `cd.yml`,
         - no environment,
@@ -23,7 +23,7 @@ Status: ready-for-human
 - [ ] Afterwards, the agent confirms:
     - `npm view @wisl/zerv-<each>@0.0.0 version` returns `0.0.0` for all 8,
     - all 9 `0.0.0` versions show as deprecated.
-- [ ] Record the H1 answer and the H3 date under `## Comments`.
+- [x] Record the H1 answer and the H3 date under `## Comments`.
 - [ ] On "one": mark 04 and 08 `wontfix`. Ticket 10 then needs only 05 and 06. Ticket 09 moves after 10, and ticket 11 waits for 09.
 
 ## Comments
@@ -31,3 +31,10 @@ Status: ready-for-human
 ### 2026-12-14: Placeholders prepared
 
 The 8 Platform package Placeholder folders are in `.scratch/npm-placeholders/` (gitignored), one per `PLATFORM_TARGETS` entry. Each has a `package.json` (name, version `0.0.0`, description, `Apache-2.0`, `repository.url` `git+https://github.com/wislertt/zerv.git`, the same as the real packages) and a README, and no binary. `npm pack --dry-run` on each packs `README.md` and `package.json` at `0.0.0`. `npm view` returns E404 for all 8 names, so none exists yet. The H2 commands and the follow-up check are in `.scratch/npm-placeholders/COMMANDS.md`.
+
+### 2026-12-14: sitting 1, H1 to H3
+
+- **H1:** two or more. `zerv-version` holds two trusted publishers, `ci.yml` and `cd.yml`.
+- **Allowed actions:** `npm publish` on, `npm dist-tag` off. The jobs set the dist-tag with `npm publish --tag`, and never run `npm dist-tag`. npm marks "Allow npm publish" as not recommended and offers staged publishing instead (CI runs `npm stage publish`, a maintainer approves each version). The spec's automated publish needs `npm publish`, so staged publishing stays a possible follow-up.
+- **H2:** the owner published the 8 Placeholders. Each upload got `PUT 202`, and the registry served all 8 at `0.0.0` (dist-tag `latest`, `repository.url` `git+https://github.com/wislertt/zerv.git`) about 5 minutes later. `npm view` kept a cached 404 meanwhile, so check fresh packages with `--prefer-online` or the raw registry URL. npm adds a stub `0.0.0-stage` version next to each `0.0.0`.
+- **H3 (2026-12-14):** trusted publishers on all 9 packages, GitHub owner `wislertt`, repo `zerv`, workflows `ci.yml` and `cd.yml`, no environment. The ticket first said "user `wisl`", which is the npm user, not the GitHub owner; the owner used `wislertt` from the start.
