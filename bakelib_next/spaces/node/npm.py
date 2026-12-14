@@ -17,6 +17,9 @@ if TYPE_CHECKING:
 NpmRegistry = Literal["verdaccio"]
 PRERELEASE_TAG = "next"
 RELEASE_TAG = "latest"
+# trusted publishing needs this npm CLI or later
+MIN_NPM_CLI = (11, 5, 1)
+MIN_NPM_CLI_TEXT = ".".join(map(str, MIN_NPM_CLI))
 
 
 def dist_tag(version: str) -> str:
@@ -31,6 +34,24 @@ def refuse_build_metadata(version: str) -> None:
             markup=False,
         )
         raise typer.Exit(1)
+
+
+def require_npm_cli(ctx: "Context") -> None:
+    # read-only, so a dry run checks the npm a real run would use
+    result = ctx.run(["npm", "--version"], capture_output=True, stream=False, dry_run=False)
+    found = (result.stdout or "").strip()
+    try:
+        parsed = tuple(int(part) for part in found.split("-")[0].split("."))
+    except ValueError:
+        parsed = ()
+    if parsed < MIN_NPM_CLI:
+        console.error(
+            f"npm {found or '(no version)'} is older than {MIN_NPM_CLI_TEXT}, which trusted "
+            "publishing needs. Install node from mise (`mise install`) so npm comes with it.",
+            markup=False,
+        )
+        raise typer.Exit(1)
+    console.echo(f"npm {found} (>= {MIN_NPM_CLI_TEXT})", highlight=False)
 
 
 def tarball_spec(tarball: Path) -> tuple[str, str]:
@@ -120,4 +141,12 @@ class NpmPublisher(Publisher):
         return report
 
 
-__all__ = ["NpmPublisher", "NpmRegistry", "PhaseReport", "dist_tag", "refuse_build_metadata"]
+__all__ = [
+    "MIN_NPM_CLI_TEXT",
+    "NpmPublisher",
+    "NpmRegistry",
+    "PhaseReport",
+    "dist_tag",
+    "refuse_build_metadata",
+    "require_npm_cli",
+]
