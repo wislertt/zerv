@@ -346,6 +346,11 @@ def in_github_actions(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(bake_settings, "github_actions", True)
 
 
+@pytest.fixture
+def outside_github_actions(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bake_settings, "github_actions", False)
+
+
 class TestNpmDeploy:
     def test_a_dry_run_prints_the_nine_publishes_in_phase_order_and_uploads_nothing(
         self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
@@ -374,6 +379,7 @@ class TestNpmDeploy:
         assert {tag for _, tag in npm.uploads} == {"latest"}
         assert not [cmd for cmd in npm.commands if cmd[:2] == ["docker", "run"]]
 
+    @pytest.mark.usefixtures("outside_github_actions")
     def test_refuses_to_upload_outside_github_actions(self, project: Path, npm: FakeNpm) -> None:
         with pytest.raises(typer.Exit):
             _deploy(project, "1.2.3", registry="npm")
