@@ -39,8 +39,8 @@ hash = "sha256:77e096e5eb29146a6d01da24a402bfb2aa60a19a777665e7190207ffdaeef663"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
-hash = "sha256:cfa0a2a1b4838b9aeb7582df289aaca912f3df0f800cecf24b17b9969ed42f8e"
-editable.repo = ".vscode/*\n*.profraw\npython/src/*.data/\n\n# macOS debug symbol directories\n*.dSYM/\n\n.playwright-mcp\n.superpowers/\n\n# tarpaulin coverage output\ncoverage/\n\n# mintlify dev server\ndocs/.last-update\n\n# the build artifacts `bake deploy --registry github-release` reads and the binaries it extracts\n/bin/\n/artifacts/\n"
+hash = "sha256:794fa365fb66171c2c30c88d86c7a3aba9d03dd5f65cdce9aa3504e0148f5870"
+editable.repo = ".vscode/*\n*.profraw\npython/src/*.data/\n\n# macOS debug symbol directories\n*.dSYM/\n\n.playwright-mcp\n.superpowers/\n\n# tarpaulin coverage output\ncoverage/\n\n# mintlify dev server\ndocs/.last-update\n\n# the build artifacts `bake deploy --registry github-release` reads and the binaries it extracts\n/bin/\n/artifacts/\n\n# bakelib_next mirrors bakelib.spaces.lib\n!bakelib_next/spaces/lib/\n"
 
 [managed-content.".pre-commit-config.yaml"]
 template = "bakelib.spaces.git_hooks:pre-commit-config.yaml"

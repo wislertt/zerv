@@ -319,7 +319,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
         **_: Unpack[SteppedOptions],
     ) -> Steps[Step]:
         registry = self._resolve_registry(registry)
-        version_format = "semver" if registry in CratesPublisher.valid_registries else "pep440"
+        version_format = self.get_publisher(registry).version_format
         resolved = self._determine_new_version(version, version_format=version_format)
         return self._or_no_checks(self._get_check_deploy_steps(resolved, registry=registry))
 

@@ -30,6 +30,11 @@ console.log(JSON.stringify({
 }))
 """
 
+PLATFORM_NAMES_SNIPPET = """
+const { PLATFORM_TARGETS } = await import("./src/platforms.ts")
+console.log(JSON.stringify(PLATFORM_TARGETS.map((t) => t.packageName)))
+"""
+
 
 def _normalize_lcov(lcov: Path, package: Path) -> None:
     # node writes paths relative to the package; Codecov needs them relative to the repo root
@@ -130,6 +135,18 @@ class NpmMixin(BunSpace, NodeLibSpace):
                 console.error(f"Unexpected `npx zerv --version` output: {result.stdout!r}")
                 raise typer.Exit(1)
             console.success(f"npx zerv --version: {result.stdout.strip()}")
+
+    def _npm_packages(self) -> list[list[str]]:
+        result = self.ctx.run(
+            ["node", "--input-type=module", "-e", PLATFORM_NAMES_SNIPPET],
+            cwd=Path(self.node_project_dir).resolve(),
+            capture_output=True,
+            stream=False,
+            echo=False,
+        )
+        if self.ctx.dry_run:
+            return []
+        return [sorted(json.loads(result.stdout)), [MAIN_PACKAGE]]
 
     def _npm_publish_phases(self, version: str) -> list[list[Path]]:
         work = NPM_WORK.resolve()

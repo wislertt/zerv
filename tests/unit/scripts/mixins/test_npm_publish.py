@@ -2,7 +2,12 @@ import io
 import json
 import subprocess
 import tarfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import zipfile
+from email.message import Message
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +15,10 @@ import pytest
 import typer
 from bake import Context, context
 from bake.ui.logger.capsys import strip_ansi
+from bake.utils.settings import bake_settings
+from bakelib import DeployJob
 
+from bakefile import MyBakebook
 from scripts.mixins.npm import NpmMixin
 from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
 
@@ -66,6 +74,10 @@ class FakeNpm:
         self.failing: set[str] = set()
         self.commands: list[list[str]] = []
         self.broken_bin = False
+        # per spec, how many more registry lookups miss it before it shows: replication lag
+        self.lag: dict[str, int] = {}
+        self.lookups: list[str] = []
+        self.sleeps: list[float] = []
 
     def run(self, ctx: Context, cmd: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
         args = cmd.split() if isinstance(cmd, str) else [str(part) for part in cmd]
@@ -86,9 +98,24 @@ class FakeNpm:
                 self.containers.add(rest[rest.index("--name") + 1])
             case ["docker", "rm", "--force", name]:
                 self.containers.discard(name)
+            case ["node", "--input-type=module", "-e", snippet] if "PLATFORM_TARGETS" in snippet:
+                return self._done(args, json.dumps(PLATFORMS) + "\n")
             case ["npx", "--no-install", "zerv", "--version"]:
                 return self._done(args, "" if self.broken_bin else "zerv 1.2.3\n", code=0)
         return self._done(args)
+
+    def urlopen(self, request: urllib.request.Request, **_: Any) -> io.BytesIO:
+        url = request.full_url
+        prefix = "https://registry.npmjs.org/"
+        assert url.startswith(prefix), url
+        name, version = urllib.parse.unquote(url.removeprefix(prefix)).rsplit("/", 1)
+        spec = f"{name}@{version}"
+        self.lookups.append(spec)
+        if self.lag.get(spec, 0) > 0:
+            self.lag[spec] -= 1
+        elif spec in self.registry:
+            return io.BytesIO(json.dumps({"name": name, "version": version}).encode())
+        raise urllib.error.HTTPError(url, 404, "Not Found", Message(), None)
 
     @property
     def uploaded(self) -> list[str]:
@@ -119,6 +146,9 @@ class FakeNpm:
         with tarfile.open(out / filename, "w:gz") as tar:
             tar.addfile(info, io.BytesIO(data))
         return {"name": manifest["name"], "version": manifest["version"], "filename": filename}
+
+    def sleep_for(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
 
     def _publish(
         self, args: list[str], tarball: Path, tag: str
@@ -158,12 +188,24 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def npm(monkeypatch: pytest.MonkeyPatch) -> FakeNpm:
     fake = FakeNpm()
     monkeypatch.setattr(Context, "run", lambda ctx, cmd, **kwargs: fake.run(ctx, cmd, **kwargs))
+    monkeypatch.setattr(urllib.request, "urlopen", fake.urlopen)
+    monkeypatch.setattr(time, "sleep", fake.sleep_for)
     return fake
 
 
-def _deploy(project: Path, version: str, **options: Any) -> None:
+def _deploy(project: Path, version: str, registry: str = "verdaccio", **options: Any) -> None:
     with context(chdir=project):
-        _Bakebook().deploy(version, registry="verdaccio", **options)
+        _Bakebook().deploy(version, registry=registry, **options)
+
+
+def _check_deploy(project: Path, version: str) -> None:
+    with context(chdir=project):
+        _Bakebook().check_deploy(version, registry="npm")
+
+
+def _output(capsys: pytest.CaptureFixture[str]) -> list[str]:
+    captured = capsys.readouterr()
+    return strip_ansi(captured.out + captured.err).splitlines()
 
 
 class TestVerdaccioRehearsal:
@@ -263,3 +305,139 @@ class TestVerdaccioRehearsal:
         assert positions == sorted(positions)
         assert "Removes the Verdaccio container" in output
         assert npm.commands == []
+
+
+@pytest.fixture
+def in_github_actions(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bake_settings, "github_actions", True)
+
+
+class TestNpmDeploy:
+    def test_a_dry_run_prints_the_nine_publishes_in_phase_order_and_uploads_nothing(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        _deploy(project, "1.2.3-rc.1", registry="npm", dry_run=True)
+
+        publishes = [line for line in _output(capsys) if line.startswith("Would publish ")]
+        assert sorted(line.split()[2] for line in publishes[:8]) == sorted(
+            f"{name}@1.2.3-rc.1" for name in PLATFORMS
+        )
+        assert publishes[8].split()[2] == f"{MAIN}@1.2.3-rc.1"
+        assert all(line.endswith(" under next") for line in publishes)
+        assert npm.uploads == []
+        assert not [cmd for cmd in npm.commands if cmd[:2] == ["npm", "publish"]]
+
+    @pytest.mark.usefixtures("in_github_actions")
+    def test_uploads_to_npm_in_phase_order_skipping_what_it_has(
+        self, project: Path, npm: FakeNpm
+    ) -> None:
+        npm.registry[f"{PLATFORMS[0]}@1.2.3"] = "1.2.3"
+
+        _deploy(project, "1.2.3", registry="npm")
+
+        assert len(npm.uploads) == 8
+        assert npm.uploaded[-1] == f"{MAIN}@1.2.3"
+        assert {tag for _, tag in npm.uploads} == {"latest"}
+        assert not [cmd for cmd in npm.commands if cmd[:2] == ["docker", "run"]]
+
+    def test_refuses_to_upload_outside_github_actions(self, project: Path, npm: FakeNpm) -> None:
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3", registry="npm")
+
+        assert npm.uploads == []
+
+    def test_refuses_build_metadata_before_packing(self, project: Path, npm: FakeNpm) -> None:
+        with pytest.raises(typer.Exit):
+            _deploy(project, "1.2.3+build.5", registry="npm", dry_run=True)
+
+        assert not [cmd for cmd in npm.commands if cmd[:2] == ["npm", "pack"]]
+
+
+class TestNpmCheckDeploy:
+    def test_reports_every_package_present_and_passes(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.registry.update({f"{name}@1.2.3": "1.2.3" for name in [*PLATFORMS, MAIN]})
+
+        _check_deploy(project, "1.2.3")
+
+        present = [line for line in _output(capsys) if line.startswith("Present ")]
+        assert len(present) == 9
+        assert npm.sleeps == []
+
+    def test_reports_the_missing_packages_and_fails_after_bounded_retries(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.registry[f"{MAIN}@0.0.0"] = "0.0.0"
+
+        with pytest.raises(typer.Exit) as exit_info:
+            _check_deploy(project, "0.0.0")
+
+        lines = _output(capsys)
+        assert exit_info.value.exit_code == 1
+        assert [line for line in lines if line.startswith("Present ")] == [f"Present {MAIN}@0.0.0"]
+        missing = [line.split()[1] for line in lines if line.startswith("Missing ")]
+        assert sorted(missing) == sorted(f"{name}@0.0.0" for name in PLATFORMS)
+        assert 1 <= len(npm.sleeps) <= 3
+        # each retry asks again only for what was missing
+        assert npm.lookups.count(f"{MAIN}@0.0.0") == 1
+
+    def test_a_package_that_shows_up_on_a_retry_passes(
+        self, project: Path, npm: FakeNpm, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        npm.registry.update({f"{name}@1.2.3": "1.2.3" for name in [*PLATFORMS, MAIN]})
+        npm.lag[f"{MAIN}@1.2.3"] = 1
+
+        _check_deploy(project, "1.2.3")
+
+        lines = _output(capsys)
+        assert len([line for line in lines if line.startswith("Present ")]) == 9
+        assert any(line.startswith("Retrying ") for line in lines)
+        assert len(npm.sleeps) == 1
+
+    def test_checks_the_semver_version_npm_publishes(self, project: Path, npm: FakeNpm) -> None:
+        npm.registry.update({f"{name}@1.2.3-rc.1": "1.2.3-rc.1" for name in [*PLATFORMS, MAIN]})
+
+        _check_deploy(project, "1.2.3-rc.1")
+
+        assert set(npm.lookups) == {f"{name}@1.2.3-rc.1" for name in [*PLATFORMS, MAIN]}
+
+
+class _FlowBakebook(MyBakebook):
+    """The repo's Bakebook with npm deploy jobs declared, whatever the committed workflows hold."""
+
+    def _get_deploy_jobs(self) -> list[DeployJob]:
+        return [
+            DeployJob("ci", "verdaccio"),
+            DeployJob("ci", "npm", when="pre-release-label", after=("verdaccio",)),
+            DeployJob("cd", "verdaccio"),
+            DeployJob("cd", "npm", after=("verdaccio",)),
+        ]
+
+
+def _rendered_job(workflow: str, name: str) -> list[str]:
+    with context():
+        jobs = getattr(_FlowBakebook()._get_zerv_flow_jobs(), workflow).deploy_without_env.jobs
+    (job,) = [job for job in jobs if job.name == name]
+    return job.text.splitlines()
+
+
+class TestNpmDeployJob:
+    @pytest.mark.parametrize("workflow", ["ci", "cd"])
+    def test_uploads_by_trusted_publishing_after_the_rehearsal(self, workflow: str) -> None:
+        lines = _rendered_job(workflow, "deploy-npm")
+
+        (needs,) = [line for line in lines if line.startswith("needs: ")]
+        assert "deploy-verdaccio" in needs
+        assert "build" in needs
+        permissions = lines[lines.index("permissions:") + 1 :]
+        assert permissions[0] == "    contents: read"
+        assert permissions[1].startswith("    id-token: write")
+        assert (
+            "    VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}" in lines
+        )
+
+    def test_runs_in_ci_only_on_a_pre_release_label(self) -> None:
+        lines = _rendered_job("ci", "deploy-npm")
+
+        assert "if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}" in lines

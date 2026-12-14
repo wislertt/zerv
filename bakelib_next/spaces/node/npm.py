@@ -1,4 +1,5 @@
 import json
+import shlex
 import subprocess
 import tarfile
 from collections.abc import Sequence
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
     import zerv
     from bake.cli.common.context import Context
 
-NpmRegistry = Literal["verdaccio"]
+NpmRegistry = Literal["verdaccio", "npm"]
 PRERELEASE_TAG = "next"
 RELEASE_TAG = "latest"
 
@@ -47,8 +48,11 @@ def tarball_spec(tarball: Path) -> tuple[str, str]:
 class PhaseReport:
     uploaded: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    planned: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
+        if self.planned:
+            return f"{len(self.planned)} to publish, dry run"
         return f"{len(self.uploaded)} uploaded, {len(self.skipped)} skipped"
 
 
@@ -95,6 +99,7 @@ class NpmPublisher(Publisher):
         npm_args: Sequence[str],
         *,
         limit: int | None = None,
+        dry_run: bool = False,
     ) -> PhaseReport:
         report = PhaseReport()
         tag = dist_tag(version)
@@ -105,12 +110,17 @@ class NpmPublisher(Publisher):
             if packed != version:
                 console.error(f"{tarball.name} holds {spec}, not version {version}.", markup=False)
                 raise typer.Exit(1)
+            # without ./ or an absolute path npm reads a tarball path as a GitHub shorthand
+            command = ["npm", "publish", tarball.resolve().as_posix(), "--tag", tag, *npm_args]
+            if dry_run:
+                console.echo(f"Would publish {spec} under {tag}", highlight=False)
+                console.echo(f"  {shlex.join(command)}", highlight=False)
+                report.planned.append(spec)
+                continue
             if self.has_version(ctx, name, version, npm_args):
                 console.echo(f"Skipped {spec}: already on {self.registry}", highlight=False)
                 report.skipped.append(spec)
                 continue
-            # without ./ or an absolute path npm reads a tarball path as a GitHub shorthand
-            command = ["npm", "publish", tarball.resolve().as_posix(), "--tag", tag, *npm_args]
             result = ctx.run(command, check=False, capture_output=True)
             if result.returncode != 0:
                 console.error(f"Publishing {spec} to {self.registry} failed.", markup=False)
