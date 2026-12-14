@@ -47,6 +47,9 @@ uv tool install zerv-version
 # Python (pip)
 pip install zerv-version
 
+# Node (npm)
+npm install zerv-version
+
 # Rust (cargo)
 cargo install zerv
 
@@ -58,6 +61,7 @@ curl -sSL https://raw.githubusercontent.com/wislertt/zerv/main/scripts/install.s
 ```
 
 The PyPI wheel also exposes a [Python binding](https://zerv.wisl.dev/getting-started/installation#use-from-python): `import zerv`.
+The npm package also exposes a [JavaScript and TypeScript API](https://zerv.wisl.dev/library/javascript): `import { version } from "zerv-version"`.
 
 ## Quick Start
 
@@ -87,6 +91,7 @@ Full documentation lives at [zerv.wisl.dev](https://zerv.wisl.dev):
 - [CI/CD](https://zerv.wisl.dev/cicd/github-actions) - GitHub Actions usage, coexisting with semantic-release
 - [CLI reference](https://zerv.wisl.dev/cli/zerv) - `zerv version`, `zerv flow`, `zerv check`, `zerv render`
 - [Python binding](https://zerv.wisl.dev/getting-started/installation#use-from-python) - `import zerv` from the PyPI wheel
+- [JavaScript and TypeScript API](https://zerv.wisl.dev/library/javascript) - async and sync calls from the npm package
 - [Troubleshooting](https://zerv.wisl.dev/troubleshooting)
 
 ## Development

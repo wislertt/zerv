@@ -1,0 +1,140 @@
+---
+title: JavaScript and TypeScript API
+sidebarTitle: JavaScript / TypeScript
+description: Call zerv from Node with version, flow, check and render, async or sync, and match errors on ZervError.kind.
+---
+
+The `zerv-version` npm package exposes four functions, `version`, `flow`, `check` and
+`render`, each in an async form that returns a `Promise<string>` and a sync form (`versionSync`,
+`flowSync`, `checkSync`, `renderSync`) that returns a `string`. Each call runs the bundled zerv
+binary, so the string is exactly what the CLI would print for the same options. The package
+ships its own TypeScript types.
+
+## Add the package
+
+```bash
+npm install zerv-version
+```
+
+npm installs only the platform package for your OS, CPU and libc, such as
+`@wisl/zerv-linux-x64` or `@wisl/zerv-linux-arm64-musl`. Set `ZERV_BIN` to the path of a zerv
+binary to use that one instead.
+
+## Options
+
+Each function takes an options object (`VersionOptions`, `FlowOptions`, `CheckOptions`,
+`RenderOptions`). `check` and `render` take the version string as their first argument. Option
+names follow the long CLI flags in camelCase (`fallbackTagVersion` is
+[`--fallback-tag-version`](/troubleshooting/no-version-tags-reachable)), with two exceptions:
+`repoPath` maps to `--directory`, and `stdin` holds the Zerv RON that the CLI would read from
+standard input. Unset options fall back to the CLI defaults and to any discovered `zerv.toml`.
+An unknown option name fails with a `TypeError`.
+
+## version
+
+Without git, pass the version facts directly with `source: "none"`:
+
+```ts
+import { version } from "zerv-version"
+
+const v = await version({
+    source: "none",
+    tagVersion: "v1.2.3",
+    distance: 3,
+    bumpedBranch: "main",
+    bumpedCommitHash: "abc1234",
+})
+// "1.2.3+main.3.abc1234"
+```
+
+{/* Corresponding test: nodejs/tests/docs.test.ts:javascript api page > async example */}
+
+The sync form takes the same options. `bumpMinor: 1` is the same as the bare CLI flag
+(`--bump-minor`):
+
+```ts
+import { versionSync } from "zerv-version"
+
+const v = versionSync({ source: "none", tagVersion: "1.2.3", bumpMinor: 1 })
+// "1.3.0"
+```
+
+{/* Corresponding test: nodejs/tests/docs.test.ts:javascript api page > sync example */}
+
+In a git repository, `await version()` reads the repository in the current directory, and
+`repoPath` points it at another one.
+
+## flow
+
+Get a branch-aware pre-release version, as [`zerv flow`](/cli/flow) does:
+
+```ts
+import { flow } from "zerv-version"
+
+const v = await flow({
+    source: "none",
+    tagVersion: "1.0.0",
+    distance: 2,
+    bumpedBranch: "feature/login",
+    bumpedCommitHash: "abc1234",
+    schema: "standard-base-prerelease-post",
+})
+// "1.0.1-alpha.15096.post.2"
+```
+
+{/* Corresponding test: nodejs/tests/docs.test.ts:javascript api page > flow example */}
+
+## check
+
+Validate a version string. The result is the same report [`zerv check`](/cli/check) prints:
+
+```ts
+import { check } from "zerv-version"
+
+const report = await check("1.2.3-rc.2")
+// "Version: 1.2.3-rc.2\n✓ Valid PEP440 format (normalized: 1.2.3rc2)\n✓ Valid SemVer format"
+```
+
+{/* Corresponding test: nodejs/tests/docs.test.ts:javascript api page > check example */}
+
+## render
+
+Convert a version between formats, as [`zerv render`](/cli/render) does:
+
+```ts
+import { render } from "zerv-version"
+
+const v = await render("1.2.3-alpha.1", { outputFormat: "pep440" })
+// "1.2.3a1"
+```
+
+{/* Corresponding test: nodejs/tests/docs.test.ts:javascript api page > render example */}
+
+## Errors
+
+A failed call rejects (async) or throws (sync) a `ZervError`, a subclass of `Error`. Match on
+`error.kind`, the same stable kind the CLI writes with `ZERV_ERROR_FORMAT=json` (see
+[Error kinds](/cli/zerv#error-kinds)). `error.message` is the CLI error message without the
+`Error: ` prefix and may change between releases:
+
+```ts
+import { checkSync, ZervError } from "zerv-version"
+
+try {
+    checkSync("invalid", { format: "semver" })
+} catch (error) {
+    if (!(error instanceof ZervError)) throw error
+    error.kind // "InvalidVersion"
+    error.message // "Invalid version: invalid - Invalid SemVer format"
+}
+```
+
+{/* Corresponding test: nodejs/tests/docs.test.ts:javascript api page > error example */}
+
+Two kinds come from the package itself: `BinaryNotFound` when no zerv binary can be located,
+and `Unknown` when the binary exits without a JSON error line (for example, a crash).
+
+## Logging
+
+Set `verbose: true` on any options object to forward zerv's debug logs to the process's
+standard error, as `--verbose` does on the CLI. `RUST_LOG`, when set, picks the level instead.
