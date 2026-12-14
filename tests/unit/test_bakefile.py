@@ -81,7 +81,7 @@ class TestVersion:
 
 
 class TestBuild:
-    def test_build_is_the_release_binary_build_not_the_package_json_script(
+    def test_build_is_the_wheel_build_not_the_package_json_script(
         self, root_bakefile: ModuleType
     ) -> None:
         assert "target" in inspect.signature(root_bakefile.MyBakebook().build).parameters

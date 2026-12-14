@@ -39,7 +39,7 @@ describe("platformTarget", () => {
         })
     }
 
-    test("one target per build-bin rust target", () => {
+    test("one target per build rust target", () => {
         assert.deepEqual(PLATFORM_TARGETS.map((target) => target.rustTarget).sort(), [
             "aarch64-apple-darwin",
             "aarch64-pc-windows-msvc",

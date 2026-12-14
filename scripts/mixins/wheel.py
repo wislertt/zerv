@@ -1,27 +1,65 @@
 import os
 import re
-import shutil
 import zipfile
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Unpack
 
 import typer
-from bake import Context, command, console
-from bakelib import BaseLibSpace, BunSpace, PythonSpace, RustSpace, params
-from bakelib.spaces.python.pypi import PyPIPublisher as _PyPIPublisher
+from bake import Context, Step, SteppedOptions, Steps, console, stepped_command
+from bakelib import (
+    BuildTarget,
+    BunSpace,
+    DeployJob,
+    PythonLibSpace,
+    PythonSpace,
+    RustLibSpace,
+    RustSpace,
+)
+from bakelib._params import (
+    BdVersionOption,
+    BuildTargetOption,
+    BuildVersionOption,
+    CheckDeployVersionOption,
+    DeployVersionOption,
+    PublishTokenOption,
+    RegistryDryRunOption,
+)
+from bakelib.spaces.lib.registry import check_registry_has_version
+from bakelib.spaces.python.pypi import PyPIPublisher
 from bakelib.spaces.rust.crates import CratesPublisher
-from bakelib.utils.dry_run import echo_would_remove
+from bakelib.utils.dry_run import remove_tree
+
+from scripts.mixins.github_release import GitHubReleaseSpace
 
 DIST = "dist"
-SYMLINK_ZERV_TO_VENV_BIN = (
-    'uv run --no-sync python -c "from tests.utils import symlink_zerv_to_venv_bin; '
-    'symlink_zerv_to_venv_bin()"'
-)
+# the build job uploads each leg's dist/ as an artifact named dist-<target>
+ARTIFACT_PREFIX = "dist-"
+RELEASE_BIN = Path("bin")
+SDIST_TARGET = "x86_64-unknown-linux-gnu"
+BUILD_TARGETS = [
+    BuildTarget("ubuntu-24.04", "x86_64-unknown-linux-gnu"),
+    BuildTarget("ubuntu-24.04", "aarch64-unknown-linux-gnu"),
+    BuildTarget("ubuntu-24.04", "x86_64-unknown-linux-musl"),
+    BuildTarget("ubuntu-24.04", "aarch64-unknown-linux-musl"),
+    BuildTarget("macos-latest", "aarch64-apple-darwin"),
+    BuildTarget("macos-latest", "x86_64-apple-darwin"),
+    BuildTarget("windows-latest", "x86_64-pc-windows-msvc"),
+    BuildTarget("windows-latest", "aarch64-pc-windows-msvc"),
+]
+
+RegistryOption = Annotated[
+    str | None,
+    typer.Option(help="Registry to upload to: test-pypi (default), pypi, crates or github-release"),
+]
 
 
 def _dist_from(project_dir: str) -> str:
     # maturin runs in the package folder, but the wheels and sdist land in the root's dist/
     return f"{Path(os.path.relpath(DIST, project_dir)).as_posix()}/"
+
+
+def _is_linux(target: str | None) -> bool:
+    return target is not None and "-linux-" in target
 
 
 def _wheel_build_command(
@@ -33,7 +71,7 @@ def _wheel_build_command(
     if target:
         cmd += f" --target {target}"
 
-    if target and "-linux-" in target:
+    if target and _is_linux(target):
         compatibility = "musllinux_1_2" if target.endswith("-musl") else "manylinux_2_17"
         cmd += f" --zig --compatibility {compatibility}"
         # zig comes from the venv's python-zig (maturin[zig]); a system maturin would not see it
@@ -47,14 +85,11 @@ def _build_wheel(ctx: Context, target: str | None, project_dir: str) -> None:
     cmd, env = _wheel_build_command(target, project_dir)
     ctx.run(cmd, env=env, cwd=project_dir)
 
-    if target and "-linux-" in target and not ctx.dry_run:
-        _check_wheel_glibc(target)
 
-
-def _read_wheel_binary() -> tuple[Path, str, bytes]:
-    wheels = list(Path(DIST).glob("*.whl"))
+def _read_wheel_binary(dist: Path = Path(DIST)) -> tuple[Path, str, bytes]:
+    wheels = list(dist.glob("*.whl"))
     if len(wheels) != 1:
-        console.error(f"Expected exactly one wheel in dist/, found: {[w.name for w in wheels]}")
+        console.error(f"Expected exactly one wheel in {dist}/, found: {[w.name for w in wheels]}")
         raise typer.Exit(1)
 
     with zipfile.ZipFile(wheels[0]) as zf:
@@ -70,13 +105,27 @@ def _read_wheel_binary() -> tuple[Path, str, bytes]:
         return wheels[0], Path(bins[0]).name, zf.read(bins[0])
 
 
-def _extract_wheel_binary() -> Path:
-    wheel, name, binary = _read_wheel_binary()
-    binary_path = Path(DIST) / name
-    binary_path.write_bytes(binary)
-    binary_path.chmod(0o755)
-    console.success(f"Extracted {binary_path} from {wheel.name}")
-    return binary_path
+def _extract_release_binaries(artifacts: Path, out: Path) -> list[Path]:
+    expected = {leg.target for leg in BUILD_TARGETS if leg.target}
+    found = {
+        path.name.removeprefix(ARTIFACT_PREFIX): path
+        for path in artifacts.glob(f"{ARTIFACT_PREFIX}*")
+        if path.is_dir()
+    }
+    if found.keys() != expected:
+        console.error(f"Expected build artifacts for {sorted(expected)}, found: {sorted(found)}")
+        raise typer.Exit(1)
+
+    out.mkdir(parents=True, exist_ok=True)
+    binaries = []
+    for target, dist in sorted(found.items()):
+        wheel, name, binary = _read_wheel_binary(dist)
+        binary_path = out / f"zerv-{target}{Path(name).suffix}"
+        binary_path.write_bytes(binary)
+        binary_path.chmod(0o755)
+        console.success(f"Extracted {binary_path} from {wheel.name}")
+        binaries.append(binary_path)
+    return binaries
 
 
 def _check_wheel_glibc(target: str | None) -> None:
@@ -110,23 +159,7 @@ def _check_wheel_glibc(target: str | None) -> None:
         )
 
 
-class PyPIPublisher(_PyPIPublisher):
-    """Custom PyPI publisher for zerv that uses maturin instead of uv build."""
-
-    _target: str | None = None
-    _project_dir: str = "."
-
-    def _build_for_publish(self, ctx: Context) -> None:
-        _build_wheel(ctx, self._target, self._project_dir)
-
-        # One designated leg also ships the sdist so non-matrix platforms have a fallback
-        if self._target == "x86_64-unknown-linux-gnu":
-            ctx.run(f"maturin sdist --out {_dist_from(self._project_dir)}", cwd=self._project_dir)
-
-
-class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
-    _target: str | None = None
-
+class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         # registered after the method commands so it keeps its place at the end of `bake --help`
@@ -142,80 +175,163 @@ class WheelMixin(RustSpace, PythonSpace, BaseLibSpace):
             "--index-strategy unsafe-best-match"
         )
 
-    def get_publish_registries(self) -> set[str]:
-        return set(PyPIPublisher.valid_registries) | set(CratesPublisher.valid_registries)
+    def _default_registry(self) -> str:
+        return "test-pypi"
 
-    def get_publisher(self, registry: str) -> PyPIPublisher | CratesPublisher:
-        """Return the appropriate publisher, using custom PyPIPublisher for maturin builds."""
-        if registry in PyPIPublisher.valid_registries:
-            publisher = PyPIPublisher(registry)
-            publisher._target = self._target
-            publisher._project_dir = self.python_project_dir
-            return publisher
-        if registry in CratesPublisher.valid_registries:
-            return CratesPublisher(registry)
+    def _get_build_targets(self) -> list[BuildTarget]:
+        return BUILD_TARGETS
 
-        valid = (*PyPIPublisher.valid_registries, *CratesPublisher.valid_registries)
-        console.error(f"Invalid registry: {registry!r}. Expected one of {valid}.")
-        raise typer.Exit(1)
+    def _get_deploy_jobs(self) -> list[DeployJob]:
+        return [
+            DeployJob("cd", "test-pypi"),
+            DeployJob("cd", "pypi"),
+            DeployJob("cd", "github-release"),
+            # cargo-binstall fetches the release binaries of the crate's version
+            DeployJob("cd", "crates", after=("github-release",)),
+            DeployJob("ci", "test-pypi", when="pre-release-label"),
+            DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
+        ]
 
-    @command()
-    def publish(
-        self,
-        *,
-        registry: Annotated[
-            str,
-            typer.Option(help="Publish registry (test-pypi, pypi, or crates)"),
-        ] = "test-pypi",
-        token: params.PublishTokenOption = None,
-        version: params.PublishVersionOption = None,
-        target: Annotated[
-            str | None,
-            typer.Option(
-                help="Rust target triple (e.g., aarch64-apple-darwin, x86_64-pc-windows-msvc)"
-            ),
-        ] = None,
-    ):
-        self._target = target
-        return super().publish(registry=registry, token=token, version=version)
-
-    @command(help="Build a release binary for a target triple, extracted from the maturin wheel")
-    def build(
-        self,
-        *,
-        target: Annotated[
-            str | None,
-            typer.Option(
-                help="Rust target triple (e.g., aarch64-apple-darwin, x86_64-pc-windows-msvc)"
-            ),
-        ] = None,
-    ):
+    def _get_release_assets(self, artifacts_dir: Path) -> list[Path]:
         if self.ctx.dry_run:
-            echo_would_remove(DIST)
-        else:
-            shutil.rmtree(DIST, ignore_errors=True)
-        _build_wheel(self.ctx, target, self.python_project_dir)
-        if self.ctx.dry_run:
-            console.echo(f"Would extract the zerv binary from the wheel into {DIST}/")
-            return None
-        return _extract_wheel_binary()
+            console.echo(
+                f"Would extract zerv-<target>[.exe] from the wheels in {artifacts_dir}/ into "
+                f"{RELEASE_BIN}/"
+            )
+            return []
+        return _extract_release_binaries(artifacts_dir, RELEASE_BIN)
 
     def _get_version(self) -> str:
         return self._get_consistent_version((RustSpace, PythonSpace, BunSpace))
 
-    def _pre_publish_setup(self) -> None:
-        """Custom pre-publish setup for zerv - handles both Rust and Python."""
-        # zerv uses itself for versioning in _version_bump_context, so build and symlink it first
-        self._python_run("maturin develop")
-        self._python_run(SYMLINK_ZERV_TO_VENV_BIN)
+    # BunSpace's plain package.json `build` sits between the deployable one and this in the MRO
+    @stepped_command(help="Build the wheel (and on one leg the sdist) into dist/", fail_fast=True)
+    def build(
+        self,
+        version: BuildVersionOption = None,
+        target: BuildTargetOption = None,
+        **_: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        return self._get_build_steps(self._determine_new_version(version), target=target)
 
-        CratesPublisher._pre_publish_setup(self.ctx)  # removes target/package
-        PyPIPublisher._pre_publish_setup(self.ctx)  # removes dist
+    def _get_build_steps(
+        self, version: str, *, target: str | None = None, **options: object
+    ) -> Steps[Step]:
+        steps = super()._get_build_steps(version, target=target, **options).remove("uv-build")
+        project_dir = self.python_project_dir
+        steps.add(
+            {
+                "clean-data": Step(
+                    self._remove_data_dirs,
+                    help="Remove the <pkg>.data folders maturin develop leaves in the package",
+                ),
+                "maturin-build": Step(
+                    lambda: _build_wheel(self.ctx, target, project_dir),
+                    help=f"Build the wheel into {DIST}/",
+                ),
+            }
+        )
+        # one leg ships the sdist so platforms without a wheel have a fallback
+        if target in (None, SDIST_TARGET):
+            steps.add(
+                {
+                    "sdist": Step(
+                        lambda: self.ctx.run(
+                            f"maturin sdist --out {_dist_from(project_dir)}", cwd=project_dir
+                        ),
+                        help=f"Build the sdist into {DIST}/",
+                    )
+                }
+            )
+        if _is_linux(target):
+            steps.add(
+                {
+                    "libc-check": Step(
+                        lambda: self._check_built_wheel(target),
+                        help="Check the wheel's binary against the libc its tag claims",
+                    )
+                }
+            )
+        return steps
 
-        for p in Path(self.python_project_dir, "src").glob("*.data"):
-            if not p.is_dir():
-                continue
-            if self.ctx.dry_run:
-                echo_would_remove(p)
-            else:
-                shutil.rmtree(p)
+    def _check_built_wheel(self, target: str | None) -> None:
+        # a dry run's build only printed, so dist/ holds no wheel
+        if not self.ctx.dry_run:
+            _check_wheel_glibc(target)
+
+    def _remove_data_dirs(self) -> None:
+        for path in Path(self.python_project_dir, "src").glob("*.data"):
+            if path.is_dir():
+                remove_tree(path, dry_run=self.ctx.dry_run)
+
+    def deploy(
+        self,
+        version: DeployVersionOption = None,
+        *,
+        registry: RegistryOption = None,
+        token: PublishTokenOption = None,
+        dry_run: RegistryDryRunOption = False,
+        **options: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        registry = self._resolve_registry(registry)
+        # cargo packs from source, so only a crate upload needs a version; PyPI uploads dist/
+        if registry in CratesPublisher.valid_registries:
+            version = self._determine_new_version(version)
+        return PythonLibSpace.deploy(
+            self, version, registry=registry, token=token, dry_run=dry_run, **options
+        )
+
+    def bd(
+        self,
+        version: BdVersionOption = None,
+        *,
+        registry: RegistryOption = None,
+        token: PublishTokenOption = None,
+        dry_run: RegistryDryRunOption = False,
+        **options: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        return PythonLibSpace.bd(
+            self, version, registry=registry, token=token, dry_run=dry_run, **options
+        )
+
+    def publish(
+        self,
+        version: BdVersionOption = None,
+        *,
+        registry: RegistryOption = None,
+        token: PublishTokenOption = None,
+        dry_run: RegistryDryRunOption = False,
+        **options: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        return PythonLibSpace.publish(
+            self, version, registry=registry, token=token, dry_run=dry_run, **options
+        )
+
+    def check_deploy(
+        self,
+        version: CheckDeployVersionOption = None,
+        *,
+        registry: RegistryOption = None,
+        **_: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        registry = self._resolve_registry(registry)
+        version_format = "semver" if registry in CratesPublisher.valid_registries else "pep440"
+        resolved = self._determine_new_version(version, version_format=version_format)
+        return self._or_no_checks(self._get_check_deploy_steps(resolved, registry=registry))
+
+    def _get_check_deploy_steps(
+        self, version: str, *, registry: str | None = None, **options: object
+    ) -> Steps[Step]:
+        steps = super()._get_check_deploy_steps(version, registry=registry, **options)
+        if registry not in PyPIPublisher.valid_registries:
+            return steps
+        # the crate is `zerv` and the wheel `zerv-version`: RustSpace's name comes first in the MRO
+        return steps.replace(
+            "registry-has-version",
+            run=lambda: check_registry_has_version(
+                self.ctx, registry, self._python_package_name(), version, Path(DIST)
+            ),
+        )
+
+    def _python_package_name(self) -> str:
+        return self._get_package_name_from_pyproject_toml()

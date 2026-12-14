@@ -4,12 +4,10 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Annotated
 
 import typer
-from bake import bake_settings, command, console
+from bake import command, console
 from bakelib import BunSpace
-from bakelib.spaces.node.space import IGNORE_SCRIPTS
 
 JS_LCOV = "coverage/lcov.info"
 
@@ -56,17 +54,7 @@ def _sh(path: Path) -> str:
 
 
 class NpmMixin(BunSpace):
-    @command(help="Run the npm package's node:test suite with coverage against target/debug/zerv")
-    def test_js(
-        self,
-        build: Annotated[
-            bool, typer.Option("--build", "-b", help="Build the debug binary before testing")
-        ] = False,
-    ):
-        if build:
-            self.ctx.run("cargo build")
-        install = self._bun_install()
-        self.ctx.run(f"{install} {IGNORE_SCRIPTS}" if bake_settings.ci else install)
+    def _test_js(self) -> None:
         lcov = Path(self.node_project_dir) / JS_LCOV
         lcov.parent.mkdir(parents=True, exist_ok=True)
         self._node_run("bun run test:coverage", env={"ZERV_BIN": str(_debug_zerv_bin())})

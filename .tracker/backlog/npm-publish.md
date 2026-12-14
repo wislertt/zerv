@@ -15,6 +15,12 @@ Moved out of the `npm-and-library-api` spec on 2026-12-06 (they were tickets 06 
 - Extend the `verify-release` skill with an npm check (package versions, an install smoke test in a container).
 - Docs: add npm to the install docs and a JS/TS API page (async and sync, `ZervError.kind`), each example backed by a test. Add `ZervError` and `.kind` to the Python API docs if not already there.
 
+## From bakefile's build-deploy grilling (2026-12-12)
+
+- Build the npm Space in `bakelib_next` first, on bakelib's stepped `build`/`deploy`; it moves to bakelib once its shape holds or a second repo needs npm. `build` packs the 9 tarballs with the version in each `package.json`; `deploy` publishes the tarballs in phase order (platform packages, then `zerv-version`); the rehearsal is a Test registry (Verdaccio).
+- Decide whether the release binaries come out of bakelib's shared `build` matrix instead of a second 8-leg `build-bin.yml`, since this work collects those binaries too.
+- No stored token for any Registry: PyPI and TestPyPI by trusted publishing from jobs generated into `ci.yml`/`cd.yml`, crates.io by trusted publishing from `publish-crates.yml`. That settles "Secret management for every registry" below.
+
 ## Secret management for every registry
 
 In scope for the spec: one way of handling publish secrets across npm, PyPI, TestPyPI and crates.io, in CD and on a local machine. Not decided yet.

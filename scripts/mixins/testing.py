@@ -1,8 +1,8 @@
-from typing import Annotated
+from dataclasses import replace
 
-import typer
-from bake import command
-from bakelib import PythonSpace, RustSpace, params
+from bake import bake_settings, command
+from bakelib import PythonSpace, RustSpace, TestStep, TestSteps
+from bakelib.spaces.node.space import IGNORE_SCRIPTS
 
 from scripts.mixins.npm import NpmMixin
 
@@ -14,34 +14,20 @@ class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
     zerv_test_docker: bool = True
     zerv_force_rust_log_off: bool = False
 
-    def _update_config(self, **kwargs: bool | None) -> None:
-        for key, value in kwargs.items():
-            if value is not None:
-                setattr(self, key, value)
+    def _rust_test_env(self) -> dict[str, str]:
+        return {
+            "ZERV_TEST_NATIVE_GIT": str(self.zerv_test_native_git).lower(),
+            "ZERV_TEST_DOCKER": str(self.zerv_test_docker).lower(),
+            "ZERV_FORCE_RUST_LOG_OFF": str(self.zerv_force_rust_log_off).lower(),
+            "RUST_BACKTRACE": "1",
+            "RUST_LOG": "cargo_tarpaulin=off",
+        }
 
-    @command()
-    def test_rust(
-        self,
-        *,
-        zerv_test_native_git: bool | None = None,
-        zerv_test_docker: bool | None = None,
-        zerv_force_rust_log_off: bool | None = None,
-    ):
-        self._update_config(
-            zerv_test_native_git=zerv_test_native_git,
-            zerv_test_docker=zerv_test_docker,
-            zerv_force_rust_log_off=zerv_force_rust_log_off,
-        )
-
-        env: dict[str, str] = {}
-        env["ZERV_TEST_NATIVE_GIT"] = str(self.zerv_test_native_git).lower()
-        env["ZERV_TEST_DOCKER"] = str(self.zerv_test_docker).lower()
-        env["ZERV_FORCE_RUST_LOG_OFF"] = str(self.zerv_force_rust_log_off).lower()
-        env["RUST_BACKTRACE"] = "1"
-        env["RUST_LOG"] = "cargo_tarpaulin=off"
-
+    def _tarpaulin(self) -> None:
+        # its own target dir: an instrumented target/debug/zerv would reach the venv and npm tests
         self.ctx.run(
             "cargo tarpaulin "
+            "--target-dir target/tarpaulin "
             "--features test-utils "
             "--out Xml --out Html --out Lcov "
             "--output-dir coverage "
@@ -53,45 +39,67 @@ class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
             "--exclude-files '**/tests/**' "
             "--exclude-files 'rust/src/test_utils/git/native.rs' "
             "-- --quiet",
-            env=env,
+            env=self._rust_test_env(),
             shell=True,
         )
 
-    @command()
-    def test_python(
-        self,
-        build: Annotated[
-            bool, typer.Option("--build", "-b", help="Build before running tests")
-        ] = False,
-        durations: params.DurationsOption = None,
-    ):
-        # the package tests' conftest links the freshly built binary into the venv
-        if build:
-            self._python_run("maturin develop")
-        self._test(
-            tests_paths="tests", coverage_path="src/zerv", durations=durations, parallel=True
-        )
-        root_tests = f"uv run pytest {ROOT_TESTS}"
+    def _bun_install_for_tests(self) -> None:
+        install = self._bun_install()
+        self.ctx.run(f"{install} {IGNORE_SCRIPTS}" if bake_settings.ci else install)
+
+    def _root_tests(self, durations: object) -> None:
+        cmd = f"uv run pytest {ROOT_TESTS}"
         if durations is not None:
-            root_tests += f" --durations={durations}"
-        self.ctx.run(root_tests)
+            cmd += f" --durations={durations}"
+        self.ctx.run(cmd)
 
-    def test(
-        self,
-        durations: params.DurationsOption = None,
-        zerv_test_native_git: bool | None = None,
-        zerv_test_docker: bool | None = None,
-        zerv_force_rust_log_off: bool | None = None,
-    ) -> None:
-        self._update_config(
-            zerv_test_native_git=zerv_test_native_git,
-            zerv_test_docker=zerv_test_docker,
-            zerv_force_rust_log_off=zerv_force_rust_log_off,
+    def _get_test_steps(self, **options: object) -> TestSteps:
+        durations = options.get("durations")
+        steps = super()._get_test_steps(**options).remove("pytest-unit", "test-script")
+        # plain `bake test` stays the full suite the docs and the milestone check rely on
+        steps.set_default_tier("integration")
+        return steps.add(
+            {
+                "maturin-develop": TestStep(
+                    lambda: self._python_run("maturin develop"),
+                    at="prepare",
+                    help="Build the zerv binary into the venv for the Python package tests",
+                ),
+                "cargo-build": TestStep(
+                    lambda: self.ctx.run("cargo build"),
+                    at="prepare",
+                    help="Build target/debug/zerv for the npm package tests",
+                ),
+                "bun-install": TestStep(
+                    self._bun_install_for_tests,
+                    at="prepare",
+                    help="Install the npm package's dependencies",
+                ),
+                "rust-crate": TestStep(
+                    self._tarpaulin,
+                    at="test",
+                    tier="integration",
+                    fold=False,
+                    help="Run the crate's unit and Docker-backed integration tests with coverage",
+                ),
+                "python-package": replace(
+                    self._pytest_step("tests", tier="unit", durations=durations, parallel=True),
+                    help="Run the zerv-version Python package tests in python/tests",
+                ),
+                "bakefile-scripts": TestStep(
+                    lambda: self._root_tests(durations),
+                    at="test",
+                    fold=False,
+                    help="Run the root tests of bakefile.py and scripts/",
+                ),
+                "npm-package": TestStep(
+                    self._test_js,
+                    at="test",
+                    fold=False,
+                    help="Run the npm package's node:test suite with coverage",
+                ),
+            }
         )
-
-        self.test_rust()
-        self.test_python(build=True, durations=durations)
-        self.test_js(build=True)
 
     @command()
     def open_coverage(self):

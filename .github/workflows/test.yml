@@ -104,7 +104,7 @@ jobs:
               run: bake codegen --check
 
             - name: run-tests
-              run: bake test-rust
+              run: bake test --no-tiers --include rust-crate
 
             - name: save-cache-cargo
               if: ${{ always() }}
@@ -211,7 +211,7 @@ jobs:
                   echo "${GITHUB_WORKSPACE}/target/release" >> "$GITHUB_PATH"
 
             - name: run-tests
-              run: bake test-python
+              run: bake test --no-tiers --include python-package --include bakefile-scripts
 
             - name: save-cache-cargo
               if: ${{ always() }}
@@ -323,7 +323,7 @@ jobs:
             - name: run-tests
               run: |
                   node --version
-                  bake test-js --build
+                  bake test --no-tiers --include cargo-build --include bun-install --include npm-package
 
             - name: upload-coverage-reports-to-codecov
               if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
