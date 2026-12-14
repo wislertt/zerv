@@ -232,10 +232,10 @@ Ticket 07's H1 answer picks the path. On the one-publisher path:
 
 Port these to bakefile after the first real npm release. Each ticket ticks its own entries.
 
-- [ ] `NodeLibSpace`: the registries, the phase publisher with skip-if-present, the dist-tag rule, the `+` refusal, and the two hooks (ticket 01)
-- [ ] `NpmPublisher` (ticket 01)
-- [ ] The Verdaccio Test registry, started and removed by the deploy step (ticket 01)
-- [ ] (b) A service container in generated deploy jobs: not needed (ticket 01)
+- [x] `NodeLibSpace`: the registries, the phase publisher with skip-if-present, the dist-tag rule, the `+` refusal, and the two hooks (ticket 01)
+- [x] `NpmPublisher` (ticket 01)
+- [x] The Verdaccio Test registry, started and removed by the deploy step (ticket 01)
+- [x] (b) A service container in generated deploy jobs: not needed (ticket 01)
 - [ ] (a) The npm version lookup, as an `npm` branch of `lookup_release` (ticket 03)
 - [ ] (c) The npm `RegistryJob` with `id-token: write` (ticket 03)
 - [ ] `check_deploy` takes its version format from the publisher (ticket 03)
