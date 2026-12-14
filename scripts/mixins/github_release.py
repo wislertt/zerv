@@ -1,9 +1,10 @@
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Unpack
 
 import typer
-from bake import Step, Steps, console
+from bake import Step, SteppedOptions, Steps, console
 from bakelib import DIST_DOWNLOAD_DIRS, BaseLibSpace, RegistryJob, TokenPermission
+from bakelib._params import CheckDeployVersionOption, RegistryOption
 
 if TYPE_CHECKING:
     import zerv
@@ -41,6 +42,20 @@ class GitHubReleaseSpace(BaseLibSpace):
                 version, version_format=GitHubReleaseVersion.version_format
             )
         return super()._deploy_version(registry, version)
+
+    def check_deploy(
+        self,
+        version: CheckDeployVersionOption = None,
+        *,
+        registry: RegistryOption = None,
+        **options: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        if registry != GITHUB_RELEASE:
+            return super().check_deploy(version, registry=registry, **options)
+        resolved = self._determine_new_version(
+            version, version_format=GitHubReleaseVersion.version_format
+        )
+        return self._or_no_checks(self._get_check_deploy_steps(resolved, registry=registry))
 
     def _get_registry_jobs(self) -> dict[str, RegistryJob]:
         return {**super()._get_registry_jobs(), GITHUB_RELEASE: GITHUB_RELEASE_JOB}

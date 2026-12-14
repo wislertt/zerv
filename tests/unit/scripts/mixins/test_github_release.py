@@ -103,3 +103,14 @@ class TestDeploy:
             _Bakebook().deploy("1.2.3", registry="github-release")
 
         assert gh.calls == []
+
+
+class TestCheckDeploy:
+    def test_github_release_has_no_registry_lookup_and_passes(
+        self, tmp_path: Path, gh: FakeGh, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with context(chdir=tmp_path):
+            _Bakebook().check_deploy("1.2.3", registry="github-release")
+
+        assert "No checks" in capsys.readouterr().out
+        assert gh.calls == []
