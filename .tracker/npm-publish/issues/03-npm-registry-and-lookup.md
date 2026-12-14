@@ -64,3 +64,13 @@ The `npm` registry uploads by trusted publishing (`id-token: write`, no token). 
 No real publish was run. The refusal outside GitHub Actions is covered by a unit test only.
 
 **Full run.** `uv run bake -c lint test`: exit 0 (lint 22 passed, test 7 passed in 3m58s).
+
+**Review fixes** (branch `fix/review-findings`):
+
+- `check-deploy --registry npm` retries a 5xx or network error like a missing package and reports what stays unanswered as `Lookup failed <spec>: <error>`, exit 1.
+- The upload-time `npm view` fails the deploy on any error but `E404`, instead of uploading as if absent.
+- `deploy --registry verdaccio --dry-run` packs and prints the 9 publishes; no container, no publish, no rehearsal.
+- The npm deploy refuses `latest` on a `pull_request` run (`GITHUB_EVENT_NAME`), before packing. Verdaccio is exempt. The tests clear the variable so a CI `pull_request` run cannot fail them.
+- `--registry` help lists `npm`.
+- `TestNpmDeployJob` (a private-method render test) dropped; `tests/unit/test_deploy_workflows.py` now also checks `build` in needs and the exact `contents: read` + `id-token: write` permissions.
+- Refactors: one set of pack steps and one publish-and-report helper for both registries, registry names from `NpmRegistry`, one install-and-run helper for smoke-js and the rehearsal (`bake smoke-js` passes), test class names and `FakeNpm` tidied, Verdaccio start error printed without markup.
