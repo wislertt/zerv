@@ -196,9 +196,11 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
             DeployJob("cd", "local-npm"),
             DeployJob("cd", "npm"),
             DeployJob("ci", "test-pypi", when="pre-release-label"),
+            # real registries keep every version, so only a tagged release candidate publishes
+            DeployJob("ci", "pypi", when="release-candidate"),
             DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
             DeployJob("ci", "local-npm"),
-            DeployJob("ci", "npm", when="pre-release-label"),
+            DeployJob("ci", "npm", when="release-candidate"),
         ]
 
     def _get_release_assets(self, artifacts_dir: Path) -> list[Path]:
@@ -321,12 +323,9 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
         version: CheckDeployVersionOption = None,
         *,
         registry: RegistryOption = None,
-        **_: Unpack[SteppedOptions],
+        **options: Unpack[SteppedOptions],
     ) -> Steps[Step]:
-        registry = self._resolve_registry(registry)
-        version_format = self.get_publisher(registry).version_format
-        resolved = self._determine_new_version(version, version_format=version_format)
-        return self._or_no_checks(self._get_check_deploy_steps(resolved, registry=registry))
+        return GitHubReleaseSpace.check_deploy(self, version, registry=registry, **options)
 
     def _get_check_deploy_steps(
         self, version: str, *, registry: str | None = None, **options: object

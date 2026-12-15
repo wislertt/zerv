@@ -5,6 +5,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+RELEASE_CANDIDATE = "${{ needs.check-pre-release.outputs.is_valid == 'true' }}"
 
 
 def _jobs(workflow: str) -> dict[str, Any]:
@@ -57,12 +58,38 @@ class TestNpmDeployJob:
             "id-token": "write",
         }
 
-    def test_runs_only_on_pre_release_labelled_prs_in_ci(self, workflow: str) -> None:
+    def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
         job = _jobs(workflow)["deploy-npm"]
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == "${{ needs.check-pre-release.outputs.has_label == 'true' }}"
+            assert job["if"] == RELEASE_CANDIDATE
+        else:
+            assert "if" not in job
+
+
+@pytest.mark.parametrize("workflow", ["ci", "cd"])
+class TestPypiDeployJob:
+    def test_uploads_at_the_pep440_version(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-pypi"]
+
+        assert job["env"]["REGISTRY"] == "pypi"
+        assert job["env"]["VERSION"] == (
+            "${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}"
+        )
+
+    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-pypi"]["permissions"] == {
+            "contents": "read",
+            "id-token": "write",
+        }
+
+    def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-pypi"]
+
+        if workflow == "ci":
+            assert "check-pre-release" in job["needs"]
+            assert job["if"] == RELEASE_CANDIDATE
         else:
             assert "if" not in job
 

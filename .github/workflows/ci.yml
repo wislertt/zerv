@@ -138,7 +138,7 @@ jobs:
         defaults:
             run:
                 shell: bash
-        steps:
+        steps: &deploy-steps
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -167,6 +167,23 @@ jobs:
 
             - name: check-deploy
               run: bake check-deploy --registry "$REGISTRY" --version "$VERSION"
+
+    deploy-pypi:
+        name: deploy-pypi
+        needs: [build, zerv-versioning, check-pre-release]
+        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: read
+            id-token: write # upload by trusted publishing
+        env:
+            REGISTRY: pypi
+            VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
+        defaults:
+            run:
+                shell: bash
+        steps: *deploy-steps
 
     deploy-crates:
         name: deploy-crates
@@ -224,7 +241,7 @@ jobs:
     deploy-npm:
         name: deploy-npm
         needs: [build, zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
+        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
         permissions:
             contents: read
             id-token: write # upload by trusted publishing

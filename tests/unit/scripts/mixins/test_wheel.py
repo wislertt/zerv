@@ -167,3 +167,13 @@ class TestReleaseBinaries:
 
         assert not (project / "bin").exists()
         assert not [run for run in runs if run.cmd.startswith("gh ")]
+
+
+class TestCheckDeploy:
+    def test_github_release_passes_without_a_publisher(
+        self, project: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with context(chdir=project):
+            _Bakebook().check_deploy("1.2.3", registry="github-release")
+
+        assert "No checks" in capsys.readouterr().out

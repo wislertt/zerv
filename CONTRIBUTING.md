@@ -1,0 +1,32 @@
+<!-- managed by bakefile; run `bake mc view <path>` to see what you may edit -->
+
+# Contributing
+
+## Read first
+
+- Read `CODING_STANDARDS.md` before writing code or reviewing a diff.
+- Read `docs/agents/steering.md` before editing a Steering file or reviewing a diff to one.
+- Read `GLOSSARY-MAP.md` and the glossaries it lists before naming something new.
+- Read `docs/adr/` before changing a decision already made.
+
+## Setup and checks
+
+- Install the `bake` CLI once, globally: `uv tool install "bakefile[locked]"` or `mise use -g 'pipx:bakefile[extras=locked]'`.
+- Set up the repo: `bake setup-dev`.
+- Quick automated checks (before you commit): `bake lint`.
+- Automated checks (before you open a pull request): `bake lint --all-tiers`, then `bake test`.
+- Update tools and dependencies: `bake update`.
+- Every other command: `bake --help`.
+
+## Tickets
+
+Work is tracked as markdown files under `.tracker/`, committed to git. Read `docs/agents/issue-tracker.md` before reading or writing a spec or ticket.
+
+## More to read
+
+- Test the npm package: `bake test --no-tiers --include cargo-build --include bun-install --include npm-package`, then `bake smoke-js`. bun owns `nodejs/bun.lock`, and `bake lint` fails on an npm lockfile there.
+- Regenerate `python/src/zerv/_generated.py` from `zerv describe-args` with `bake codegen`; CI runs it with `--check`.
+- `bake test` runs the full suite with Docker Git and Docker tests, and writes `coverage/` (lcov, HTML, cobertura). To analyse it: `docs/reference/workflows/coverage.md`.
+- More commands: `docs/reference/workflows/commands.md`.
+- Release pipeline and semantic-release (maintainers): `docs/reference/workflows/cicd.md`. Every commit type merged to `main` cuts at least a patch release.
+- Verify a release on every channel with the `verify-release` skill.
