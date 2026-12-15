@@ -198,7 +198,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
             DeployJob("ci", "test-pypi", when="pre-release-label"),
             # real registries keep every version, so only a tagged release candidate publishes
             DeployJob("ci", "pypi", when="release-candidate"),
-            DeployJob("ci", "crates", when="release-candidate"),
+            # ci.yml defines deploy-crates: real for a release candidate, else a dry run
             DeployJob("ci", "local-npm"),
             DeployJob("ci", "npm", when="release-candidate"),
         ]

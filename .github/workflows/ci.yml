@@ -185,17 +185,6 @@ jobs:
                 shell: bash
         steps: *deploy-steps
 
-    deploy-crates:
-        name: deploy-crates
-        needs: [zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
-        permissions:
-            contents: read
-            id-token: write # upload by trusted publishing
-        uses: $/.github/workflows/deploy-crates.yml
-        with:
-            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-
     deploy-local-npm:
         name: deploy-local-npm
         needs: [build, zerv-versioning]
@@ -250,3 +239,14 @@ jobs:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
 
     # additional jobs
+    # a release candidate uploads a real prerelease; every other pull request only dry-runs the crate
+    deploy-crates:
+        name: deploy-crates
+        needs: [zerv-versioning, check-pre-release]
+        permissions:
+            contents: read
+            id-token: write # upload by trusted publishing
+        uses: $/.github/workflows/deploy-crates.yml
+        with:
+            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
+            dry_run: ${{ needs.check-pre-release.outputs.is_valid != 'true' }}
