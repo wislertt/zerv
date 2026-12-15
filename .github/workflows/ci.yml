@@ -188,13 +188,13 @@ jobs:
     deploy-crates:
         name: deploy-crates
         needs: [zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
+        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
         permissions:
             contents: read
+            id-token: write # upload by trusted publishing
         uses: $/.github/workflows/deploy-crates.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-            dry_run: true
 
     deploy-local-npm:
         name: deploy-local-npm

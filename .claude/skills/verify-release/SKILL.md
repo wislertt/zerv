@@ -11,7 +11,7 @@ Complete state every release must reach. Run each check; anything off = investig
 
 - `$VER` — released version, bare semver (e.g. `0.8.29`). Default: `gh release list --limit 1`.
 - Tag = `v$VER`. PyPI package = `zerv-version`. crates.io crate = `zerv`. npm Main package = `zerv-version`, plus 8 Platform packages `@wisl/zerv-<os>-<cpu>[-musl]`. Repo = `wislertt/zerv`.
-- For a prerelease (npm and PyPI, from a `pre-release`-labelled PR on a `release/*` or `develop` branch), `$VER` is the semver from that run's `zerv-versioning` job, e.g. `0.8.58-alpha.14571.post.41`; run sections 1 (npm and PyPI parts), 4 and 6 only. The PyPI version is that run's pep440 output.
+- For a prerelease (npm, PyPI and crates.io, from a `pre-release`-labelled PR on a `release/*` or `develop` branch), `$VER` is the semver from that run's `zerv-versioning` job, e.g. `0.8.58-alpha.14571.post.41`; run sections 1 (npm, PyPI and crates.io parts), 4 and 6 only. The PyPI version is that run's pep440 output. crates.io's `max_stable_version` skips a prerelease: check `curl -s -A "zerv-verify" https://crates.io/api/v1/crates/zerv/$VER` returns the version instead. A prerelease has no GitHub release, so `cargo binstall` of it builds from source.
 
 ## 1. Channel presence
 

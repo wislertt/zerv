@@ -198,7 +198,7 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
             DeployJob("ci", "test-pypi", when="pre-release-label"),
             # real registries keep every version, so only a tagged release candidate publishes
             DeployJob("ci", "pypi", when="release-candidate"),
-            DeployJob("ci", "crates", when="pre-release-label", dry_run=True),
+            DeployJob("ci", "crates", when="release-candidate"),
             DeployJob("ci", "local-npm"),
             DeployJob("ci", "npm", when="release-candidate"),
         ]
@@ -288,6 +288,9 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
         # cargo packs from source, so only a crate upload needs a version; PyPI uploads dist/
         if registry in CratesPublisher.valid_registries:
             version = self._determine_new_version(version)
+        if dry_run:
+            # a dry run passes like a real upload, so the report says which one ran
+            self.ctx.summary.info(f"Dry run: nothing uploaded to {registry}")
         return PythonLibSpace.deploy(
             self, version, registry=registry, token=token, dry_run=dry_run, **options
         )

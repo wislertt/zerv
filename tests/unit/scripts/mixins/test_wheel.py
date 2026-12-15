@@ -131,6 +131,27 @@ class TestDeploy:
 
         assert runs == [Run("uv publish --trusted-publishing always", None)]
 
+    @pytest.mark.parametrize("registry", ["crates", "pypi"])
+    def test_a_registry_dry_run_says_in_the_report_that_nothing_was_uploaded(
+        self, project: Path, registry: str
+    ) -> None:
+        # bake's own dry run, so the deploy steps only print
+        with context(chdir=project, dry_run=True):
+            book = _Bakebook()
+            book.deploy(registry=registry, version="9.9.9", dry_run=True)
+            report = [(entry.severity, entry.message) for entry in book.ctx.summary.entries]
+
+        assert ("info", f"Dry run: nothing uploaded to {registry}") in report
+
+    @pytest.mark.usefixtures("runs")
+    def test_a_real_deploy_adds_no_dry_run_line(self, project: Path) -> None:
+        with context(chdir=project):
+            book = _Bakebook()
+            book.deploy(registry="pypi", token="pypi-token")
+            report = [entry.message for entry in book.ctx.summary.entries]
+
+        assert not any("Dry run" in message for message in report)
+
 
 class TestReleaseBinaries:
     @staticmethod

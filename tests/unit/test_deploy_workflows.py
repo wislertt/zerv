@@ -94,6 +94,31 @@ class TestPypiDeployJob:
             assert "if" not in job
 
 
+@pytest.mark.parametrize("workflow", ["ci", "cd"])
+class TestCratesDeployJob:
+    def test_uploads_for_real_at_the_semver_version(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-crates"]
+
+        assert job["with"] == {
+            "version": "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
+        }
+
+    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-crates"]["permissions"] == {
+            "contents": "read",
+            "id-token": "write",
+        }
+
+    def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-crates"]
+
+        if workflow == "ci":
+            assert "check-pre-release" in job["needs"]
+            assert job["if"] == RELEASE_CANDIDATE
+        else:
+            assert "if" not in job
+
+
 class TestSharedNpmUpload:
     def test_deploys_the_per_target_artifacts_to_npm_at_the_version(self) -> None:
         job = _jobs("deploy-npm")["deploy-npm"]
