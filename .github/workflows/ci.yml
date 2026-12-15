@@ -24,7 +24,7 @@ jobs:
         uses: $/.github/workflows/shared-check-pr-label-and-branch.yml
         with:
             target_label: "pre-release"
-            branch_prefixes: '["release/"]'
+            branch_prefixes: '["release/", "beta/"]'
             branch_names: '["develop"]'
 
     zerv-versioning:

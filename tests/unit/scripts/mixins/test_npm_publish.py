@@ -2,7 +2,6 @@ import io
 import json
 import subprocess
 import tarfile
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,9 +15,11 @@ import typer
 from bake import Context, context
 from bake.ui.logger.capsys import strip_ansi
 from bake.utils.settings import bake_settings
+from bakelib.spaces.lib import registry
+from bakelib.spaces.lib.registry import NPM_REGISTRY
+from bakelib.spaces.node import verdaccio
+from bakelib.spaces.node.npm import PULL_REQUEST_EVENT
 
-from bakelib_next.spaces.lib.registry import NPM_REGISTRY
-from bakelib_next.spaces.node.npm import GITHUB_EVENT_NAME, PULL_REQUEST_EVENT
 from scripts.mixins.npm import NpmMixin
 from scripts.mixins.wheel import BUILD_TARGETS, WheelMixin
 
@@ -224,12 +225,12 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture(autouse=True)
 def outside_a_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
     # CI runs these tests on pull_request runs, where the event would refuse a `latest` publish
-    monkeypatch.delenv(GITHUB_EVENT_NAME, raising=False)
+    monkeypatch.setattr(bake_settings, "github_event_name", None)
 
 
 @pytest.fixture
 def on_a_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(GITHUB_EVENT_NAME, PULL_REQUEST_EVENT)
+    monkeypatch.setattr(bake_settings, "github_event_name", PULL_REQUEST_EVENT)
 
 
 @pytest.fixture
@@ -237,7 +238,9 @@ def npm(monkeypatch: pytest.MonkeyPatch) -> FakeNpm:
     fake = FakeNpm()
     monkeypatch.setattr(Context, "run", lambda ctx, cmd, **kwargs: fake.run(ctx, cmd, **kwargs))
     monkeypatch.setattr(urllib.request, "urlopen", fake.urlopen)
-    monkeypatch.setattr(time, "sleep", fake.sleep_for)
+    # bakelib binds time.sleep at import, so patch its own names
+    monkeypatch.setattr(registry, "_sleep", fake.sleep_for)
+    monkeypatch.setattr(verdaccio, "_sleep", fake.sleep_for)
     return fake
 
 
@@ -592,7 +595,7 @@ class TestNpmCheckDeploy:
 
         lines = _output(capsys)
         assert len([line for line in lines if line.startswith("Present ")]) == 9
-        assert any(line.startswith("Retrying ") for line in lines)
+        assert any(line.startswith("Not on npm yet: ") for line in lines)
         assert len(npm.sleeps) == 1
 
     def test_a_main_package_npm_serves_minutes_after_upload_passes(

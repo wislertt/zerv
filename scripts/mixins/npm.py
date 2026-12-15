@@ -6,11 +6,11 @@ import tempfile
 from pathlib import Path
 
 import typer
-from bake import command, console
-from bakelib import BunSpace
+from bake import Step, Steps, command, console
+from bakelib import BunSpace, NodeLibSpace
+from bakelib.spaces.node import Rehearsal
 from bakelib.utils.dry_run import remove_tree
 
-from bakelib_next import NodeLibSpace
 from scripts.mixins.github_release import ARTIFACTS_DIR
 from scripts.mixins.wheel import extract_release_binaries
 
@@ -18,6 +18,7 @@ JS_LCOV = "coverage/lcov.info"
 MAIN_PACKAGE = "zerv-version"
 # repacked on every deploy: the same artifacts pack to the same bytes
 NPM_WORK = Path("target") / "npm"
+PARTIAL_UPLOADS = 3
 
 JS_PLATFORMS_SNIPPET = """
 const p = await import("./dist/platforms.js")
@@ -127,6 +128,42 @@ class NpmMixin(BunSpace, NodeLibSpace):
             )
             packed = " ".join(_sh(path) for path in sorted(tarballs.glob("*.tgz")))
             self._install_and_run_zerv(project, packed)
+
+    def _add_rehearsal_steps(self, steps: Steps[Step], rehearsal: Rehearsal) -> Steps[Step]:
+        def publish_partial() -> None:
+            # slices, since `bake -n` packs nothing and leaves no phases
+            rehearsal.publish(
+                "npm-publish-partial",
+                [phase[:PARTIAL_UPLOADS] for phase in rehearsal.phases[:1]],
+            )
+
+        def publish_again() -> None:
+            report = rehearsal.publish("npm-publish-again")
+            if report.uploaded:
+                console.error(
+                    f"Expected every package on Verdaccio already, but uploaded "
+                    f"{', '.join(report.uploaded)}.",
+                    markup=False,
+                )
+                raise typer.Exit(1)
+
+        steps = super()._add_rehearsal_steps(steps, rehearsal)
+        steps.add(
+            {
+                "npm-publish-partial": Step(
+                    publish_partial,
+                    after="verdaccio-start",
+                    help=f"Upload {PARTIAL_UPLOADS} packages of the first phase: a partial failure",
+                ),
+                "npm-publish-again": Step(
+                    publish_again,
+                    after="npm-publish",
+                    help="Upload every phase again: every package must be skipped",
+                ),
+            }
+        )
+        steps.extend("npm-publish", after="npm-publish-partial")
+        return steps.extend("npm-rehearse", after="npm-publish-again")
 
     def _npm_packages(self) -> list[list[str]]:
         result = self.ctx.run(
