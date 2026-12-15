@@ -38,7 +38,7 @@ Expected:
 - PyPI `$VER`: **9 files** — 8 wheels (manylinux_2_17 ×2 dual-tagged, musllinux_1_2 ×2, macosx ×2, win ×2) + 1 sdist
 - crates.io `max_stable_version` = `$VER`
 - crates.io needs the `-A` user agent or returns empty
-- npm: all **9** packages print `$VER`. Dist-tags: a release has `latest` = `$VER`; a prerelease has `next` = `$VER` and leaves `latest` alone
+- npm: all **9** packages print `$VER`. Dist-tags: a release has `latest` = `$VER`; a prerelease has `pre-release` = `$VER` and leaves `latest` alone
 - npm: `zerv-version`'s publish time for `$VER` is later than every Platform package's (`npm view @wisl/zerv-<each> time --json`), so no install ever saw the Main package without its binaries
 - npm caches 404s and stale metadata for minutes: always pass `--prefer-online`
 

@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 NpmRegistry = Literal["local-npm", "npm"]
 LOCAL_NPM, NPM = get_args(NpmRegistry)
-PRERELEASE_TAG = "next"
+PRERELEASE_TAG = "pre-release"
 RELEASE_TAG = "latest"
 # trusted publishing needs this npm CLI or later
 MIN_NPM_CLI = (11, 5, 1)

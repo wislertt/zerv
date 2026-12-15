@@ -268,9 +268,9 @@ class TestLocalNpmDeploy:
 
     @pytest.mark.parametrize(
         ("version", "tag"),
-        [("1.2.3", "latest"), ("1.2.3-rc.1", "next"), ("0.0.1-rehearsal.1", "next")],
+        [("1.2.3", "latest"), ("1.2.3-rc.1", "pre-release"), ("0.0.1-rehearsal.1", "pre-release")],
     )
-    def test_a_prerelease_goes_under_next_and_a_release_under_latest(
+    def test_a_prerelease_goes_under_pre_release_and_a_release_under_latest(
         self, project: Path, npm: FakeNpm, version: str, tag: str
     ) -> None:
         _deploy(project, version)
@@ -350,7 +350,7 @@ class TestLocalNpmDeploy:
 
         publishes = [line for line in _output(capsys) if line.startswith("Would publish ")]
         assert len(publishes) == 9
-        assert publishes[8] == f"Would publish {MAIN}@1.2.3-rc.1 under next"
+        assert publishes[8] == f"Would publish {MAIN}@1.2.3-rc.1 under pre-release"
         assert not [
             cmd for cmd in npm.commands if cmd[0] == "docker" or cmd[:2] == ["npm", "publish"]
         ]
@@ -428,7 +428,7 @@ class TestNpmDeploy:
             f"{name}@1.2.3-rc.1" for name in PLATFORMS
         )
         assert publishes[8].split()[2] == f"{MAIN}@1.2.3-rc.1"
-        assert all(line.endswith(" under next") for line in publishes)
+        assert all(line.endswith(" under pre-release") for line in publishes)
         assert npm.uploads == []
         assert not [cmd for cmd in npm.commands if cmd[:2] == ["npm", "publish"]]
 
@@ -520,13 +520,13 @@ class TestNpmDeploy:
         assert any("latest" in line and "pull_request" in line for line in _output(capsys))
 
     @pytest.mark.usefixtures("in_github_actions", "on_a_pull_request")
-    def test_publishes_a_prerelease_under_next_on_a_pull_request(
+    def test_publishes_a_prerelease_under_pre_release_on_a_pull_request(
         self, project: Path, npm: FakeNpm
     ) -> None:
         _deploy(project, "1.2.3-rc.1", registry="npm")
 
         assert len(npm.uploads) == 9
-        assert {tag for _, tag in npm.uploads} == {"next"}
+        assert {tag for _, tag in npm.uploads} == {"pre-release"}
 
     @pytest.mark.usefixtures("outside_github_actions")
     def test_refuses_to_upload_outside_github_actions(self, project: Path, npm: FakeNpm) -> None:
