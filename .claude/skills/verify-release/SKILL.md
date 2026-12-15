@@ -11,7 +11,7 @@ Complete state every release must reach. Run each check; anything off = investig
 
 - `$VER` — released version, bare semver (e.g. `0.8.29`). Default: `gh release list --limit 1`.
 - Tag = `v$VER`. PyPI package = `zerv-version`. crates.io crate = `zerv`. npm Main package = `zerv-version`, plus 8 Platform packages `@wisl/zerv-<os>-<cpu>[-musl]`. Repo = `wislertt/zerv`.
-- For a prerelease (npm and PyPI, from a `pre-release`-labelled PR on a `release/*` or `develop` branch), `$VER` is the semver from that run's `zerv-versioning` job, e.g. `0.8.58-alpha.14571.post.41`; run sections 1 (npm and PyPI parts), 4 and 6 only. The PyPI version is that run's pep440 output.
+- For a prerelease (npm, PyPI and crates.io, from a `pre-release`-labelled PR on a `release/*` or `develop` branch), `$VER` is the semver from that run's `zerv-versioning` job, e.g. `0.8.58-alpha.14571.post.41`; run sections 1 (npm, PyPI and crates.io parts), 4 and 6 only. The PyPI version is that run's pep440 output. crates.io's `max_stable_version` skips a prerelease: check `curl -s -A "zerv-verify" https://crates.io/api/v1/crates/zerv/$VER` returns the version instead. A prerelease has no GitHub release, so `cargo binstall` of it builds from source.
 
 ## 1. Channel presence
 
@@ -38,7 +38,7 @@ Expected:
 - PyPI `$VER`: **9 files** — 8 wheels (manylinux_2_17 ×2 dual-tagged, musllinux_1_2 ×2, macosx ×2, win ×2) + 1 sdist
 - crates.io `max_stable_version` = `$VER`
 - crates.io needs the `-A` user agent or returns empty
-- npm: all **9** packages print `$VER`. Dist-tags: a release has `latest` = `$VER`; a prerelease has `next` = `$VER` and leaves `latest` alone
+- npm: all **9** packages print `$VER`. Dist-tags: a release has `latest` = `$VER`; a prerelease has `pre-release` = `$VER` and leaves `latest` alone
 - npm: `zerv-version`'s publish time for `$VER` is later than every Platform package's (`npm view @wisl/zerv-<each> time --json`), so no install ever saw the Main package without its binaries
 - npm caches 404s and stale metadata for minutes: always pass `--prefer-online`
 

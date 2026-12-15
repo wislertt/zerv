@@ -94,6 +94,33 @@ class TestPypiDeployJob:
             assert "if" not in job
 
 
+SEMVER = "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
+
+
+class TestCratesDeployJob:
+    def test_ci_runs_on_every_pull_request(self) -> None:
+        job = _jobs("ci")["deploy-crates"]
+
+        assert "if" not in job
+        assert "check-pre-release" in job["needs"]
+
+    def test_ci_uploads_for_real_only_for_a_release_candidate(self) -> None:
+        assert _jobs("ci")["deploy-crates"]["with"] == {
+            "version": SEMVER,
+            "dry_run": "${{ needs.check-pre-release.outputs.is_valid != 'true' }}",
+        }
+
+    def test_cd_uploads_for_real(self) -> None:
+        assert _jobs("cd")["deploy-crates"]["with"] == {"version": SEMVER}
+
+    @pytest.mark.parametrize("workflow", ["ci", "cd"])
+    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-crates"]["permissions"] == {
+            "contents": "read",
+            "id-token": "write",
+        }
+
+
 class TestSharedNpmUpload:
     def test_deploys_the_per_target_artifacts_to_npm_at_the_version(self) -> None:
         job = _jobs("deploy-npm")["deploy-npm"]

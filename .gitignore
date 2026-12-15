@@ -547,6 +547,3 @@ docs/.last-update
 # the build artifacts `bake deploy --registry github-release` reads and the binaries it extracts
 /bin/
 /artifacts/
-
-# bakelib_next mirrors bakelib.spaces.lib
-!bakelib_next/spaces/lib/
