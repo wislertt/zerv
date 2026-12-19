@@ -1,7 +1,7 @@
 name: unlock
 
 # no concurrency: callers run unlocks in a matrix within one run, which a shared group would cancel
-# jactionlint ignore=concurrency-limits
+# arbitre ignore=concurrency-limits
 on:
     workflow_call:
         inputs:

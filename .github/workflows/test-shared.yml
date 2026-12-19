@@ -92,7 +92,7 @@ jobs:
         name: semantic-release
         uses: $/.github/workflows/test-shared-semantic-release.yml
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -133,6 +133,6 @@ jobs:
         if: ${{ needs.changes.outputs.lock == 'true' }}
         uses: $/.github/workflows/test-shared-lock-contract.yml
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}

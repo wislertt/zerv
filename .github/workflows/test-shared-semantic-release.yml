@@ -48,7 +48,7 @@ jobs:
         outputs:
             fixtures_repo: ${{ steps.publish-repo.outputs.fixtures_repo }}
         # repository secret; to use an environment, add one to this job and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         env:
             FIXTURES_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
         steps:
@@ -183,7 +183,7 @@ jobs:
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f1-no-tags
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -200,7 +200,7 @@ jobs:
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f2-semver-tag
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -217,7 +217,7 @@ jobs:
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f3-moveable-tags
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -234,7 +234,7 @@ jobs:
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/zerv-ci/semantic-release-f4-tag-behind
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -258,7 +258,7 @@ jobs:
             checkout_repository: ${{ needs.setup-fixtures.outputs.fixtures_repo }}
             checkout_ref: refs/heads/main
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             checkout_token: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -362,7 +362,7 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         # repository secret; to use an environment, add one to this job and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         env:
             FIXTURES_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
         steps:

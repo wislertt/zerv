@@ -1,6 +1,6 @@
 # managed by bakefile; run `bake mc view <path>` to see what you may edit
 # the caller grants the permissions: asking for more here fails a dry-run caller that grants less
-# jactionlint ignore=excessive-permissions
+# arbitre ignore=excessive-permissions
 name: deploy-npm
 
 on:
@@ -23,7 +23,7 @@ defaults:
 jobs:
     deploy-npm:
         name: deploy-npm
-        runs-on: ubuntu-latest
+        runs-on: ubuntu-26.04
         timeout-minutes: 15
         env:
             REGISTRY: npm
@@ -34,7 +34,7 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: setup-mise
-              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
               with:
                   cache: false # a publishing job restores no cache
 
