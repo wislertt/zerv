@@ -95,7 +95,8 @@ print as usual.
 ## Error kinds
 
 `kind` is the name of the Rust `ZervError` variant. The names are a stable contract:
-renaming or removing one is a breaking change. `BinaryNotFound` is the one exception: it
+renaming or removing one is a breaking change and ships only in a major release (see
+[Stability](/getting-started/stability)). `BinaryNotFound` is the one exception: it
 is not a Rust variant. The Python and JavaScript packages raise it when they cannot locate a
 zerv binary. In Python it is also a `FileNotFoundError`, so existing handlers still catch it.
 

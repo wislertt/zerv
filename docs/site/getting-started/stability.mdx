@@ -1,0 +1,48 @@
+---
+title: Stability
+description: What zerv 1.0 promises for the CLI and the Rust, Python and JavaScript APIs, what counts as a breaking change, and when one can ship.
+---
+
+zerv follows [Semantic Versioning](https://semver.org) from 1.0.0. A breaking change ships only
+in a major release. Minor and patch releases keep every script, pipeline and library call that
+works today working.
+
+## What 1.0 covers
+
+The [CLI is the contract](https://github.com/wislertt/zerv/blob/main/docs/adr/0001-cli-is-the-binding-contract.md):
+the Python and JavaScript packages run the bundled zerv binary, so they follow it.
+
+- **CLI**: the subcommands, their flags and the values a flag accepts.
+- **Error kinds**: every `kind` in [Error kinds](/cli/zerv#error-kinds), which is the name of a
+  `ZervError` variant, and the `{"kind": ..., "message": ...}` line zerv writes to stderr with
+  `ZERV_ERROR_FORMAT=json`.
+- **[Rust API](/library/rust)**: the items at the `zerv` crate root: `version`, `flow`,
+  `check`, `render`, their options structs, the value enums, `Templated` and `ZervError`.
+- **[Python API](/getting-started/installation#use-from-python)**: every name in
+  `zerv.__all__` (`version`, `flow`, `check`, `render`, `ZervError` and the others) and the
+  keyword arguments of the four functions.
+- **[JavaScript and TypeScript API](/library/javascript)**: every export of `zerv-version`
+  (the four functions in their async and sync forms, `ZervError` and the others) and their
+  options types.
+
+Not covered: the text of error messages and logs, and modules the crate hides from its docs
+(`zerv::cli`, `zerv::pipeline` and the others).
+
+## Breaking changes
+
+A change is breaking when it removes or renames any of the above, or changes its meaning:
+
+- removing or renaming a subcommand, a flag, a flag value, an option or keyword argument, a
+  function, or a `ZervError` variant (and so its `kind`);
+- turning an optional flag or option into a required one;
+- changing the type of an option.
+
+These are not breaking, and can ship in a minor release:
+
+- a new subcommand, flag, flag value, option field or enum variant;
+- a new `ZervError` variant and `kind`. Handle unknown kinds with a fallback, and in Rust keep
+  a `_` arm when you match on `ZervError`;
+- a changed error message.
+
+In Rust, build options structs with `..Default::default()` so new fields do not break your
+code.
