@@ -4,6 +4,7 @@ name: ci
 on:
     pull_request:
         types: [opened, synchronize, reopened]
+    workflow_dispatch:
 
 permissions:
     contents: read
@@ -24,6 +25,8 @@ jobs:
         uses: $/.github/workflows/shared-check-pr-label-and-branch.yml
         with:
             target_label: "pre-release"
+            # a run without a pull request, such as a manual one, has no labels
+            labels: ${{ !github.event.pull_request && '[]' || '' }}
             branch_prefixes: '["release/", "beta/"]'
             branch_names: '["develop"]'
 
@@ -40,7 +43,7 @@ jobs:
     tag-pre-release:
         name: tag-pre-release
         needs: [zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' }}
         permissions:
             contents: write # push the pre-release tag
         uses: $/.github/workflows/shared-create-tags.yml
@@ -73,7 +76,7 @@ jobs:
         name: test-shared
         uses: $/.github/workflows/test-shared.yml
         # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore
-        # jactionlint ignore=secrets-outside-env
+        # arbitre ignore=secrets-outside-env
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
@@ -126,8 +129,8 @@ jobs:
     deploy-test-pypi:
         name: deploy-test-pypi
         needs: [build, zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.has_label == 'true' }}
-        runs-on: ubuntu-latest
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.has_label == 'true' }}
+        runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
             contents: read
@@ -143,7 +146,7 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: setup-mise
-              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
               with:
                   cache: false # a publishing job restores no cache
 
@@ -171,8 +174,8 @@ jobs:
     deploy-pypi:
         name: deploy-pypi
         needs: [build, zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
-        runs-on: ubuntu-latest
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' }}
+        runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
             contents: read
@@ -188,7 +191,8 @@ jobs:
     deploy-local-npm:
         name: deploy-local-npm
         needs: [build, zerv-versioning]
-        runs-on: ubuntu-latest
+        if: ${{ github.event_name != 'workflow_dispatch' }}
+        runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
             contents: read
@@ -203,7 +207,7 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: setup-mise
-              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
               with:
                   cache: false # a publishing job restores no cache
 
@@ -230,7 +234,7 @@ jobs:
     deploy-npm:
         name: deploy-npm
         needs: [build, zerv-versioning, check-pre-release]
-        if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' }}
         permissions:
             contents: read
             id-token: write # upload by trusted publishing

@@ -8,43 +8,43 @@ editable.repo = "    packageRules: [\n        {\n            // @types/node trac
 
 [managed-content.".github/workflows/build.yml"]
 template = "bakelib.spaces.github_actions:build.yml"
-hash = "sha256:2cc60b9663d707f23577d6d37e59a2aa02e7367555b176ec2f83f93c52062940"
+hash = "sha256:d210e34d12fbc6f20ccc722524207ae11a0fa6b2649b6ae340a3a8914d899038"
 
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"
-hash = "sha256:06c6b212826acad9fd8142e48a355d85ef822e76da34c3b993bbe5013685d744"
-editable.checks = "    test:\n        permissions:\n            contents: read\n            id-token: write # upload coverage to Codecov by OIDC; SonarQube Cloud secretless analysis\n        uses: $/.github/workflows/test.yml\n\n    pre-commit:\n        permissions:\n            contents: read\n        uses: $/.github/workflows/pre-commit.yml\n\n    test-shared:\n        # test-shared-lock.yml dispatches throwaway expected-fail runs, and a\n        # reusable workflow cannot exceed the caller's permissions\n        permissions:\n            actions: write # required by test-shared.yml: dispatch the lock and unlock runs\n            contents: write # required by test-shared.yml: create and delete lock branches and push release tags\n            issues: write # required by test-shared.yml: comment on the issues a release resolves\n            pull-requests: write # required by test-shared.yml: comment on the pull requests a release includes\n        name: test-shared\n        uses: $/.github/workflows/test-shared.yml\n        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore\n        # jactionlint ignore=secrets-outside-env\n        secrets:\n            ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}\n"
+hash = "sha256:29ce6f9fb3d0b7252efb2f390586b4a4d31cfcee09d3403bf7399bc7de8a408c"
+editable.checks = "    test:\n        permissions:\n            contents: read\n            id-token: write # upload coverage to Codecov by OIDC; SonarQube Cloud secretless analysis\n        uses: $/.github/workflows/test.yml\n\n    pre-commit:\n        permissions:\n            contents: read\n        uses: $/.github/workflows/pre-commit.yml\n\n    test-shared:\n        # test-shared-lock.yml dispatches throwaway expected-fail runs, and a\n        # reusable workflow cannot exceed the caller's permissions\n        permissions:\n            actions: write # required by test-shared.yml: dispatch the lock and unlock runs\n            contents: write # required by test-shared.yml: create and delete lock branches and push release tags\n            issues: write # required by test-shared.yml: comment on the issues a release resolves\n            pull-requests: write # required by test-shared.yml: comment on the pull requests a release includes\n        name: test-shared\n        uses: $/.github/workflows/test-shared.yml\n        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore\n        # arbitre ignore=secrets-outside-env\n        secrets:\n            ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}\n"
 editable.deploy_with_env = "    test-shared-global-lock:\n        permissions:\n            contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-global-lock\n        uses: $/.github/workflows/test-shared-global-lock.yml\n        with:\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: true\n            delay_before_lock_in_sec: 30\n\n    test-shared-service-lock:\n        permissions:\n            contents: write # required by test-shared-service-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-service-lock\n        uses: $/.github/workflows/test-shared-service-lock.yml\n        with:\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: true\n            delay_before_lock_in_sec: 30\n"
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:d7df794f054cc9b631e506f2a91e3fd0d9cf5cfc11ea6d864c8191bf504263d1"
-editable.checks = "    test:\n        permissions:\n            contents: read\n            id-token: write # upload coverage to Codecov by OIDC; SonarQube Cloud secretless analysis\n        uses: $/.github/workflows/test.yml\n\n    pre-commit:\n        permissions:\n            contents: read\n        uses: $/.github/workflows/pre-commit.yml\n\n    test-shared:\n        permissions:\n            actions: write # required by test-shared.yml: dispatch the lock and unlock runs\n            contents: write # required by test-shared.yml: create and delete lock branches and push release tags\n            issues: write # required by test-shared.yml: comment on the issues a release resolves\n            pull-requests: write # required by test-shared.yml: comment on the pull requests a release includes\n        name: test-shared\n        uses: $/.github/workflows/test-shared.yml\n        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore\n        # jactionlint ignore=secrets-outside-env\n        secrets:\n            ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}\n"
+hash = "sha256:8c5b60849ce2043d429082fbd20950c97da623c0f13d3841e92cae5ba469671b"
+editable.checks = "    test:\n        permissions:\n            contents: read\n            id-token: write # upload coverage to Codecov by OIDC; SonarQube Cloud secretless analysis\n        uses: $/.github/workflows/test.yml\n\n    pre-commit:\n        permissions:\n            contents: read\n        uses: $/.github/workflows/pre-commit.yml\n\n    test-shared:\n        permissions:\n            actions: write # required by test-shared.yml: dispatch the lock and unlock runs\n            contents: write # required by test-shared.yml: create and delete lock branches and push release tags\n            issues: write # required by test-shared.yml: comment on the issues a release resolves\n            pull-requests: write # required by test-shared.yml: comment on the pull requests a release includes\n        name: test-shared\n        uses: $/.github/workflows/test-shared.yml\n        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore\n        # arbitre ignore=secrets-outside-env\n        secrets:\n            ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}\n"
 editable.deploy_with_env = "    check-deploy-env-labels:\n        permissions:\n            contents: read\n            pull-requests: read # required by shared-check-pr-labels-with-prefix.yml: read the labels of the pull request\n        name: check-deploy-env-labels\n        uses: $/.github/workflows/shared-check-pr-labels-with-prefix.yml\n        with:\n            prefix: \"deploy-\"\n\n    test-shared-global-lock:\n        permissions:\n            contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-global-lock\n        needs: check-deploy-env-labels\n        uses: $/.github/workflows/test-shared-global-lock.yml\n        with:\n            deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n            delay_before_lock_in_sec: 0\n\n    test-shared-service-lock:\n        permissions:\n            contents: write # required by test-shared-service-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-service-lock\n        needs: check-deploy-env-labels\n        uses: $/.github/workflows/test-shared-service-lock.yml\n        with:\n            deploy_labels: ${{ needs.check-deploy-env-labels.outputs.labels }}\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n            delay_before_lock_in_sec: 0\n"
 editable.deploy_without_env = "    # a release candidate uploads a real prerelease; every other pull request only dry-runs the crate\n    deploy-crates:\n        name: deploy-crates\n        needs: [zerv-versioning, check-pre-release]\n        permissions:\n            contents: read\n            id-token: write # upload by trusted publishing\n        uses: $/.github/workflows/deploy-crates.yml\n        with:\n            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}\n            dry_run: ${{ needs.check-pre-release.outputs.is_valid != 'true' }}\n"
 
 [managed-content.".github/workflows/deploy-crates.yml"]
 template = "bakelib.spaces.github_actions:deploy-crates.yml"
-hash = "sha256:e1f380163219a3584fbbaffc8ca2467d2a71f845b3235c9a887ab6774d7d5c04"
+hash = "sha256:b8afe4998f492c91d311809ca0318f32a9a76af841f919aba66e8ee4a645dc67"
 editable.deploy_crates_timeout = "20"
 
 [managed-content.".github/workflows/deploy-npm.yml"]
 template = "bakelib.spaces.github_actions:deploy-npm.yml"
-hash = "sha256:6a6b84de39f4c494413f6e9414b976296207922e2628319bec456fc00384599a"
+hash = "sha256:a9382571a2f668a254d41f04a75901273d88cd696d557b437edc6e1e88c898e4"
 
 [managed-content.".github/workflows/security.yml"]
 template = "bakelib.spaces.github_actions:security.yml"
-hash = "sha256:2e45c9efa7469c065d78cfd6c0fce1b0fac1af9c303b99651c01ac35bb896e48"
-editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: ubuntu-latest\n        timeout-minutes: 10\n        steps:\n            - name: checkout-repository\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: setup-mise\n              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0\n\n            - name: run-cargo-audit\n              shell: bash\n              run: |\n                  cargo audit\n"
+hash = "sha256:33458a99370c4118bcdfae75061e5c481af962c83082e00e14c4e1c082395443"
+editable.jobs = "    cargo-audit:\n        name: cargo-audit\n        runs-on: ubuntu-latest\n        timeout-minutes: 10\n        steps:\n            - name: checkout-repository\n              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n\n            - name: setup-mise\n              uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2\n\n            - name: run-cargo-audit\n              shell: bash\n              run: |\n                  cargo audit\n"
 editable.workflow_keys = "on:\n    push:\n    workflow_dispatch:\n    schedule:\n        - cron: \"0 4 * * *\" # run once a day at 4 AM\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: ${{ github.workflow }}-${{ github.ref }}\n    cancel-in-progress: true\n"
 
 [managed-content.".github/workflows/semantic-pull-request.yml"]
 template = "bakelib.spaces.github_actions:semantic-pull-request.yml"
-hash = "sha256:77e096e5eb29146a6d01da24a402bfb2aa60a19a777665e7190207ffdaeef663"
+hash = "sha256:33e903e4609bfc0e84bc5fbf610c0c655e434a7b68c1c66a08c8541dc8d8ed19"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
-hash = "sha256:cfa0a2a1b4838b9aeb7582df289aaca912f3df0f800cecf24b17b9969ed42f8e"
+hash = "sha256:7c2c79e99eaa3647118e0df5d1fc0e66a8a94786de2a6cb90f38c8002f4b8622"
 editable.repo = ".vscode/*\n*.profraw\npython/src/*.data/\n\n# macOS debug symbol directories\n*.dSYM/\n\n.playwright-mcp\n.superpowers/\n\n# tarpaulin coverage output\ncoverage/\n\n# mintlify dev server\ndocs/.last-update\n\n# the build artifacts `bake deploy --registry github-release` reads and the binaries it extracts\n/bin/\n/artifacts/\n"
 
 [managed-content.".pre-commit-config.yaml"]
@@ -73,7 +73,7 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."AGENTS.md"]
 template = "bakelib.factories:agents.md"
-hash = "sha256:4a01bf397e0ed807fcfceb552520544341edb681797e351f36101331df6916e0"
+hash = "sha256:297bde558c910c34693f6e46cee87928c336628d8abd40bdc7bf1423b6e80f24"
 editable.intro = "Zerv is a dynamic versioning CLI in Rust that generates a version for any commit from git (SemVer, PEP440, CalVer), shipped as a crate, a Python wheel and an npm package. The crate lives in `rust/`, but the root `Cargo.toml` is a virtual workspace, so run cargo and `bake` from the root. The npm package in `nodejs/` installs and runs its scripts with bun, and its tests run on Node.\n"
 editable.pointers = "- Read `docs/reference/architecture/pipeline.md`, `docs/reference/architecture/modules.md` and `docs/reference/architecture/cli.md` before changing the pipeline, the module layout or the CLI.\n- Read `docs/reference/standards/code-style.md`, `docs/reference/standards/error-handling.md`, `docs/reference/standards/logging.md` and `docs/reference/standards/constants.md` before writing or reviewing Rust code.\n- Read `docs/reference/testing/overview.md`, `docs/reference/testing/unit-tests.md` and `docs/reference/testing/integration-tests.md` before writing a new test suite.\n- Read `docs/reference/documentation-maintenance.md` before a large docs edit or a release.\n"
 editable.rules = "- Use `crate::utils::constants::*` for field, format, source and schema names, and `crate::config::EnvVars::*` for environment variables, never bare strings.\n- Return `ZervError` for custom errors and `io::Error::other()` for IO errors, with detailed context in every message; never call `unwrap()` or `expect()` in production code.\n- Get Git through `get_git_impl()`, one per directory, never reused across directories.\n- Gate Docker-dependent tests with `should_run_docker_tests()`, and run Git-related tests with `ZERV_TEST_NATIVE_GIT=false ZERV_TEST_DOCKER=true`.\n- Check `rust/src/test_utils/` before writing a test helper; test through `bake test` and isolated fixtures, never an ad-hoc Git repo or test script.\n- Put `use` statements at the top of the file or module, and group tests in `mod` blocks, not comment dividers.\n- During work, run only the related test: `cargo +nightly test --lib <name>` or `cargo +nightly test --test integration -- <filter>`.\n- Run `bake -c lint test` once per milestone, captured as `bake -c lint test > /tmp/zerv_bake.log 2>&1; echo \"EXIT=$?\"`, and grep that log instead of running it again.\n- Back every code example in `README.md` and the docs with a test whose output it matches exactly, marked `<!-- Corresponding test: <path>:<test_fn> -->`; tests for `.mdx` examples go in `rust/tests/integration_tests/docs/`.\n- Use GitHub Issues on `wislertt/zerv` only when the maintainer asks for one.\n"
@@ -85,7 +85,7 @@ editable.body = "- In an integration test, call `TestCommand::run_with_stdin()`;
 
 [managed-content."CONTRIBUTING.md"]
 template = "bakelib.factories:contributing.md"
-hash = "sha256:b0ed87ba43c8136038b0a28e6640e4b33d09c30d0bc4cdf701b4d3072f810259"
+hash = "sha256:17daf07bfb026c9dc7bc4df297531ab7918e247a60352e37ab3deccfd29af4b5"
 editable.repo = "- Test the npm package: `bake test --no-tiers --include cargo-build --include bun-install --include npm-package`, then `bake smoke-js`. bun owns `nodejs/bun.lock`, and `bake lint` fails on an npm lockfile there.\n- Regenerate `python/src/zerv/_generated.py` from `zerv describe-args` with `bake codegen`; CI runs it with `--check`.\n- `bake test` runs the full suite with Docker Git and Docker tests, and writes `coverage/` (lcov, HTML, cobertura). To analyse it: `docs/reference/workflows/coverage.md`.\n- More commands: `docs/reference/workflows/commands.md`.\n- Release pipeline and semantic-release (maintainers): `docs/reference/workflows/cicd.md`. Every commit type merged to `main` cuts at least a patch release.\n- Verify a release on every channel with the `verify-release` skill.\n"
 
 [managed-content."GLOSSARY-MAP.md"]
@@ -98,7 +98,7 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."docs/agents/debrief.md"]
 template = "bakelib.factories:debrief.md"
-hash = "sha256:83624ca755e107337fdbf7ba1ba2d3802656247c42cbc232bc50c7cba856555c"
+hash = "sha256:3bbfb70e09509c248aaad55cb614b43424318b90ec499163a67657f5fe412d4a"
 
 [managed-content."docs/agents/domain.md"]
 template = "bakelib.factories:domain.md"
@@ -106,7 +106,7 @@ hash = "sha256:1744129badaab7f2373e7c33fa7da2689dfbad57b74c27dbe4e545e96908b3f2"
 
 [managed-content."docs/agents/issue-tracker.md"]
 template = "bakelib.factories.tracker:local-markdown-issue-tracker.md"
-hash = "sha256:620380f1a7e585fe88c1a945a333eeecab58616c319225bbececa3e18372b28e"
+hash = "sha256:dde6fc333766c697c7ef5ad7d5f100d6743796ff81cbbd90bbbe61428679ae08"
 
 [managed-content."docs/agents/pstack/LICENSE.md"]
 template = "bakelib.factories:pstack-license.md"
@@ -122,7 +122,7 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:f0289f9c2c45ff674fbb6ef7d5afdc1d65333f238fb3de1ec56fdb2a435386b2"
+hash = "sha256:afa0707b3d33b7dc09a84aa417b81e96be31e870ad7647c4355f7e0b1c5e76bb"
 editable.repo = "| File                                          | Load    | Read by                     | Edit when                        |\n| --------------------------------------------- | ------- | --------------------------- | -------------------------------- |\n| `README.md`                                   | pointed | Explore                     | Navigation, Stale steering       |\n| `docs/reference/architecture/pipeline.md`     | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/architecture/modules.md`      | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/architecture/cli.md`          | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/standards/code-style.md`      | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/error-handling.md`  | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/logging.md`         | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/constants.md`       | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/testing/overview.md`          | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/testing/unit-tests.md`        | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/testing/integration-tests.md` | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/documentation-maintenance.md` | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/workflows/commands.md`        | pointed | Implement                   | Navigation, Stale steering       |\n| `docs/reference/workflows/coverage.md`        | pointed | Implement                   | Navigation, Stale steering       |\n| `docs/reference/workflows/cicd.md`            | pointed | Implement                   | Navigation, Stale steering       |\n"
 
 [managed-content."docs/agents/triage-labels.md"]

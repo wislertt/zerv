@@ -5,11 +5,11 @@ pipx.uvx = true
 [tools]
 "aqua:cargo-bins/cargo-binstall" = "latest"
 "aqua:rust-lang/rustup" = "latest"
+arbitre = "latest"
 bun = "latest"
 "cargo:cargo-audit" = "latest"
 "cargo:cargo-sort" = "latest"
 "cargo:cargo-tarpaulin" = "latest"
-jactionlint = "latest"
 node = "latest"
 "npm:actions-up" = "latest"
 "npm:mint" = "latest"
