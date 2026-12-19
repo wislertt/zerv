@@ -1,6 +1,6 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/jdx/jactionlint/main/schema/jactionlint-config.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jdx/arbitre/main/schema/arbitre-config.json
 rules:
-    # the workflows run on the -latest runner images on purpose
+    # the bakefile-managed workflows pin ubuntu-26.04; the repo's own workflows and jobs stay on the -latest runner images on purpose
     mutable-runner-label: off
 
 ignores:

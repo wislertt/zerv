@@ -80,7 +80,7 @@ jobs:
 
             - name: install-zerv
               # tracks the newest zerv release on purpose; --exclude-newer keeps a fresh one out
-              # jactionlint ignore=unpinned-tools
+              # arbitre ignore=unpinned-tools
               run: |
                   uv tool install --exclude-newer "3 days" "zerv-version"
                   zerv --version

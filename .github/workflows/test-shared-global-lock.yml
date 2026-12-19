@@ -35,7 +35,7 @@ jobs:
                 env: [d, n, p]
         uses: $/.github/workflows/shared-lock.yml
         with:
-            # jactionlint ignore=obfuscation
+            # arbitre ignore=obfuscation
             enabled: ${{ fromJson(inputs.deploy_labels || '{}')[format('deploy-{0}', matrix.env)] != null }}
             key: ${{ matrix.env }}
             key_prefix: test/
@@ -128,7 +128,7 @@ jobs:
             - lock
             - aggregate-lock-results
         with:
-            # jactionlint ignore=obfuscation
+            # arbitre ignore=obfuscation
             enabled: ${{ fromJson(inputs.deploy_labels)[format('deploy-{0}', matrix.env)] != null }}
             key: ${{ matrix.env }}
             key_prefix: test/
