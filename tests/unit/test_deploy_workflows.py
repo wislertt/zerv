@@ -10,7 +10,7 @@ RELEASE_CANDIDATE = "needs.check-pre-release.outputs.is_valid == 'true'"
 
 
 def _jobs(workflow: str) -> dict[str, Any]:
-    text = (ROOT / ".github" / "workflows" / f"{workflow}.yml").read_text()
+    text = (ROOT / ".github" / "workflows" / f"{workflow}.yml").read_text(encoding="utf-8")
     return yaml.safe_load(text)["jobs"]
 
 
@@ -117,10 +117,10 @@ class TestCratesDeployJob:
         }
 
     def test_ci_stays_a_dry_run_on_a_manual_run(self) -> None:
-        ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
-        check = (
-            ROOT / ".github" / "workflows" / "shared-check-pr-label-and-branch.yml"
-        ).read_text()
+        ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+        check = (ROOT / ".github" / "workflows" / "shared-check-pr-label-and-branch.yml").read_text(
+            encoding="utf-8"
+        )
 
         # PyYAML reads the `on:` key as True
         assert "workflow_dispatch" in ci[True]
