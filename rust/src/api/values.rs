@@ -134,6 +134,7 @@ value_enum! {
 /// rendered by zerv against the version being built:
 /// `Some(Templated::Template("{{ major + 1 }}".to_string()))`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Templated<T> {
     /// A literal value.
     Value(T),

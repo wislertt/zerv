@@ -8,6 +8,7 @@ use crate::version::zerv::schema::ZervSchemaPart;
 /// public contract for the wrappers: renaming a variant is a breaking change.
 #[derive(Debug, strum::EnumDiscriminants)]
 #[strum_discriminants(name(ZervErrorKind), derive(strum::EnumIter, strum::IntoStaticStr))]
+#[non_exhaustive]
 pub enum ZervError {
     // VCS errors
     /// VCS not found or not available
