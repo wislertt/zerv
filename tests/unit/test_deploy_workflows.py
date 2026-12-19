@@ -116,6 +116,24 @@ class TestCratesDeployJob:
             "dry_run": "${{ needs.check-pre-release.outputs.is_valid != 'true' }}",
         }
 
+    def test_ci_stays_a_dry_run_on_a_manual_run(self) -> None:
+        ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
+        check = (
+            ROOT / ".github" / "workflows" / "shared-check-pr-label-and-branch.yml"
+        ).read_text()
+
+        # PyYAML reads the `on:` key as True
+        assert "workflow_dispatch" in ci[True]
+        # a manual run has no pull request, so it checks an empty label list
+        assert ci["jobs"]["check-pre-release"]["with"]["labels"] == (
+            "${{ !github.event.pull_request && '[]' || '' }}"
+        )
+        # and without the label is_valid is false, whatever the branch
+        assert 'if [ "$HAS_LABEL" = "true" ] && [ "$IS_VALID_BRANCH" = "true" ]; then' in check
+        assert ci["jobs"]["deploy-crates"]["with"]["dry_run"] == (
+            "${{ needs.check-pre-release.outputs.is_valid != 'true' }}"
+        )
+
     def test_cd_uploads_for_real(self) -> None:
         assert _jobs("cd")["deploy-crates"]["with"] == {"version": SEMVER}
 
