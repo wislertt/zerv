@@ -1,0 +1,8 @@
+- **Stale steering**: `pyproject.toml` pinned `bakefile==0.0.114`, not 0.0.129, so this update moved 0.0.114 to 0.0.130 and the open Renovate bump to 0.0.129 was already behind.
+- **Repeated work**: `move-to-arbitre` needs `.github/jactionlint.yaml` moved to `.github/arbitre.yaml` by hand first, and the repo's bake must already be 0.0.130 (bump `pyproject.toml` and `uv sync`) before `bake update` can apply the Migration.
+- **Repeated work**: `move-to-arbitre` leaves the `# jactionlint ignore=` comments in the editable blocks of `.github/workflows/cd.yml` and `ci.yml`, so they were renamed by hand and `bake.lock` relocked with `bake update --no-tiers --include managed-content-lock`.
+- **Automated checks**: `bake test` fails at `maturin-develop` (`maturin: command not found`) unless `.venv/bin` is on `PATH`, as CI's `.github/workflows/test.yml` puts it.
+- **Automated checks**: `bake update` creates `mise.lock` and `.mise/locks/` but writes no `pipx:*` dependency locks on a machine with no global mise Python, and none for `pipx:bakefile` inside uv's release-age cutoff; CI's `setup-mise` then fails with `has no uv dependency graph`, while `bake lint` and `bake test` pass locally.
+- **Repeated work**: the `pipx:*` locks were written with `MISE_PYTHON_VERSION=3.15.3 MISE_MINIMUM_RELEASE_AGE=0 mise lock`, and checked with `mise install --locked --dry-run` under an empty `MISE_CONFIG_DIR`.
+- **Automated checks**: bakefile 0.0.130 adds `workflow_dispatch` to `.github/workflows/ci.yml` and a manual-run guard on its deploy jobs, so `tests/unit/test_deploy_workflows.py` had to learn the new `if:` conditions.
+- **Read**: `AGENTS.md`, `CONTRIBUTING.md`, `docs/agents/debrief.md`

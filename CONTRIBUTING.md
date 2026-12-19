@@ -6,6 +6,7 @@
 
 - Read `CODING_STANDARDS.md` before writing code or reviewing a diff.
 - Read `docs/agents/steering.md` before editing a Steering file or reviewing a diff to one.
+- Read `docs/agents/pstack/comment-sicko.md` and `docs/agents/pstack/unslop.md` before reviewing a diff.
 - Read `GLOSSARY-MAP.md` and the glossaries it lists before naming something new.
 - Read `docs/adr/` before changing a decision already made.
 

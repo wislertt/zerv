@@ -525,6 +525,7 @@ rustc-ice-*.txt
 .env*
 .playwright-mcp/
 .scratch
+.worktrees/
 rust-project.json
 
 # Your own entries go below

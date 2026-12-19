@@ -49,7 +49,7 @@ jobs:
 
         uses: $/.github/workflows/test-shared-deploy-dummy-service-with-lock.yml
         with:
-            # jactionlint ignore=obfuscation
+            # arbitre ignore=obfuscation
             enabled: ${{ fromJson(inputs.deploy_labels || '{}')[format('deploy-{0}', matrix.env)] != null }}
             name: deploy-${{ matrix.service }}-${{ matrix.env }}
             lock_key: ${{ matrix.env }}-${{ matrix.service }}

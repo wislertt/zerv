@@ -5,20 +5,26 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASE_CANDIDATE = "${{ needs.check-pre-release.outputs.is_valid == 'true' }}"
+NOT_MANUAL = "github.event_name != 'workflow_dispatch'"
+RELEASE_CANDIDATE = "needs.check-pre-release.outputs.is_valid == 'true'"
 
 
 def _jobs(workflow: str) -> dict[str, Any]:
-    text = (ROOT / ".github" / "workflows" / f"{workflow}.yml").read_text()
+    text = (ROOT / ".github" / "workflows" / f"{workflow}.yml").read_text(encoding="utf-8")
     return yaml.safe_load(text)["jobs"]
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
 class TestLocalNpmDeployJob:
-    def test_runs_on_every_run_with_the_build_and_its_version(self, workflow: str) -> None:
+    def test_runs_on_every_run_but_a_manual_ci_one_with_the_build_and_its_version(
+        self, workflow: str
+    ) -> None:
         job = _jobs(workflow)["deploy-local-npm"]
 
-        assert "if" not in job
+        if workflow == "ci":
+            assert job["if"] == f"${{{{ {NOT_MANUAL} }}}}"
+        else:
+            assert "if" not in job
         assert job["needs"] == ["build", "zerv-versioning"]
         assert job["env"]["REGISTRY"] == "local-npm"
         assert (
@@ -63,7 +69,7 @@ class TestNpmDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == RELEASE_CANDIDATE
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
         else:
             assert "if" not in job
 
@@ -89,7 +95,7 @@ class TestPypiDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == RELEASE_CANDIDATE
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
         else:
             assert "if" not in job
 
@@ -109,6 +115,24 @@ class TestCratesDeployJob:
             "version": SEMVER,
             "dry_run": "${{ needs.check-pre-release.outputs.is_valid != 'true' }}",
         }
+
+    def test_ci_stays_a_dry_run_on_a_manual_run(self) -> None:
+        ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+        check = (ROOT / ".github" / "workflows" / "shared-check-pr-label-and-branch.yml").read_text(
+            encoding="utf-8"
+        )
+
+        # PyYAML reads the `on:` key as True
+        assert "workflow_dispatch" in ci[True]
+        # a manual run has no pull request, so it checks an empty label list
+        assert ci["jobs"]["check-pre-release"]["with"]["labels"] == (
+            "${{ !github.event.pull_request && '[]' || '' }}"
+        )
+        # and without the label is_valid is false, whatever the branch
+        assert 'if [ "$HAS_LABEL" = "true" ] && [ "$IS_VALID_BRANCH" = "true" ]; then' in check
+        assert ci["jobs"]["deploy-crates"]["with"]["dry_run"] == (
+            "${{ needs.check-pre-release.outputs.is_valid != 'true' }}"
+        )
 
     def test_cd_uploads_for_real(self) -> None:
         assert _jobs("cd")["deploy-crates"]["with"] == {"version": SEMVER}
