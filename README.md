@@ -93,11 +93,11 @@ Full documentation lives at [zerv.wisl.dev](https://zerv.wisl.dev):
 - [Python binding](https://zerv.wisl.dev/getting-started/installation#use-from-python) - `import zerv` from the PyPI wheel
 - [JavaScript and TypeScript API](https://zerv.wisl.dev/library/javascript) - async and sync calls from the npm package
 - [Troubleshooting](https://zerv.wisl.dev/troubleshooting)
-- [Stability](https://zerv.wisl.dev/getting-started/stability) - what 1.0 promises and what counts as a breaking change
+- [Stability](https://zerv.wisl.dev/getting-started/stability) - what 1.0 means and how breaking changes are announced
 
 ## Stability
 
-zerv follows [Semantic Versioning](https://semver.org) from 1.0.0. The CLI (subcommands, flags, flag values and error `kind` strings, which are the `ZervError` variant names) and the Rust, Python and JavaScript APIs are stable. Removing or renaming any of them is a breaking change and ships only in a major release. See [Stability](https://zerv.wisl.dev/getting-started/stability) for the full list.
+zerv 1.0 means zerv is mature and used daily. We try to keep the CLI and the Rust, Python and JavaScript APIs stable and avoid breaking changes. Any breaking change is named in the release notes, and a major release is kept for large changes. See [Stability](https://zerv.wisl.dev/getting-started/stability).
 
 ## Development
 
