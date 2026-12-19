@@ -105,8 +105,7 @@
                 "pages": [
                     "getting-started/installation",
                     "getting-started/quickstart",
-                    "getting-started/why-zerv",
-                    "getting-started/stability"
+                    "getting-started/why-zerv"
                 ]
             },
             {
