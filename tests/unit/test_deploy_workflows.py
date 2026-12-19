@@ -5,7 +5,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-RELEASE_CANDIDATE = "${{ needs.check-pre-release.outputs.is_valid == 'true' }}"
+NOT_MANUAL = "github.event_name != 'workflow_dispatch'"
+RELEASE_CANDIDATE = "needs.check-pre-release.outputs.is_valid == 'true'"
 
 
 def _jobs(workflow: str) -> dict[str, Any]:
@@ -15,10 +16,15 @@ def _jobs(workflow: str) -> dict[str, Any]:
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
 class TestLocalNpmDeployJob:
-    def test_runs_on_every_run_with_the_build_and_its_version(self, workflow: str) -> None:
+    def test_runs_on_every_run_but_a_manual_ci_one_with_the_build_and_its_version(
+        self, workflow: str
+    ) -> None:
         job = _jobs(workflow)["deploy-local-npm"]
 
-        assert "if" not in job
+        if workflow == "ci":
+            assert job["if"] == f"${{{{ {NOT_MANUAL} }}}}"
+        else:
+            assert "if" not in job
         assert job["needs"] == ["build", "zerv-versioning"]
         assert job["env"]["REGISTRY"] == "local-npm"
         assert (
@@ -63,7 +69,7 @@ class TestNpmDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == RELEASE_CANDIDATE
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
         else:
             assert "if" not in job
 
@@ -89,7 +95,7 @@ class TestPypiDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == RELEASE_CANDIDATE
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
         else:
             assert "if" not in job
 
