@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 import yaml
+from bakelib.spaces.node.npm import NPM_RETRY_LIMIT_SECONDS
 
 ROOT = Path(__file__).resolve().parents[2]
 NOT_MANUAL = "github.event_name != 'workflow_dispatch'"
@@ -11,6 +12,10 @@ OWN_REPO = (
     "(!github.event.pull_request || "
     "github.event.pull_request.head.repo.full_name == github.repository)"
 )
+# the platform packages before the main one uploads, then the main one
+NPM_WAITS = 2
+# measured in CI: 3 minutes of lookups, which the limit leaves out, and 2 of setup and uploads
+NPM_OTHER_WORK_SECONDS = 5 * 60
 RELEASE_CANDIDATE = "needs.check-pre-release.outputs.is_valid == 'true'"
 
 
@@ -37,11 +42,11 @@ class TestLocalNpmDeployJob:
             == "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
         )
 
-    def test_grants_only_what_deploy_events_need(self, workflow: str) -> None:
-        assert _jobs(workflow)["deploy-local-npm"]["permissions"] == {
-            "contents": "write",
-            "pull-requests": "read",
-        }
+    def test_never_writes_the_repository_since_it_only_rehearses(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-local-npm"]
+
+        assert job["permissions"] == {"contents": "read"}
+        assert "GH_TOKEN" not in str(job)
 
     def test_deploys_the_per_target_artifacts_at_the_version(self, workflow: str) -> None:
         steps = {step["name"]: step for step in _jobs(workflow)["deploy-local-npm"]["steps"]}
@@ -172,3 +177,8 @@ class TestSharedNpmUpload:
         assert steps["deploy"]["run"].startswith(
             'bake deploy --registry "$REGISTRY" --version "$VERSION"'
         )
+
+    def test_outlasts_the_longest_wait_for_npm(self) -> None:
+        longest = NPM_WAITS * NPM_RETRY_LIMIT_SECONDS + NPM_OTHER_WORK_SECONDS
+
+        assert _jobs("deploy-npm")["deploy-npm"]["timeout-minutes"] * 60 > longest
