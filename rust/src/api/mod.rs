@@ -423,9 +423,7 @@ fn source_or_stdin(source: Option<Source>, stdin: Option<&str>) -> Option<Source
     source.or(stdin.map(|_| Source::Stdin))
 }
 
-/// Run one parsed subcommand. The CLI binary and every library function end
-/// here, so both share the config merge and the pipelines. `read_stdin` runs
-/// only when the merged source is `stdin`.
+/// `read_stdin` runs only when the source is `stdin` after the config merge.
 pub(crate) fn run_command(
     command: Commands,
     matches: &ArgMatches,

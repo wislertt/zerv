@@ -70,7 +70,7 @@ Earlier versions read any piped input when no source was set. That made `zerv ve
 `zerv flow` hang in CI jobs and scripts whose standard input was an open pipe that never closed.
 If you see that hang, upgrade zerv, or run the command with `</dev/null`.
 
-{/* Corresponding test: rust/tests/integration_tests/stdin_only_when_asked.rs:test_piped_ron_without_source_reads_git */}
+{/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_piped_input_with_source_stdin */}
 
 ## Stdin piping produces nothing
 
