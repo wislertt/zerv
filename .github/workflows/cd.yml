@@ -252,8 +252,7 @@ jobs:
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
-            contents: write # deploy and check-deploy push their deploy events to the storage branch
-            pull-requests: read # deploy links each shipped commit to its pull request for lead time
+            contents: read
         env:
             REGISTRY: local-npm
             VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
@@ -287,8 +286,6 @@ jobs:
                   path: artifacts/
 
             - name: deploy
-              env:
-                  GH_TOKEN: ${{ github.token }}
               run: bake deploy --registry "$REGISTRY" --version "$VERSION"
 
             - name: check-deploy

@@ -37,25 +37,17 @@ class TestLocalNpmDeployJob:
             == "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
         )
 
+    def test_never_writes_the_repository_since_it_only_rehearses(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-local-npm"]
+
+        assert job["permissions"] == {"contents": "read"}
+        assert "GH_TOKEN" not in str(job)
+
     def test_deploys_the_per_target_artifacts_at_the_version(self, workflow: str) -> None:
         steps = {step["name"]: step for step in _jobs(workflow)["deploy-local-npm"]["steps"]}
 
         assert "merge-multiple" not in steps["download-dist"]["with"]
         assert steps["deploy"]["run"] == 'bake deploy --registry "$REGISTRY" --version "$VERSION"'
-
-
-class TestLocalNpmToken:
-    def test_ci_never_writes_the_repository_since_every_pull_request_runs_it(self) -> None:
-        job = _jobs("ci")["deploy-local-npm"]
-
-        assert job["permissions"] == {"contents": "read"}
-        assert "GH_TOKEN" not in str(job)
-
-    def test_cd_grants_only_what_deploy_events_need(self) -> None:
-        assert _jobs("cd")["deploy-local-npm"]["permissions"] == {
-            "contents": "write",
-            "pull-requests": "read",
-        }
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])

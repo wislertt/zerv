@@ -61,10 +61,11 @@ class ZervFlowMixin(ZervFlowGitHubActionsSpace):
         workflows={BUILD.path: BUILD.template},
     )
 
-    # WAITING(2027-02-01): drop this once bakelib can turn event recording off per registry
     def _get_zerv_flow_jobs(self) -> ZervFlowJobs:
         jobs = super()._get_zerv_flow_jobs()
-        section = jobs.ci.deploy_without_env
-        index = section.index(LOCAL_NPM_JOB)
-        section.jobs[index] = _read_only(section.jobs[index])
+        # WAITING(2027-02-01): drop this once bakelib can turn event recording off per registry
+        for workflow in (jobs.ci, jobs.cd):
+            section = workflow.deploy_without_env
+            index = section.index(LOCAL_NPM_JOB)
+            section.jobs[index] = _read_only(section.jobs[index])
         return jobs
