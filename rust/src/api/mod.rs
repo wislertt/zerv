@@ -65,7 +65,7 @@ mod values;
 pub struct VersionOptions {
     /// `--source`
     pub source: Option<Source>,
-    /// Zerv RON fed to the `stdin` source (the CLI reads it from its stdin).
+    /// Zerv RON for the `stdin` source, which is the default when this is set.
     pub stdin: Option<String>,
     /// `--input-format`: [`InputFormat::Zerv`] is rejected here.
     pub input_format: Option<InputFormat>,
@@ -175,7 +175,7 @@ pub struct FlowOptions {
     pub repo_path: Option<String>,
     /// `--source`
     pub source: Option<Source>,
-    /// Zerv RON fed to the `stdin` source (the CLI reads it from its stdin).
+    /// Zerv RON for the `stdin` source, which is the default when this is set.
     pub stdin: Option<String>,
     /// `--config-file`: explicit config file instead of `zerv.toml` discovery.
     pub config_file: Option<String>,
@@ -312,7 +312,10 @@ fn version_argv(options: VersionOptions) -> Result<Vec<String>, ZervError> {
     Ok(Argv::new(commands::VERSION)?
         .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
         .global_flag(arg_ids::VERBOSE, options.verbose)?
-        .opt(arg_ids::SOURCE, options.source)?
+        .opt(
+            arg_ids::SOURCE,
+            source_or_stdin(options.source, options.stdin.as_deref()),
+        )?
         .opt(arg_ids::INPUT_FORMAT, options.input_format)?
         .opt(arg_ids::DIRECTORY, options.repo_path)?
         .opt(arg_ids::OUTPUT_FORMAT, options.output_format)?
@@ -365,7 +368,10 @@ fn flow_argv(options: FlowOptions) -> Result<Vec<String>, ZervError> {
         .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
         .global_flag(arg_ids::VERBOSE, options.verbose)?
         .opt(arg_ids::DIRECTORY, options.repo_path)?
-        .opt(arg_ids::SOURCE, options.source)?
+        .opt(
+            arg_ids::SOURCE,
+            source_or_stdin(options.source, options.stdin.as_deref()),
+        )?
         .opt(arg_ids::INPUT_FORMAT, options.input_format)?
         .opt(arg_ids::OUTPUT_FORMAT, options.output_format)?
         .opt(arg_ids::OUTPUT_TEMPLATE, options.output_template)?
@@ -411,6 +417,10 @@ fn render_argv(version: &str, options: RenderOptions) -> Result<Vec<String>, Zer
         .opt(arg_ids::OUTPUT_TEMPLATE, options.output_template)?
         .opt(arg_ids::OUTPUT_PREFIX, options.output_prefix)?
         .finish(Some(version)))
+}
+
+fn source_or_stdin(source: Option<Source>, stdin: Option<&str>) -> Option<Source> {
+    source.or(stdin.map(|_| Source::Stdin))
 }
 
 /// Run one parsed subcommand. The CLI binary and every library function end

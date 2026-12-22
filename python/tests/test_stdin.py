@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 import pytest
-from zerv import flow, version
+from zerv import ZervError, flow, version
 
 SAMPLE_ZERV_INPUT = """(
     schema: (
@@ -94,6 +94,24 @@ def test_flow_with_stdin_basic():
 def test_flow_with_stdin_and_output_format():
     result = flow(source="stdin", stdin=SAMPLE_ZERV_INPUT, output_format="pep440")
     assert result
+
+
+@pytest.mark.parametrize("command", [version, flow])
+def test_stdin_without_source_is_read(command):
+    assert command(stdin=SAMPLE_ZERV_INPUT) == command(source="stdin", stdin=SAMPLE_ZERV_INPUT)
+
+
+@pytest.mark.parametrize("command", [version, flow])
+def test_stdin_with_another_source_keeps_that_source(command):
+    result = command(source="none", stdin=SAMPLE_ZERV_INPUT, tag_version="7.8.9")
+    assert result == "7.8.9"
+
+
+@pytest.mark.parametrize("command", [version, flow])
+def test_empty_stdin_without_source_fails(command):
+    with pytest.raises(ZervError) as exc_info:
+        command(stdin="")
+    assert exc_info.value.kind == "StdinError"
 
 
 @pytest.mark.parametrize(

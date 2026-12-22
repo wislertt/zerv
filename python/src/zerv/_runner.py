@@ -54,6 +54,8 @@ def run_subcommand(
     options: Mapping[str, object],
     stdin: str | None = None,
 ) -> str:
+    if stdin is not None and options.get("source") is None:
+        options = {**options, "source": "stdin"}
     return _run_zerv_command(
         build_args(command, flags, positionals, options),
         stdin=stdin,

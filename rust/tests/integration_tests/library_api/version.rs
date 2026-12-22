@@ -104,6 +104,44 @@ fn version_stdin_matches_cli() {
 }
 
 #[test]
+fn version_stdin_without_source_is_read() {
+    let ron = zerv_ron("1.4.0");
+    let expected = TestCommand::run_with_stdin("version --source stdin", ron.clone());
+
+    let actual = zerv::version(VersionOptions {
+        stdin: Some(ron),
+        ..Default::default()
+    })
+    .expect("library version must read the stdin option without a source");
+
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn version_stdin_with_another_source_keeps_that_source() {
+    let actual = zerv::version(VersionOptions {
+        source: Some(Source::None),
+        stdin: Some(zerv_ron("1.4.0")),
+        tag_version: Some("7.8.9".to_string()),
+        ..Default::default()
+    })
+    .expect("library version must keep the source none");
+
+    assert_eq!(actual, "7.8.9");
+}
+
+#[test]
+fn version_empty_stdin_without_source_is_a_stdin_error() {
+    let err = zerv::version(VersionOptions {
+        stdin: Some(String::new()),
+        ..Default::default()
+    })
+    .expect_err("library version must refuse an empty stdin");
+
+    assert_eq!(err.kind(), "StdinError");
+}
+
+#[test]
 fn version_config_file_matches_cli() {
     let tmp = TempDir::new().expect("create temp dir");
     let config = tmp.path().join("custom.toml");

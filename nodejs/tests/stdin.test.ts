@@ -71,6 +71,26 @@ for (const [form, call] of forms(version, versionSync)) {
             const result = await call({ source: "stdin", stdin: zervOutput, schema: "standard" })
             assert.match(result, /1\.2\.3/)
         })
+
+        test("without source is read", async () => {
+            assert.equal(
+                await call({ stdin: SAMPLE_ZERV_INPUT }),
+                await call({ source: "stdin", stdin: SAMPLE_ZERV_INPUT })
+            )
+        })
+
+        test("with another source keeps that source", async () => {
+            const result = await call({
+                source: "none",
+                stdin: SAMPLE_ZERV_INPUT,
+                tagVersion: "7.8.9",
+            })
+            assert.equal(result, "7.8.9")
+        })
+
+        test("empty without source fails", async () => {
+            await assert.rejects(async () => call({ stdin: "" }), { kind: "StdinError" })
+        })
     })
 }
 
@@ -82,6 +102,26 @@ for (const [form, call] of forms(flow, flowSync)) {
 
         test("with output format", async () => {
             assert.ok(await call({ source: "stdin", stdin: SAMPLE_ZERV_INPUT, outputFormat: "pep440" }))
+        })
+
+        test("without source is read", async () => {
+            assert.equal(
+                await call({ stdin: SAMPLE_ZERV_INPUT }),
+                await call({ source: "stdin", stdin: SAMPLE_ZERV_INPUT })
+            )
+        })
+
+        test("with another source keeps that source", async () => {
+            const result = await call({
+                source: "none",
+                stdin: SAMPLE_ZERV_INPUT,
+                tagVersion: "7.8.9",
+            })
+            assert.equal(result, "7.8.9")
+        })
+
+        test("empty without source fails", async () => {
+            await assert.rejects(async () => call({ stdin: "" }), { kind: "StdinError" })
         })
     })
 }
