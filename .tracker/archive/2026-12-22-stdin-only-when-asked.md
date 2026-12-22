@@ -1,0 +1,5 @@
+- **Automated checks**: before the fix, 14 of the 17 new CLI tests (`rust/tests/integration_tests/stdin_only_when_asked.rs`), 4 Rust library, 4 Python and 8 Node tests failed. No earlier test ran `zerv version` or `zerv flow` with an open pipe that never closes, so the hang went unseen.
+- **Repeated work**: the rule for when stdin is read is stated in `rust/src/cli/common/args/input.rs`, `scripts/codegen/model.py`, `docs/site/concepts/version.mdx`, `docs/site/troubleshooting/index.mdx`, `docs/site/library/rust.mdx`, `docs/site/library/javascript.mdx`, `docs/reference/architecture/cli.md` and `.agents/skills/verify-zerv/features/cli.md`. A grep found them, no check ties them together.
+- **Stale steering**: the stdin line in the Gotchas of `.agents/skills/verify-zerv/features/cli.md` described the old reading of any open stdin; it now says stdin is read only for the `stdin` source.
+- **Tool economy**: one worker context was not enough for the whole change (Rust CLI, three wrappers, docs and full checks); a second one did the help text, docs and checks.
+- **Read**: `docs/agents/debrief.md`
