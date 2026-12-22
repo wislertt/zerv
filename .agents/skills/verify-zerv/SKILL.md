@@ -59,7 +59,7 @@ From the checkout, never with `rm -rf` by hand:
 .agents/skills/verify-zerv/scripts/cleanup "$RUN"
 ```
 
-It refuses the same folders as `prepare`. Then check that the evidence copy still exists.
+It deletes only a folder that holds this checkout's marker, so it refuses an empty or missing one too. Then check that the evidence copy still exists.
 
 ## PR evidence
 
@@ -71,7 +71,7 @@ End the run with one bullet for the PR body's Evidence section, in this form and
 
 - `scripts/prepare <run-folder>`: builds, installs, makes the sample repo and writes `env.sh`. Shown under Artifact.
 - `scripts/cleanup <run-folder>`: deletes the run folder. Shown under Cleanup.
-- `scripts/run-folder.sh`: the rule for which folders both accept, sourced by them.
+- `scripts/run-folder.sh`: the marker check, sourced by both.
 - `scripts/shared-interface-diff [base-ref]`: shows what changed for callers of the shared workflows, against `origin/main` by default. Shown in `features/shared-workflows.md`.
 
 ## Gates
