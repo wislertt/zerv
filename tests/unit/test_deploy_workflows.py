@@ -37,8 +37,11 @@ class TestLocalNpmDeployJob:
             == "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
         )
 
-    def test_reads_only_the_repository(self, workflow: str) -> None:
-        assert _jobs(workflow)["deploy-local-npm"]["permissions"] == {"contents": "read"}
+    def test_grants_only_what_deploy_events_need(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-local-npm"]["permissions"] == {
+            "contents": "write",
+            "pull-requests": "read",
+        }
 
     def test_deploys_the_per_target_artifacts_at_the_version(self, workflow: str) -> None:
         steps = {step["name"]: step for step in _jobs(workflow)["deploy-local-npm"]["steps"]}
@@ -63,10 +66,11 @@ class TestNpmDeployJob:
         assert "build" in needs
         assert "deploy-local-npm" not in needs
 
-    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
+    def test_grants_only_trusted_publishing_and_deploy_events(self, workflow: str) -> None:
         assert _jobs(workflow)["deploy-npm"]["permissions"] == {
-            "contents": "read",
+            "contents": "write",
             "id-token": "write",
+            "pull-requests": "read",
         }
 
     def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
@@ -89,10 +93,11 @@ class TestPypiDeployJob:
             "${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}"
         )
 
-    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
+    def test_grants_only_trusted_publishing_and_deploy_events(self, workflow: str) -> None:
         assert _jobs(workflow)["deploy-pypi"]["permissions"] == {
-            "contents": "read",
+            "contents": "write",
             "id-token": "write",
+            "pull-requests": "read",
         }
 
     def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
@@ -142,9 +147,15 @@ class TestCratesDeployJob:
     def test_cd_uploads_for_real(self) -> None:
         assert _jobs("cd")["deploy-crates"]["with"] == {"version": SEMVER}
 
-    @pytest.mark.parametrize("workflow", ["ci", "cd"])
-    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
-        assert _jobs(workflow)["deploy-crates"]["permissions"] == {
+    def test_cd_grants_only_trusted_publishing_and_deploy_events(self) -> None:
+        assert _jobs("cd")["deploy-crates"]["permissions"] == {
+            "contents": "write",
+            "id-token": "write",
+            "pull-requests": "read",
+        }
+
+    def test_ci_never_writes_the_repository_since_every_pull_request_runs_it(self) -> None:
+        assert _jobs("ci")["deploy-crates"]["permissions"] == {
             "contents": "read",
             "id-token": "write",
         }

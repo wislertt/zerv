@@ -7,8 +7,10 @@ from bakelib import (
     PreCommitSpace,
     PythonSpace,
     RenovateSpace,
+    RootDeployEventsSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
+    UnitDeployEventsSpace,
     ZervFlowFactory,
 )
 
@@ -37,6 +39,8 @@ class MyBakebook(
     ZervFlowFactory,
     SecurityGitHubActionsSpace,
     RenovateSpace,
+    RootDeployEventsSpace,
+    UnitDeployEventsSpace,
     MintlifySpace,
     PreCommitSpace,
     LocalMarkdownTrackerFactory,
