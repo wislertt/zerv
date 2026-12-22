@@ -6,6 +6,8 @@ import sys
 import pytest
 from zerv import ZervError, flow, version
 
+from tests.utils import git_repo_without_tags
+
 SAMPLE_ZERV_INPUT = """(
     schema: (
         core: [
@@ -140,3 +142,20 @@ def test_api_returns_when_inherited_stdin_never_closes(call):
         stdout, stderr = proc.communicate()
     assert proc.returncode == 0, stderr
     assert stdout.strip()
+
+
+UNREAD_STDIN = "x" * (8 * 1024 * 1024)
+
+
+def test_unread_stdin_returns_the_result(tmp_path):
+    repo = git_repo_without_tags(tmp_path)
+    result = version(
+        source="git", repo_path=repo, tag_version="7.8.9", clean=True, stdin=UNREAD_STDIN
+    )
+    assert result == "7.8.9"
+
+
+def test_unread_stdin_raises_zervs_own_error(tmp_path):
+    with pytest.raises(ZervError) as exc_info:
+        version(source="git", repo_path=str(tmp_path), stdin=UNREAD_STDIN)
+    assert exc_info.value.kind == "VcsNotFound"

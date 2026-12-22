@@ -1,6 +1,3 @@
-//! Without `--source` or a config file source, zerv reads git.
-//! `stdin_only_when_asked.rs` covers piped input.
-
 use crate::util::TestCommand;
 
 #[test]

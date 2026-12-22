@@ -44,7 +44,10 @@ for (const [form, callVersion] of forms(version, versionSync)) {
         test("VcsNotFound", async () => {
             const error = await catchZervError(callVersion({ source: "git", repoPath: tmpDir() }))
             assert.equal(error.kind, "VcsNotFound")
-            assert.equal(error.message, "VCS not found: Not in a git repository (--source git)")
+            assert.equal(
+                error.message,
+                "VCS not found: Not in a git repository (--source git). Use --source stdin to read piped Zerv RON."
+            )
             assert.ok(error instanceof Error)
         })
 

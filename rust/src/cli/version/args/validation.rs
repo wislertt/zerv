@@ -51,8 +51,6 @@ impl Validation {
         Ok(())
     }
 
-    /// `--fallback-tag-version` only means something for git, and its value must parse like
-    /// `--tag-version`. Only `--source stdin|none` is refused.
     pub fn validate_fallback_tag_version(
         input: &InputConfig,
         overrides: &OverridesConfig,

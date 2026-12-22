@@ -52,7 +52,7 @@ mod json_mode {
                 .current_dir(test_dir.path())
                 .args_from_str("version --source git"),
             "VcsNotFound",
-            "VCS not found: Not in a git repository (--source git)",
+            "VCS not found: Not in a git repository (--source git). Use --source stdin to read piped Zerv RON.",
         );
     }
 
@@ -124,7 +124,7 @@ mod plain_mode {
             .assert_failure();
         assert_eq!(
             output.stderr().trim(),
-            "Error: VCS not found: Not in a git repository (--source git)"
+            "Error: VCS not found: Not in a git repository (--source git). Use --source stdin to read piped Zerv RON."
         );
     }
 
