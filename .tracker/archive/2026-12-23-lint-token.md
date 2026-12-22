@@ -1,0 +1,2 @@
+- **Automated checks**: `.github/workflows/pre-commit.yml` ran `bake lint --slow` with no token, so arbitre's online check could skip lookups on GitHub's rate limit. The step now sets `GH_TOKEN`; arbitre reads `GH_TOKEN` and `GITHUB_TOKEN`.
+- **Automated checks**: bakelib's `lint.yml` template (0.0.135) has the same gap: its `run-lint` step runs `bake lint --all-tiers` with no token.
