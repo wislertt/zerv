@@ -19,6 +19,12 @@
 - Update tools and dependencies: `bake update`.
 - Every other command: `bake --help`.
 
+## Workflow
+
+- Releases are cut from the `main` branch.
+- CI gives each pull request a version with zerv.
+- A push to `main` runs CD: semantic-release cuts the next `vX.Y.Z` tag and a GitHub release when one is due.
+
 ## Tickets
 
 Work is tracked as markdown files under `.tracker/`, committed to git. Read `docs/agents/issue-tracker.md` before reading or writing a spec or ticket.

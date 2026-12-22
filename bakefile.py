@@ -9,7 +9,7 @@ from bakelib import (
     RenovateSpace,
     RustSpace,
     SecurityGitHubActionsSpace,
-    ZervFlowGitHubActionsSpace,
+    ZervFlowFactory,
 )
 
 from scripts.mixins import (
@@ -34,7 +34,7 @@ class MyBakebook(
     PythonSpace,
     NpmMixin,
     BunSpace,
-    ZervFlowGitHubActionsSpace,
+    ZervFlowFactory,
     SecurityGitHubActionsSpace,
     RenovateSpace,
     MintlifySpace,
