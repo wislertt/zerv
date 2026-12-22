@@ -54,6 +54,8 @@ cd "$RUN/src"
 cargo test --doc -p zerv
 ```
 
+Pass: exit 0. The `rust-crate` step of `bake test` runs the same command.
+
 ## Gotchas
 
 - `bake build` restores version `0.0.0` in the source tree when it ends, so the packed crate is `0.0.0`.

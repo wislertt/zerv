@@ -42,6 +42,7 @@ class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
             env=self._rust_test_env(),
             shell=True,
         )
+        self.ctx.run("cargo test --doc -p zerv")
 
     def _bun_install_for_tests(self) -> None:
         install = self._bun_install()

@@ -11,11 +11,11 @@
 //! Build options with `..Default::default()` so new fields do not break you.
 //!
 //! ```
-//! let pep440 = zerv::render(zerv::RenderOptions {
-//!     version: "1.2.3-rc.1".to_string(),
-//!     output_format: Some("pep440".to_string()),
+//! let options = zerv::RenderOptions {
+//!     output_format: Some(zerv::OutputFormat::Pep440),
 //!     ..Default::default()
-//! })?;
+//! };
+//! let pep440 = zerv::render("1.2.3-rc.1", options)?;
 //! assert_eq!(pep440, "1.2.3rc1");
 //! # Ok::<(), zerv::ZervError>(())
 //! ```
