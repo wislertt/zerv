@@ -350,8 +350,8 @@ def version(
 
     Args:
         source: Input source: 'git' (default, extract from repository), 'stdin' (read Zerv
-            RON from piped input, which is ignored otherwise), or 'none' (no source, use
-            overrides only)
+            RON format from piped input, which is ignored otherwise), or 'none' (no source,
+            use overrides only)
         stdin: Zerv RON piped to the command. Without a source, giving it sets source to
             "stdin".
         input_format: Input format: 'auto' (detect), 'semver', or 'pep440'
@@ -503,8 +503,8 @@ def flow(
 
     Args:
         source: Input source: 'git' (default, extract from repository), 'stdin' (read Zerv
-            RON from piped input, which is ignored otherwise), or 'none' (no source, use
-            overrides only)
+            RON format from piped input, which is ignored otherwise), or 'none' (no source,
+            use overrides only)
         stdin: Zerv RON piped to the command. Without a source, giving it sets source to
             "stdin".
         input_format: Input format: 'auto' (detect), 'semver', or 'pep440'

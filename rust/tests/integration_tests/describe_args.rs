@@ -98,7 +98,7 @@ fn test_describe_args_value_flag_shape() {
             "optional_value": false,
             "repeatable": false,
             "allowed_values": ["git", "stdin", "none"],
-            "help": "Input source: 'git' (default, extract from repository), 'stdin' (read Zerv RON from piped input, \
+            "help": "Input source: 'git' (default, extract from repository), 'stdin' (read Zerv RON format from piped input, \
                      which is ignored otherwise), or 'none' (no source, use overrides only)",
         })
     );

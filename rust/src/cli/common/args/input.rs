@@ -15,7 +15,7 @@ pub struct InputConfig {
     // ============================================================================
     /// Input source for version data
     #[arg(short = 's', long = "source", value_parser = [sources::GIT, sources::STDIN, sources::NONE],
-          help = "Input source: 'git' (default, extract from repository), 'stdin' (read Zerv RON from piped input, which is ignored otherwise), or 'none' (no source, use overrides only)")]
+          help = "Input source: 'git' (default, extract from repository), 'stdin' (read Zerv RON format from piped input, which is ignored otherwise), or 'none' (no source, use overrides only)")]
     pub source: Option<String>,
 
     /// Input format for version string parsing
