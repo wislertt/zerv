@@ -24,6 +24,7 @@ class TestGitHubSettings:
             "deploy",
             "deploy-d",
             "deploy-n",
+            "semantic-release",
         }
 
     def test_declares_exactly_bakes_rulesets(self, settings: dict[str, Any]) -> None:

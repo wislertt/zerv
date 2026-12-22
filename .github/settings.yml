@@ -24,6 +24,9 @@ labels:
     - name: "released"
       color: "ededed"
       description: "Added by semantic-release to each issue and pull request in a release"
+    - name: "semantic-release"
+      color: "ededed"
+      description: "Added by semantic-release to its failed release issue"
     # your own labels go below
 
 rulesets:
