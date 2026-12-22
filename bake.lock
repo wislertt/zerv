@@ -6,6 +6,10 @@ template = "bakelib.spaces.misc:renovate.json5"
 hash = "sha256:143a72c04af254cad6fa31b9d3e2e28f3ab20a3acd6ee03897247970cc1fefb1"
 editable.repo = "    packageRules: [\n        {\n            // @types/node tracks the oldest supported Node (engines.node), raised by hand\n            matchPackageNames: [\"@types/node\"],\n            matchUpdateTypes: [\"major\"],\n            enabled: false,\n        },\n    ],\n"
 
+[managed-content.".github/settings.yml"]
+template = "bakelib.spaces.github_settings:github-settings.yml"
+hash = "sha256:42cb1069fff21a9122fc93c9c3c3ff4ddf6124c3e53f229f38d3dc5b01e1bdcf"
+
 [managed-content.".github/workflows/build.yml"]
 template = "bakelib.spaces.github_actions:build.yml"
 hash = "sha256:d210e34d12fbc6f20ccc722524207ae11a0fa6b2649b6ae340a3a8914d899038"

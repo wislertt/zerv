@@ -17,6 +17,7 @@ from bakelib import (
 from scripts.mixins import (
     CodegenMixin,
     CrateMixin,
+    GitHubSettingsMixin,
     NpmMixin,
     RootPythonLintMixin,
     WheelMixin,
@@ -37,6 +38,7 @@ class MyBakebook(
     NpmMixin,
     BunSpace,
     ZervFlowFactory,
+    GitHubSettingsMixin,
     SecurityGitHubActionsSpace,
     RenovateSpace,
     RootDeployEventsSpace,
