@@ -17,13 +17,14 @@ Pick a run folder outside the checkout (`RUN`) and run, from the checkout:
 .agents/skills/verify-zerv/scripts/prepare "$RUN"
 ```
 
+- The run folder is new, empty or one that `prepare` made before (it holds `.verify-zerv-run`). `prepare` refuses any other folder and deletes nothing.
 - It clones the checkout with its tags and uncommitted changes into `$RUN/src` and builds there, since `bake build` writes the version into its own tree. Never build in the user's checkout.
 - The version is `99.0.0`, which no channel has published, so an install that falls back to a registry fails.
 - It installs the wheel with `uv tool install` into `$RUN/tools` and `$RUN/bin`, and makes a sample git repo in `$RUN/sample`: tag `v1.2.3` on `main`, then one commit on `feature/login`.
 
 ## Launch
 
-Start each drive in a fresh `bash` with `. "$RUN/env.sh"`. It sets `RUN`, `WHEEL`, `ZERV` (the installed binary) and `ZERV_EXPECTED`, puts `$RUN/bin` first on `PATH` and hides the user's git config. Nothing keeps running between drives. Each run has its own folder, so two runs can share the machine.
+First `export RUN=<absolute run folder>`: each block finds `env.sh` through it. Then start each drive in a fresh `bash` with `. "$RUN/env.sh"`. It sets `RUN`, `WHEEL`, `ZERV` (the installed binary) and `ZERV_EXPECTED`, puts `$RUN/bin` first on `PATH` and hides the user's git config. Nothing keeps running between drives. Each run has its own folder, so two runs can share the machine.
 
 ## Doctor
 
@@ -41,7 +42,7 @@ Run `features/e2e-suites.md`, then drive the sub-features marked `drive` in `fea
 
 ## Drive
 
-Each feature file holds its recipe. Run its blocks in order, in `bash -euo pipefail`; a block passes when it exits 0 and the output matches what the file says.
+Each feature file holds its recipe. Run its blocks in order, each saved to a file and run as `bash -euo pipefail <file> </dev/null`; a block passes when it exits 0 and the output matches what the file says.
 
 ## Evidence
 
@@ -52,7 +53,11 @@ Each feature file holds its recipe. Run its blocks in order, in `bash -euo pipef
 
 ## Cleanup
 
-`rm -rf "$RUN"`, then check that the evidence copy still exists.
+```sh
+run=$(cd "$RUN" && pwd -P) && test -f "$run/.verify-zerv-run" && rm -rf "$run"
+```
+
+It deletes only a folder that `prepare` made. Then check that the evidence copy still exists.
 
 ## PR evidence
 

@@ -6,6 +6,13 @@ repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 mkdir -p "$1"
 run=$(cd "$1" && pwd -P)
 case $run/ in "$repo"/*) echo "prepare: the run folder must be outside the checkout" >&2; exit 1 ;; esac
+marker=$run/.verify-zerv-run
+entries=$(ls -A "$run")
+if [ -n "$entries" ] && [ ! -f "$marker" ]; then
+    echo "prepare: $run is not empty and prepare did not make it; nothing was deleted" >&2
+    exit 1
+fi
+touch "$marker"
 rm -rf "$run/src" "$run/tools" "$run/bin" "$run/sample" "$run/home"
 mkdir -p "$run/evidence" "$run/home"
 
