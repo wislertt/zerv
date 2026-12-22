@@ -14,6 +14,9 @@ pub mod vcs_data;
 
 pub use vcs_data::VcsData;
 
+pub(crate) const NOT_IN_GIT_REPO: &str =
+    "Not in a git repository (--source git). Use --source stdin to read piped Zerv RON.";
+
 /// Version Control System trait for extracting repository metadata
 pub trait Vcs {
     /// Extract VCS data from the repository
@@ -41,9 +44,7 @@ pub fn detect_vcs_with_limit(path: &Path, max_depth: Option<usize>) -> Result<Bo
         return Ok(Box::new(git_vcs));
     }
 
-    Err(ZervError::VcsNotFound(
-        "Not in a git repository (--source git)".to_string(),
-    ))
+    Err(ZervError::VcsNotFound(NOT_IN_GIT_REPO.to_string()))
 }
 
 /// Boundary markers for every supported VCS; the nearest ancestor holding one
@@ -96,9 +97,7 @@ pub fn find_vcs_root_with_limit(start_path: &Path, max_depth: Option<usize>) -> 
         }
     }
 
-    Err(ZervError::VcsNotFound(
-        "Not in a git repository (--source git)".to_string(),
-    ))
+    Err(ZervError::VcsNotFound(NOT_IN_GIT_REPO.to_string()))
 }
 
 #[cfg(test)]
@@ -137,7 +136,7 @@ mod tests {
 
         match result {
             Err(ZervError::VcsNotFound(msg)) => {
-                assert_eq!(msg, "Not in a git repository (--source git)");
+                assert_eq!(msg, NOT_IN_GIT_REPO);
             }
             _ => panic!("Expected VcsNotFound error with specific message"),
         }
@@ -150,7 +149,7 @@ mod tests {
 
         match result {
             Err(ZervError::VcsNotFound(msg)) => {
-                assert_eq!(msg, "Not in a git repository (--source git)");
+                assert_eq!(msg, NOT_IN_GIT_REPO);
             }
             _ => panic!("Expected VcsNotFound error with specific message"),
         }

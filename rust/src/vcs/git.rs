@@ -11,6 +11,7 @@ use crate::error::{
 };
 use crate::utils::constants::vcs_markers;
 use crate::vcs::{
+    NOT_IN_GIT_REPO,
     Vcs,
     VcsData,
 };
@@ -86,7 +87,7 @@ impl GitVcs {
         }
 
         if stderr_str.contains("not a git repository") {
-            return ZervError::VcsNotFound("Not in a git repository (--source git)".to_string());
+            return ZervError::VcsNotFound(NOT_IN_GIT_REPO.to_string());
         }
 
         // Handle authentication errors (check before generic permission denied)
@@ -619,7 +620,7 @@ mod tests {
     )]
     #[case(
         b"fatal: not a git repository (or any of the parent directories): .git",
-        ZervError::VcsNotFound("Not in a git repository (--source git)".to_string())
+        ZervError::VcsNotFound(NOT_IN_GIT_REPO.to_string())
     )]
     #[case(
         b"Permission denied (publickey).",
@@ -647,13 +648,10 @@ mod tests {
         b"fatal: ambiguous argument 'HEAD': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'",
         "No commits found in git repository"
     )]
-    #[case(
-        b"fatal: not a git repository",
-        "Not in a git repository (--source git)"
-    )]
+    #[case(b"fatal: not a git repository", NOT_IN_GIT_REPO)]
     #[case(
         b"fatal: not a git repository (or any of the parent directories): .git",
-        "Not in a git repository (--source git)"
+        NOT_IN_GIT_REPO
     )]
     #[case(b"Permission denied", "Permission denied accessing git repository")]
     #[case(

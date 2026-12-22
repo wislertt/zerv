@@ -21,7 +21,10 @@ def test_vcs_not_found(tmp_path):
         version(source="git", repo_path=str(tmp_path))
     err = exc_info.value
     assert err.kind == "VcsNotFound"
-    assert err.message == "VCS not found: Not in a git repository (--source git)"
+    assert err.message == (
+        "VCS not found: Not in a git repository (--source git). "
+        "Use --source stdin to read piped Zerv RON."
+    )
     assert isinstance(err, RuntimeError)
 
 
