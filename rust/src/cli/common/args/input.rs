@@ -29,16 +29,9 @@ pub struct InputConfig {
 }
 
 impl InputConfig {
-    /// Apply smart source default: stdin if available, otherwise git
-    /// This is called after stdin detection to determine the appropriate default source
-    pub fn apply_smart_source_default(&mut self, has_stdin: bool) {
-        if self.source.is_none() {
-            self.source = if has_stdin {
-                Some(sources::STDIN.to_string())
-            } else {
-                Some(sources::GIT.to_string())
-            };
-        }
+    /// An unset source means git
+    pub fn apply_default_source(&mut self) {
+        self.source.get_or_insert_with(|| sources::GIT.to_string());
     }
 
     /// The explicitly requested source when it is not git; `None` for git or unset
@@ -182,17 +175,12 @@ mod tests {
     }
 
     #[rstest]
-    #[case::none_source_no_stdin(None, false, sources::GIT)]
-    #[case::none_source_with_stdin(None, true, sources::STDIN)]
-    #[case::explicit_git_no_stdin(Some(sources::GIT), false, sources::GIT)]
-    #[case::explicit_git_with_stdin(Some(sources::GIT), true, sources::GIT)]
-    #[case::explicit_stdin_no_stdin(Some(sources::STDIN), false, sources::STDIN)]
-    #[case::explicit_stdin_with_stdin(Some(sources::STDIN), true, sources::STDIN)]
-    #[case::explicit_none_no_stdin(Some(sources::NONE), false, sources::NONE)]
-    #[case::explicit_none_with_stdin(Some(sources::NONE), true, sources::NONE)]
-    fn test_apply_smart_source_default(
+    #[case::unset(None, sources::GIT)]
+    #[case::git(Some(sources::GIT), sources::GIT)]
+    #[case::stdin(Some(sources::STDIN), sources::STDIN)]
+    #[case::none(Some(sources::NONE), sources::NONE)]
+    fn test_apply_default_source(
         #[case] initial_source: Option<&str>,
-        #[case] has_stdin: bool,
         #[case] expected_source: &str,
     ) {
         let mut config = InputConfig {
@@ -200,7 +188,7 @@ mod tests {
             input_format: formats::AUTO.to_string(),
             directory: None,
         };
-        config.apply_smart_source_default(has_stdin);
+        config.apply_default_source();
         assert_eq!(config.source.as_deref(), Some(expected_source));
     }
 }

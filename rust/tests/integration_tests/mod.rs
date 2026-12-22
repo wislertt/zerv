@@ -9,5 +9,6 @@ pub mod help_flags;
 pub mod library_api;
 pub mod logging;
 pub mod render;
+pub mod stdin_only_when_asked;
 pub mod util;
 pub mod version;

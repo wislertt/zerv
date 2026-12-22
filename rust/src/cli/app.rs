@@ -27,13 +27,13 @@ pub fn run_with_args<W: Write>(
     args: Vec<String>,
     writer: W,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    run_with_stdin(args, writer, extract_stdin_once)
+    run_with_stdin(args, writer, read_piped_stdin)
 }
 
 fn run_with_stdin<W: Write>(
     args: Vec<String>,
     mut writer: W,
-    read_stdin: impl FnOnce() -> Result<Option<String>, Box<dyn std::error::Error>>,
+    read_stdin: impl FnOnce() -> Result<Option<String>, ZervError>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Hand-parse to retain ArgMatches — the merge layer reads value_source to
     // tell CLI flags from clap defaults.
@@ -53,8 +53,7 @@ fn run_with_stdin<W: Write>(
     let Some(command) = cli.command else {
         return Err(Box::new(NoSubcommand));
     };
-    let stdin_content = read_stdin()?;
-    let output = run_command(command, &matches, stdin_content.as_deref())?;
+    let output = run_command(command, &matches, read_stdin)?;
     writeln!(writer, "{output}")?;
     Ok(())
 }
@@ -70,23 +69,14 @@ impl std::fmt::Display for NoSubcommand {
 
 impl std::error::Error for NoSubcommand {}
 
-fn extract_stdin_once() -> Result<Option<String>, Box<dyn std::error::Error>> {
-    // Check if stdin is being piped
-    if std::io::stdin().is_terminal() {
+fn read_piped_stdin() -> Result<Option<String>, ZervError> {
+    let mut stdin = std::io::stdin();
+    if stdin.is_terminal() {
         return Ok(None);
     }
-
     let mut input = String::new();
-    match std::io::stdin().read_to_string(&mut input) {
-        Ok(_) => {
-            if input.trim().is_empty() {
-                Ok(None)
-            } else {
-                Ok(Some(input))
-            }
-        }
-        Err(e) => Err(Box::new(e)),
-    }
+    stdin.read_to_string(&mut input)?;
+    Ok(Some(input))
 }
 
 pub fn run() -> i32 {
@@ -147,7 +137,7 @@ mod tests {
         args: Vec<String>,
         writer: W,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        run_with_stdin(args, writer, || Ok(None))
+        run_with_stdin(args, writer, || panic!("stdin read without being asked"))
     }
 
     #[test]
