@@ -1,0 +1,4 @@
+- **Stale steering**: `.agents/skills/verify-zerv/features/install-sh.md` listed dangling links as covered while its recipe drove only a link to a real file. Fixed here.
+- **Stale steering**: `.agents/skills/verify-zerv/features/shared-workflows.md` said to read the `zerv-versioning` job log without a command, and `gh run view --log` refuses while the run is in progress. Fixed here with `gh api --allow-escape-sequences .../actions/jobs/<id>/logs`.
+- **Stale steering**: the first block of `.agents/skills/verify-zerv/features/cli.md` switches `$RUN/sample` to `main` and back, so another feature driven at the same time in the same run folder can print `1.2.3` for `flow`. The skill does not say so; use one run folder per parallel drive, or run `cli.md` alone.
+- **Read**: `.agents/skills/verify-zerv/SKILL.md`, `docs/agents/debrief.md`

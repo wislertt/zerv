@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- The files `cargo package` ships build as a library dependency, and `version`, `flow`, `check` and `render` work from it.
+- The files `cargo package` ships build as a library dependency, and `version`, `flow`, `check` and `render` work from it, also while standard input is a pipe that stays open.
 - The examples in the crate's API docs compile and pass.
 
 ## How to get to it (user POV)
@@ -43,10 +43,12 @@ fn main() -> Result<(), zerv::ZervError> {
 }
 RS
 cd "$RUN/crate/app"
-cargo run --quiet -- "$RUN/sample"
+cargo build --quiet
+rm -f "$RUN/open-pipe"; mkfifo "$RUN/open-pipe"; exec 3<>"$RUN/open-pipe"
+timeout 60 target/debug/zerv-consumer "$RUN/sample" <&3
 ```
 
-Pass: the first two lines equal `zerv version` and `zerv flow` in `cli.md`, and the third is the output of `zerv check 1.2.3`.
+Pass: the first two lines equal `zerv version` and `zerv flow` in `cli.md`, and the third is the output of `zerv check 1.2.3`. Exit 124 is a hang on the open pipe.
 
 ```bash
 . "$RUN/env.sh"

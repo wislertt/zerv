@@ -52,7 +52,21 @@ Pass: `success` on the line of each workflow the branch changes. `skipped` is no
 
 - `affected-projects`, `check-marker`, `pr-label-checks`, `semantic-release`: `test-shared / <test> / verify`.
 - `lock`, `unlock`, `aggregate-lock-results`: `test-shared / lock-poll / test-shared-lock` and `test-shared / lock-contract / contract`.
-- `zerv-versioning`: `zerv-versioning / zerv-versioning`, then read the versions in the log of its `display-generated-versions` step.
+- `zerv-versioning`: `zerv-versioning / zerv-versioning`, then the versions it printed, with the block below.
+
+The versions in the job's log, which `gh run view --log` refuses to show until the whole run ends:
+
+```bash
+sha=$(git rev-parse HEAD)
+run=$(gh run list -R wislertt/zerv --workflow ci.yml --commit "$sha" --event pull_request --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+test -n "$run"
+job=$(gh run view "$run" -R wislertt/zerv --json jobs --jq '.jobs[] | select(.name == "zerv-versioning / zerv-versioning" and .status == "completed") | .databaseId')
+test -n "$job"
+log=$(gh api --allow-escape-sequences "repos/wislertt/zerv/actions/jobs/$job/logs")
+echo "$log" | grep -E 'Z   "[a-z0-9_]+": "[^"-][^"]*",?$'
+```
+
+Pass: exit 0, and one line for each of `semver`, `pep440`, `docker_tag` and the `v_*` outputs, all of the same version. When `test -n "$job"` fails, the job has not ended yet.
 
 ## Running a test on the branch beforehand
 

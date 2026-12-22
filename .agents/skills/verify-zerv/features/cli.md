@@ -5,6 +5,8 @@
 - `zerv version` and `zerv flow` on a git repo, in `semver`, `pep440`, `zerv` and a template.
 - `zerv render` and `zerv check`.
 - Zerv RON piped from one command into another.
+- With no `source` set to `stdin`, a pipe that stays open does not hang it.
+- `source = "stdin"` in `zerv.toml` reads the pipe, and `--source` on the command line wins over it.
 
 ## How to get to it (user POV)
 
@@ -41,6 +43,35 @@ Pass: both blocks exit 0. On `feature/login`, one commit after `v1.2.3`:
 - `version` prints `1.2.3+feature.login.1.g<hash>`, the same in `semver` and `pep440`.
 - `flow` prints `1.2.4-alpha.<n>.post.1+feature.login.1.g<hash>` in `semver` and `1.2.4a<n>.post1+feature.login.1.g<hash>` in `pep440`.
 - The template prints `v1.2`, the pipe prints the `pep440` version, and `--output-prefix v` puts `v` before the `semver` flow version.
+
+Standard input, first a pipe that stays open and holds nothing, then `source = "stdin"` in `zerv.toml`:
+
+```bash
+. "$RUN/env.sh"
+rm -f "$RUN/open-pipe"; mkfifo "$RUN/open-pipe"; exec 3<>"$RUN/open-pipe"
+unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; return 1; }; }
+want="$(zerv version -C "$RUN/sample")"
+cd "$RUN/sample"
+test "$(unfed zerv version)" = "$want"
+test "$(unfed zerv flow)" = "$(zerv flow)"
+test "$(unfed zerv version --source git)" = "$want"
+test "$(unfed zerv render 1.2.3)" = 1.2.3
+unfed zerv check 1.2.3
+
+rm -rf "$RUN/stdin-config"; git clone -q "$RUN/sample" "$RUN/stdin-config"
+cd "$RUN/stdin-config"
+echo 'source = "stdin"' >zerv.toml
+zerv render 7.8.9 --output-format zerv >"$RUN/7.8.9.ron"
+test "$(timeout 60 zerv version <"$RUN/7.8.9.ron")" = 7.8.9
+test "$(timeout 60 zerv flow <"$RUN/7.8.9.ron")" = 7.8.9
+if out="$(timeout 60 zerv version </dev/null 2>&1)"; then echo "accepted empty input" >&2; exit 1; fi
+echo "$out" | grep "Empty input provided"
+test "$(unfed zerv version --source git)" = "$want"
+test "$(unfed zerv render 1.2.3)" = 1.2.3
+unfed zerv check 1.2.3
+```
+
+Pass: exit 0. `exit 124: <command>` in the output is a hang: `timeout` stopped a command that was waiting on the pipe.
 
 ## Gotchas
 

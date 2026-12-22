@@ -60,7 +60,7 @@ test "$out" = "Unsupported platform: Plan9"
 
 Pass: exit 0.
 
-An installed `zerv` that is a symlink, then a directory, then a link to one:
+An installed `zerv` that is a symlink, then a dangling one, then a directory, then a link to one:
 
 ```bash
 . "$RUN/env.sh"
@@ -73,6 +73,11 @@ HOME="$RUN/home" bash "$sh" v0.8.29
 test ! -L "$bin"
 test "$("$bin" --version)" = "zerv 0.8.29"
 test "$(cat "$RUN/home/linked/zerv")" = old
+rm "$bin"; ln -s ../../gone/zerv "$bin"
+HOME="$RUN/home" bash "$sh" v0.8.29
+test ! -L "$bin"
+test "$("$bin" --version)" = "zerv 0.8.29"
+test ! -e "$RUN/home/gone"
 refuses() {
     if out="$(HOME="$RUN/home" bash "$sh" v0.8.29 2>&1)"; then echo "installed into a directory" >&2; exit 1; fi
     echo "$out" | grep "is a directory"

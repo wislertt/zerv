@@ -4,6 +4,7 @@
 
 - `npx zerv` runs the binary of the host's platform package.
 - `import { render } from "zerv-version"` works, async and sync.
+- Both return while standard input is a pipe that stays open.
 
 ## How to get to it (user POV)
 
@@ -42,6 +43,24 @@ console.log(await render("1.2.3-rc.1", { outputFormat: "pep440" }), renderSync("
 ```
 
 Pass: `zerv 99.0.0`, the version `zerv flow` prints in `cli.md`, a binary path under `$RUN/npm/app/node_modules/@wisl/`, then `1.2.3rc1` twice.
+
+With a pipe that stays open and holds nothing:
+
+```bash
+. "$RUN/env.sh"
+rm -f "$RUN/open-pipe"; mkfifo "$RUN/open-pipe"; exec 3<>"$RUN/open-pipe"
+unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; return 1; }; }
+want="$(zerv version -C "$RUN/sample")"
+cd "$RUN/npm/app"
+test "$(unfed npx --no-install zerv version -C "$RUN/sample")" = "$want"
+test "$(unfed node --input-type=module -e '
+import { version, versionSync } from "zerv-version"
+const options = { repoPath: process.argv[1] }
+console.log(await version(options), versionSync(options))
+' "$RUN/sample")" = "$want $want"
+```
+
+Pass: exit 0. `exit 124: <command>` in the output is a hang.
 
 ## Gotchas
 
