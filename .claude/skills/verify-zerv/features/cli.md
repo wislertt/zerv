@@ -35,3 +35,13 @@ zerv check 1.2.3
 zerv check --format pep440 1.2.3rc1
 if zerv check not-a-version; then echo "accepted a bad version" >&2; exit 1; fi
 ```
+
+Pass: both blocks exit 0. On `feature/login`, one commit after `v1.2.3`:
+
+- `version` prints `1.2.3+feature.login.1.g<hash>`, the same in `semver` and `pep440`.
+- `flow` prints `1.2.4-alpha.<n>.post.1+feature.login.1.g<hash>` in `semver` and `1.2.4a<n>.post1+feature.login.1.g<hash>` in `pep440`.
+- The template prints `v1.2`, the pipe prints the `pep440` version, and `--output-prefix v` puts `v` before the `semver` flow version.
+
+## Gotchas
+
+- `<n>` is a hash of the branch name, so it is the same on every run.

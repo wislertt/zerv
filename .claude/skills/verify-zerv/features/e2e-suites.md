@@ -39,3 +39,12 @@ cp "$ZERV" target/release/zerv
 (cd rust && ZERV_TEST_NATIVE_GIT=true ZERV_TEST_DOCKER=false "$suite")
 cmp "$ZERV" target/release/zerv
 ```
+
+Pass: no failed test in any suite, the Python module path is under `$RUN/pytest/`, and `cmp` prints nothing: cargo did not rebuild over the installed binary.
+
+## Gotchas
+
+- `--noconftest` is needed: `python/tests/conftest.py` replaces the venv's `zerv` with the checkout's build.
+- The Node tests import `zerv-version` from the source tree's own `dist/`, so they prove the binary; `npm.md` proves the package.
+- Run the compiled Rust suite directly: `cargo test` could rebuild `target/release/zerv` over the installed binary.
+- `ZERV_TEST_DOCKER=false` makes the Docker-gated tests return early, and they still count as passed.

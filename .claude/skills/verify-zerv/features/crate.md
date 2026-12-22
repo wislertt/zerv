@@ -3,6 +3,7 @@
 ## Sub-features
 
 - The files `cargo package` ships build as a library dependency, and `version`, `flow`, `check` and `render` work from it.
+- The examples in the crate's API docs compile and pass.
 
 ## How to get to it (user POV)
 
@@ -30,15 +31,14 @@ TOML
 cat >"$RUN/crate/app/src/main.rs" <<'RS'
 fn main() -> Result<(), zerv::ZervError> {
     let repo = std::env::args().nth(1);
-    let pep440 = zerv::render(zerv::RenderOptions {
-        version: "1.2.3-rc.1".to_string(),
-        output_format: Some("pep440".to_string()),
+    let pep440 = zerv::RenderOptions {
+        output_format: Some(zerv::OutputFormat::Pep440),
         ..Default::default()
-    })?;
-    assert_eq!(pep440, "1.2.3rc1");
-    println!("{}", zerv::version(zerv::VersionOptions { directory: repo.clone(), ..Default::default() })?);
-    println!("{}", zerv::flow(zerv::FlowOptions { directory: repo, ..Default::default() })?);
-    println!("{}", zerv::check(zerv::CheckOptions { version: "1.2.3".to_string(), ..Default::default() })?);
+    };
+    assert_eq!(zerv::render("1.2.3-rc.1", pep440)?, "1.2.3rc1");
+    println!("{}", zerv::version(zerv::VersionOptions { repo_path: repo.clone(), ..Default::default() })?);
+    println!("{}", zerv::flow(zerv::FlowOptions { repo_path: repo, ..Default::default() })?);
+    println!("{}", zerv::check("1.2.3", Default::default())?);
     Ok(())
 }
 RS
@@ -47,6 +47,12 @@ cargo run --quiet -- "$RUN/sample"
 ```
 
 Pass: the first two lines equal `zerv version` and `zerv flow` in `cli.md`, and the third is the output of `zerv check 1.2.3`.
+
+```bash
+. "$RUN/env.sh"
+cd "$RUN/src"
+cargo test --doc -p zerv
+```
 
 ## Gotchas
 

@@ -21,6 +21,16 @@ bin="$RUN/home/.local/bin/zerv"
 rm -f "$bin"
 HOME="$RUN/home" bash "$sh"
 "$bin" --version
+```
+
+Pass: exit 0, and it prints the latest release (`gh release view -R wislertt/zerv --json tagName`).
+
+A named version, then a missing one:
+
+```bash
+. "$RUN/env.sh"
+sh="$RUN/src/scripts/install.sh"
+bin="$RUN/home/.local/bin/zerv"
 rm -f "$bin"
 HOME="$RUN/home" bash "$sh" v0.8.29
 test "$("$bin" --version)" = "zerv 0.8.29"
@@ -28,9 +38,9 @@ if HOME="$RUN/home" bash "$sh" "v$ZERV_EXPECTED"; then echo "installed a missing
 test ! -e "$bin"
 ```
 
-Pass: exit 0, and the first `--version` prints the latest release (`gh release view -R wislertt/zerv --json tagName`).
+Pass: exit 0.
 
 ## Gotchas
 
 - The script writes to `$HOME/.local/bin`: keep the `HOME=` prefix, or it replaces the user's own zerv.
-- `Installing zerv  for` with no version means GitHub's anonymous rate limit: an environment limit, not a defect.
+- `Installing zerv  for` with no version means GitHub's anonymous rate limit (`curl -s https://api.github.com/rate_limit`): an environment limit, not a defect. Only the first block calls the API.

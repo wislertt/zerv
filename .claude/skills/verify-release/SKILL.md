@@ -7,6 +7,8 @@ description: Verify a zerv release across all distribution channels. Use after s
 
 Complete state every release must reach. Run each check; anything off = investigate before closing.
 
+Before a release (a PR or a merge to `main`), use `verify-zerv` instead: it verifies a build of the checkout.
+
 ## Inputs
 
 - `$VER` — released version, bare semver (e.g. `0.8.29`). Default: `gh release list --limit 1`.

@@ -16,4 +16,5 @@ One file per feature. `drive` means run the file's recipe; `not covered` gives t
 | [install.sh](install-sh.md)       | Latest release, named version, missing version    | drive                                                                                    |
 |                                   | Linux and Windows                                 | not covered: needs those hosts; `verify-release` runs it in containers                   |
 | [Rust crate](crate.md)            | The packed crate as a library dependency          | drive                                                                                    |
+|                                   | The examples in the API docs                      | drive                                                                                    |
 |                                   | `cargo binstall`                                  | not covered: it fetches a published release; `verify-release` checks it                  |
