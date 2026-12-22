@@ -80,10 +80,6 @@ jobs:
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
-    # ====================================================
-    # Deployment with environment
-    # ====================================================
-    # additional jobs
     check-deploy-env-labels:
         permissions:
             contents: read

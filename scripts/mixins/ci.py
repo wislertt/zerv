@@ -34,13 +34,11 @@ class ZervFlowMixin(ZervFlowGitHubActionsSpace):
         ci=ZervFlowWorkflow(
             versioning=_call_self_repo(ZERV_CI_VERSIONING),
             checks=ZervFlowSection(shown=True),
-            deploy_with_env=ZervFlowSection(shown=True),
             deploy_without_env=ZervFlowSection(shown=True),
         ),
         cd=ZervFlowWorkflow(
             versioning=_call_self_repo(ZERV_CD_VERSIONING),
             checks=ZervFlowSection(shown=True),
-            deploy_with_env=ZervFlowSection(shown=True),
             deploy_without_env=ZervFlowSection(shown=True),
         ),
         # build.yml alone: zerv keeps its own test.yml, so not ZERV_PYTHON_LIB_WORKFLOWS

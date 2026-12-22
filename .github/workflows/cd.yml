@@ -82,10 +82,6 @@ jobs:
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
-    # ====================================================
-    # Deployment with environment
-    # ====================================================
-    # additional jobs
     test-shared-global-lock:
         permissions:
             contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests
