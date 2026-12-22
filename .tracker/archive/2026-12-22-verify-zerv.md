@@ -1,4 +1,4 @@
 - **Automated checks**: the crate-root example in `rust/src/lib.rs` (line 13) calls `render` with the API from before #339 and does not compile (`cargo test --doc -p zerv`: 5 passed, 1 failed), and neither `bake test` nor CI runs the doctests.
 - **Information access**: `scripts/install.sh` with no version calls the GitHub API unauthenticated; past the rate limit it goes on with an empty version and reports "Asset may not exist for".
-- **Repeated work**: `bake smoke-js` packs the npm package with the debug binary at version `0.0.0-smoke.1` and takes no binary path, so `.claude/skills/verify-zerv/features/npm.md` repeats its packing steps for the installed binary.
+- **Repeated work**: `bake smoke-js` packs the npm package with the debug binary at version `0.0.0-smoke.1` and takes no binary path, so `.agents/skills/verify-zerv/features/npm.md` repeats its packing steps for the installed binary.
 - **Read**: `docs/agents/steering.md`, `docs/agents/debrief.md`

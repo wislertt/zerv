@@ -14,7 +14,7 @@ After a release, use `verify-release` instead: it checks the published channels.
 Pick a run folder outside the checkout (`RUN`) and run, from the checkout:
 
 ```sh
-.claude/skills/verify-zerv/scripts/prepare "$RUN"
+.agents/skills/verify-zerv/scripts/prepare "$RUN"
 ```
 
 - It clones the checkout with its tags and uncommitted changes into `$RUN/src` and builds there, since `bake build` writes the version into its own tree. Never build in the user's checkout.
@@ -47,7 +47,7 @@ Each feature file holds its recipe. Run its blocks in order, in `bash -euo pipef
 
 - Keep each drive's command, output and exit code in `$RUN/evidence/<feature>.log`.
 - Judge by the installed files and the printed version as well as the exit code.
-- Copy `$RUN/evidence/` to the session's scratch folder before cleanup.
+- Copy `$RUN/evidence/` to a folder outside `$RUN` and the checkout before cleanup.
 - Never run `env`, `printenv` or `set -x` in a sweep: they print token values.
 
 ## Cleanup

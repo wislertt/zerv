@@ -214,4 +214,4 @@ Any ❌ → investigation line under it with observed vs expected, then next act
 
 ## Pass criteria
 
-All lines ✅ = release complete. Record the run (plan doc or memory) and note anything that needed a job rerun.
+All lines ✅ = release complete. Record the run in the ticket or debrief of the release and note anything that needed a job rerun.
