@@ -64,6 +64,11 @@ function env(): NodeJS.ProcessEnv {
     return { ...process.env, [ERROR_FORMAT_ENV]: ERROR_FORMAT_JSON }
 }
 
+// zerv reads stdin only for the stdin source, so it can exit before the input is written
+function isUnreadStdin(error: NodeJS.ErrnoException): boolean {
+    return error.code === "EPIPE"
+}
+
 export function run(
     command: string,
     flags: FlagTable,
@@ -87,6 +92,11 @@ export function run(
                 reject(parseError(stderr))
             }
         })
+        child.stdin.on("error", (error) => {
+            if (!isUnreadStdin(error)) {
+                reject(error)
+            }
+        })
         child.stdin.end(stdin ?? "")
     })
 }
@@ -104,7 +114,7 @@ export function runSync(
         input: stdin ?? "",
         encoding: "utf8",
     })
-    if (result.error) {
+    if (result.error && !isUnreadStdin(result.error)) {
         throw result.error
     }
     forwardLogs(options, result.stderr)

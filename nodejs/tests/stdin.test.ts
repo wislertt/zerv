@@ -1,9 +1,12 @@
 import assert from "node:assert/strict"
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, test } from "node:test"
 
 import { flow, flowSync, version, versionSync } from "zerv-version"
 
-import { forms } from "./helpers.ts"
+import { forms, gitRepoWithoutTags } from "./helpers.ts"
 
 const SAMPLE_ZERV_INPUT = `(
     schema: (
@@ -122,6 +125,30 @@ for (const [form, call] of forms(flow, flowSync)) {
 
         test("empty without source fails", async () => {
             await assert.rejects(async () => call({ stdin: "" }), { kind: "StdinError" })
+        })
+    })
+}
+
+const UNREAD_STDIN = "x".repeat(8 * 1024 * 1024)
+
+for (const [form, call] of forms(version, versionSync)) {
+    describe(`stdin that zerv does not read (${form})`, () => {
+        test("returns the result", async () => {
+            const options = {
+                source: "git",
+                repoPath: gitRepoWithoutTags(),
+                tagVersion: "7.8.9",
+                clean: true,
+            } as const
+            assert.equal(await call({ ...options, stdin: UNREAD_STDIN }), "7.8.9")
+        })
+
+        test("throws zerv's own error", async () => {
+            const repoPath = mkdtempSync(join(tmpdir(), "zerv-js-"))
+            await assert.rejects(call({ source: "git", repoPath, stdin: UNREAD_STDIN }), {
+                name: "ZervError",
+                kind: "VcsNotFound",
+            })
         })
     })
 }
