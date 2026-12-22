@@ -1,0 +1,3 @@
+- **Automated checks**: `deploy-crates` in `.github/workflows/ci.yml` granted `contents: read`, so a prerelease published the crate but lost its `deployed` and `check-passed` events on `bake-data` with a 403, and the job stayed green with a warning.
+- **Automated checks**: `tests/unit/test_deploy_workflows.py` asserted that read-only grant, because the same job dry-ran on every pull request. A job's permissions cannot depend on an expression, so the job is now two: `deploy-crates` for a release candidate and the read-only `deploy-crates-dry-run` for every other run.
+- **Read**: `CONTRIBUTING.md`, `CODING_STANDARDS.md`, `docs/agents/debrief.md`

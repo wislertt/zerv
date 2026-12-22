@@ -118,20 +118,45 @@ class TestPypiDeployJob:
 SEMVER = "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
 
 
+@pytest.mark.parametrize("workflow", ["ci", "cd"])
 class TestCratesDeployJob:
-    def test_ci_runs_on_every_pull_request(self) -> None:
-        job = _jobs("ci")["deploy-crates"]
+    def test_uploads_for_real_at_the_semver_version(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-crates"]["with"] == {"version": SEMVER}
 
-        assert "if" not in job
-        assert "check-pre-release" in job["needs"]
-
-    def test_ci_uploads_for_real_only_for_a_release_candidate(self) -> None:
-        assert _jobs("ci")["deploy-crates"]["with"] == {
-            "version": SEMVER,
-            "dry_run": "${{ needs.check-pre-release.outputs.is_valid != 'true' }}",
+    def test_grants_only_trusted_publishing_and_deploy_events(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-crates"]["permissions"] == {
+            "contents": "write",
+            "id-token": "write",
+            "pull-requests": "read",
         }
 
-    def test_ci_stays_a_dry_run_on_a_manual_run(self) -> None:
+    def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-crates"]
+
+        if workflow == "ci":
+            assert "check-pre-release" in job["needs"]
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} && {OWN_REPO} }}}}"
+        else:
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
+
+
+class TestCratesDryRunJob:
+    def test_runs_unless_the_pull_request_is_a_release_candidate(self) -> None:
+        job = _jobs("ci")["deploy-crates-dry-run"]
+
+        assert "check-pre-release" in job["needs"]
+        assert job["if"] == "${{ needs.check-pre-release.outputs.is_valid != 'true' }}"
+
+    def test_never_uploads(self) -> None:
+        job = _jobs("ci")["deploy-crates-dry-run"]
+
+        assert job["uses"] == _jobs("ci")["deploy-crates"]["uses"]
+        assert job["with"] == {"version": SEMVER, "dry_run": True}
+
+    def test_never_writes_the_repository_since_ordinary_pull_requests_run_it(self) -> None:
+        assert _jobs("ci")["deploy-crates-dry-run"]["permissions"] == {"contents": "read"}
+
+    def test_a_manual_run_is_never_a_release_candidate(self) -> None:
         ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
         check = (ROOT / ".github" / "workflows" / "shared-check-pr-label-and-branch.yml").read_text(
             encoding="utf-8"
@@ -145,25 +170,6 @@ class TestCratesDeployJob:
         )
         # and without the label is_valid is false, whatever the branch
         assert 'if [ "$HAS_LABEL" = "true" ] && [ "$IS_VALID_BRANCH" = "true" ]; then' in check
-        assert ci["jobs"]["deploy-crates"]["with"]["dry_run"] == (
-            "${{ needs.check-pre-release.outputs.is_valid != 'true' }}"
-        )
-
-    def test_cd_uploads_for_real(self) -> None:
-        assert _jobs("cd")["deploy-crates"]["with"] == {"version": SEMVER}
-
-    def test_cd_grants_only_trusted_publishing_and_deploy_events(self) -> None:
-        assert _jobs("cd")["deploy-crates"]["permissions"] == {
-            "contents": "write",
-            "id-token": "write",
-            "pull-requests": "read",
-        }
-
-    def test_ci_never_writes_the_repository_since_every_pull_request_runs_it(self) -> None:
-        assert _jobs("ci")["deploy-crates"]["permissions"] == {
-            "contents": "read",
-            "id-token": "write",
-        }
 
 
 class TestSharedNpmUpload:
