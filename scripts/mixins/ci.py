@@ -20,6 +20,7 @@ SELF_REPO_USES = re.compile(
     re.MULTILINE,
 )
 
+DEPLOY_NPM = ".github/workflows/deploy-npm.yml"
 LOCAL_NPM_JOB = "deploy-local-npm"
 PERMISSIONS = re.compile(r"^permissions:\n(?:    .+\n)+", re.MULTILINE)
 GH_TOKEN_ENV = re.compile(r"^ +env:\n +GH_TOKEN: .+\n", re.MULTILINE)
@@ -68,4 +69,8 @@ class ZervFlowMixin(ZervFlowGitHubActionsSpace):
             section = workflow.deploy_without_env
             index = section.index(LOCAL_NPM_JOB)
             section.jobs[index] = _read_only(section.jobs[index])
+        # a deploy may wait NPM_RETRY_LIMIT_SECONDS twice: between phases, then after the last
+        jobs.workflows[DEPLOY_NPM] = jobs.workflows[DEPLOY_NPM].set_default(
+            "deploy_npm_timeout", "30"
+        )
         return jobs

@@ -32,7 +32,7 @@ editable.deploy_crates_timeout = "20"
 
 [managed-content.".github/workflows/deploy-npm.yml"]
 template = "bakelib.spaces.github_actions:deploy-npm.yml"
-hash = "sha256:a2540ac35f7f012df2812af08aee5ffd180e61dd24dbb2e9507594f55716f85d"
+hash = "sha256:4039dc2ef53d10ddd1adf04ca57b1af52b19a5276b600741ea85e31c529e3677"
 
 [managed-content.".github/workflows/deploy-report.yml"]
 template = "bakelib.spaces.github_actions:deploy-report.yml"
