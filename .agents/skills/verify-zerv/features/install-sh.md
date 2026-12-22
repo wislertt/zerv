@@ -6,6 +6,7 @@
 - With a version argument it installs that release.
 - With a version that does not exist it fails, keeps the installed binary and leaves no temporary file. When the version has no leading `v`, the error says to add it.
 - With no network it fails the same way.
+- When `~/.local/bin/zerv` is a symlink it updates the file the link points to and keeps the link. When it is a directory it stops and downloads nothing.
 - On an unsupported platform it stops with `Unsupported platform` and downloads nothing.
 - With no argument and GitHub's API rate limit reached, it stops, names the limit and says how to pass a version.
 
@@ -55,6 +56,26 @@ printf '%s\n' '#!/bin/sh' 'echo Plan9' >"$RUN/fake-uname/uname"
 chmod +x "$RUN/fake-uname/uname"
 fails env PATH="$RUN/fake-uname:$PATH" bash "$sh" v0.8.29
 test "$out" = "Unsupported platform: Plan9"
+```
+
+Pass: exit 0.
+
+An installed `zerv` that is a symlink, then a directory:
+
+```bash
+. "$RUN/env.sh"
+sh="$RUN/src/scripts/install.sh"
+bin="$RUN/home/.local/bin/zerv"
+rm -f "$bin"; mkdir -p "$RUN/home/.local/bin" "$RUN/home/linked"
+echo old >"$RUN/home/linked/zerv"
+ln -s ../../linked/zerv "$bin"
+HOME="$RUN/home" bash "$sh" v0.8.29
+test -L "$bin"
+test "$("$RUN/home/linked/zerv" --version)" = "zerv 0.8.29"
+rm "$bin"; mkdir "$bin"
+if out="$(HOME="$RUN/home" bash "$sh" v0.8.29 2>&1)"; then echo "installed into a directory" >&2; exit 1; fi
+echo "$out" | grep "is a directory"
+rmdir "$bin"
 ```
 
 Pass: exit 0.
