@@ -64,9 +64,9 @@ function env(): NodeJS.ProcessEnv {
     return { ...process.env, [ERROR_FORMAT_ENV]: ERROR_FORMAT_JSON }
 }
 
-// zerv reads stdin only for the stdin source, so it can exit before the input is written
+// zerv can exit before the input is written; Windows reports that as EOF or EPIPE
 function isUnreadStdin(error: NodeJS.ErrnoException): boolean {
-    return error.code === "EPIPE"
+    return error.code === "EPIPE" || error.code === "EOF"
 }
 
 export function run(
