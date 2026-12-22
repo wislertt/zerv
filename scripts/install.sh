@@ -46,24 +46,6 @@ detect_target() {
     esac
 }
 
-# readlink -f is missing before macOS 12.3
-resolve_link() {
-    local path="$1" link hops=0
-    while [ -L "$path" ]; do
-        hops=$((hops + 1))
-        if [ "$hops" -gt 40 ]; then
-            echo "Error: $1 is a symlink loop." >&2
-            exit 1
-        fi
-        link=$(readlink "$path")
-        case "$link" in
-            /*) path="$link" ;;
-            *) path="$(dirname "$path")/$link" ;;
-        esac
-    done
-    echo "$path"
-}
-
 tmp_path=""
 trap 'rm -f "$tmp_path"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -95,15 +77,12 @@ main() {
     mkdir -p "$install_dir"
 
     if [ -d "$binary_path" ]; then
-        echo "Error: $binary_path is a directory. Move or remove it, then install again." >&2
+        echo "Error: $binary_path is a directory or a link to one. Move or remove it, then install again." >&2
         exit 1
     fi
 
-    local file_path
-    file_path=$(resolve_link "$binary_path")
-
-    # beside the file it replaces, so the mv below is atomic
-    tmp_path=$(mktemp "$(dirname "$file_path")/.$BINARY_NAME.XXXXXX")
+    # in the install folder, so the mv below is atomic
+    tmp_path=$(mktemp "$install_dir/.$BINARY_NAME.XXXXXX")
 
     if ! curl -fL "$download_url" -o "$tmp_path"; then
         echo "Error: Failed to download $asset_name $version. Versions: https://github.com/$REPO/releases" >&2
@@ -121,7 +100,7 @@ main() {
     fi
 
     chmod 755 "$tmp_path"
-    mv -f "$tmp_path" "$file_path"
+    mv -f "$tmp_path" "$binary_path"
 
     echo "$BINARY_NAME installed to $binary_path"
     echo "Make sure $install_dir is in your PATH"
