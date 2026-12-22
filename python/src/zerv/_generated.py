@@ -349,9 +349,11 @@ def version(
     """Generate version from VCS data with configurable schemas and overrides
 
     Args:
-        source: Input source: 'git' (extract from repository), 'stdin' (read Zerv RON
-            format), or 'none' (no source, use overrides only)
-        stdin: Zerv RON piped to the command, read when source is "stdin" or not set.
+        source: Input source: 'git' (default, extract from repository), 'stdin' (read Zerv
+            RON from piped input, which is ignored otherwise), or 'none' (no source, use
+            overrides only)
+        stdin: Zerv RON piped to the command. Without a source, giving it sets source to
+            "stdin".
         input_format: Input format: 'auto' (detect), 'semver', or 'pep440'
         repo_path: Working directory (default: current directory)
         output_format: Output format: 'semver' (default), 'pep440', or 'zerv' (RON format
@@ -500,9 +502,11 @@ def flow(
     """Generate versions with automated pre-release management based on Git branch patterns
 
     Args:
-        source: Input source: 'git' (extract from repository), 'stdin' (read Zerv RON
-            format), or 'none' (no source, use overrides only)
-        stdin: Zerv RON piped to the command, read when source is "stdin" or not set.
+        source: Input source: 'git' (default, extract from repository), 'stdin' (read Zerv
+            RON from piped input, which is ignored otherwise), or 'none' (no source, use
+            overrides only)
+        stdin: Zerv RON piped to the command. Without a source, giving it sets source to
+            "stdin".
         input_format: Input format: 'auto' (detect), 'semver', or 'pep440'
         repo_path: Working directory (default: current directory)
         output_format: Output format: 'semver' (default), 'pep440', or 'zerv' (RON format

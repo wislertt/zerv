@@ -13,7 +13,7 @@ FlagKind = Literal["switch", "value", "optional_value", "repeated"]
 
 SOURCE_ARG = "source"
 STDIN_OPTION = "stdin"
-STDIN_HELP = 'Zerv RON piped to the command, read when source is "stdin" or not set.'
+STDIN_HELP = 'Zerv RON piped to the command. Without a source, giving it sets source to "stdin".'
 
 
 @dataclass(frozen=True)

@@ -44,5 +44,5 @@ Pass: both blocks exit 0. On `feature/login`, one commit after `v1.2.3`:
 
 ## Gotchas
 
-- `zerv` reads any open stdin that is not a terminal to its end, so a block run without `</dev/null` can hang.
+- `zerv` reads stdin only when the source is `stdin`: a pipe into it without `--source stdin` is ignored, and the version comes from git.
 - `<n>` is a hash of the branch name, so it is the same on every run.

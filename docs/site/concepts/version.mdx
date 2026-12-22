@@ -27,20 +27,19 @@ Input → VCS Detection → Version Parsing → Transformation → Format Output
 
 ## Input sources
 
-**Source auto-detection**: zerv auto-detects the input source (stdin if piped, git
-otherwise).
+The default source is `git`, whether or not input is piped. zerv reads standard input only
+when the source is `stdin`, set with `--source stdin` or with `source = "stdin"` in
+[`zerv.toml`](/concepts/config-file). Earlier versions read any piped input when no source was
+set: a pipe that relied on this now needs `--source stdin`.
 
 ```bash
-# Implicit source detection (auto: git if no stdin, stdin if piped)
+# Default source (git)
 zerv version
 
 # Explicit git source
 zerv version --source git
 
-# Pipe between commands (implicit stdin detection)
-zerv version --output-format zerv | zerv version
-
-# Pipe between commands (explicit stdin source)
+# Pipe between commands
 zerv version --output-format zerv | zerv version --source stdin
 
 # No VCS - use overrides only

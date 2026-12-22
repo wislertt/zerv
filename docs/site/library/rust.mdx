@@ -22,7 +22,7 @@ Python and JavaScript packages. Field names follow the long CLI flags in snake_c
 (`fallback_tag_version` is
 [`--fallback-tag-version`](/troubleshooting/no-version-tags-reachable)), with two exceptions:
 `repo_path` maps to `--directory`, and `stdin` holds the Zerv RON that the CLI would read from
-standard input when `source` is `Source::Stdin`.
+standard input. Setting `stdin` without a `source` selects `Source::Stdin`.
 
 Unset fields fall back to the CLI defaults and to any discovered `zerv.toml`. Always finish the
 struct with `..Default::default()`: new fields may be added in minor releases.

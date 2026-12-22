@@ -47,9 +47,9 @@ export type CheckFormat = "semver" | "pep440"
 export type RenderInputFormat = "auto" | "semver" | "pep440" | "zerv"
 
 export interface VersionOptions {
-    /** Input source: 'git' (extract from repository), 'stdin' (read Zerv RON format), or 'none' (no source, use overrides only) */
+    /** Input source: 'git' (default, extract from repository), 'stdin' (read Zerv RON from piped input, which is ignored otherwise), or 'none' (no source, use overrides only) */
     source?: Source | undefined
-    /** Zerv RON piped to the command, read when source is "stdin" or not set. */
+    /** Zerv RON piped to the command. Without a source, giving it sets source to "stdin". */
     stdin?: string | undefined
     /** Input format: 'auto' (detect), 'semver', or 'pep440' */
     inputFormat?: InputFormat | undefined
@@ -140,9 +140,9 @@ export interface VersionOptions {
 }
 
 export interface FlowOptions {
-    /** Input source: 'git' (extract from repository), 'stdin' (read Zerv RON format), or 'none' (no source, use overrides only) */
+    /** Input source: 'git' (default, extract from repository), 'stdin' (read Zerv RON from piped input, which is ignored otherwise), or 'none' (no source, use overrides only) */
     source?: Source | undefined
-    /** Zerv RON piped to the command, read when source is "stdin" or not set. */
+    /** Zerv RON piped to the command. Without a source, giving it sets source to "stdin". */
     stdin?: string | undefined
     /** Input format: 'auto' (detect), 'semver', or 'pep440' */
     inputFormat?: InputFormat | undefined
