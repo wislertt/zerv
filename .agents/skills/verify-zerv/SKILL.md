@@ -1,11 +1,11 @@
 ---
 name: verify-zerv
-description: "Verify zerv before it is released, the way a user meets it. Builds the wheel from the checkout, installs it in a clean run folder, runs the e2e tests against it, then drives the CLI, the npm package, install.sh and the Rust crate. Use before a zerv PR is called ready (touched features) and before the merge to main that releases (every feature)."
+description: "Verify zerv before it is released, the way a user meets it. Builds the wheel from the checkout, installs it in a clean run folder, runs the e2e tests against it, then drives the CLI, the npm package, install.sh and the Rust crate, and checks the shared GitHub workflows other repos call. Use before a zerv PR is called ready (touched features) and before the merge to main that releases (every feature)."
 ---
 
 # Verify zerv before a release
 
-The unit is the `zerv` binary and the packages that carry it: the PyPI wheel, the npm packages and the crate. This skill drives a build of the checkout and publishes nothing. Read `features/README.md` before driving.
+The unit is the `zerv` binary and the packages that carry it: the PyPI wheel, the npm packages and the crate. The `shared-*.yml` GitHub workflows, which other repos call, ship beside it: `features/shared-workflows.md` checks them through their CI results and needs no run folder. This skill drives a build of the checkout and publishes nothing. Read `features/README.md` before driving.
 
 After a release, use `verify-release` instead: it checks the published channels.
 
@@ -68,6 +68,7 @@ End the run with one bullet for the PR body's Evidence section, in this form and
 ## Helpers
 
 - `scripts/prepare <run-folder>`: builds, installs, makes the sample repo and writes `env.sh`. Shown under Artifact.
+- `scripts/shared-interface-diff [base-ref]`: shows what changed for callers of the shared workflows, against `origin/main` by default. Shown in `features/shared-workflows.md`.
 
 ## Gates
 
