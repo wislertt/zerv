@@ -30,14 +30,14 @@ With a pipe that stays open and holds nothing:
 ```bash
 . "$RUN/env.sh"
 rm -f "$RUN/open-pipe"; mkfifo "$RUN/open-pipe"; exec 3<>"$RUN/open-pipe"
-unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; return 1; }; }
+unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; kill $$; }; }
 want="$(zerv version -C "$RUN/sample")"
 test "$(unfed uvx --from "$WHEEL" zerv version -C "$RUN/sample")" = "$want"
 test "$(unfed "$RUN/pip/bin/python" -m zerv version -C "$RUN/sample")" = "$want"
 test "$(unfed "$RUN/pip/bin/python" -c 'import sys, zerv; print(zerv.version(repo_path=sys.argv[1]))' "$RUN/sample")" = "$want"
 ```
 
-Pass: exit 0. `exit 124: <command>` in the output is a hang.
+Pass: exit 0. `exit 124: <command>` in the output is a hang, and the block exits 143.
 
 ## Gotchas
 

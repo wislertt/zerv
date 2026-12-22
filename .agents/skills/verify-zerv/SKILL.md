@@ -44,6 +44,8 @@ Run `features/e2e-suites.md`, then drive the sub-features marked `drive` in `fea
 
 Each feature file holds its recipe. Run its blocks in order, each saved to a file and run as `bash -euo pipefail <file> </dev/null`; a block passes when it exits 0 and the output matches what the file says.
 
+Drive one feature at a time in a run folder. The recipes need `timeout`: on a Mac that lacks it, install coreutils.
+
 ## Evidence
 
 - Keep each drive's command, output and exit code in `$RUN/evidence/<feature>.log`.

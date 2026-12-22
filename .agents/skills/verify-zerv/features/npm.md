@@ -49,7 +49,7 @@ With a pipe that stays open and holds nothing:
 ```bash
 . "$RUN/env.sh"
 rm -f "$RUN/open-pipe"; mkfifo "$RUN/open-pipe"; exec 3<>"$RUN/open-pipe"
-unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; return 1; }; }
+unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; kill $$; }; }
 want="$(zerv version -C "$RUN/sample")"
 cd "$RUN/npm/app"
 test "$(unfed npx --no-install zerv version -C "$RUN/sample")" = "$want"
@@ -60,7 +60,7 @@ console.log(await version(options), versionSync(options))
 ' "$RUN/sample")" = "$want $want"
 ```
 
-Pass: exit 0. `exit 124: <command>` in the output is a hang.
+Pass: exit 0. `exit 124: <command>` in the output is a hang, and the block exits 143.
 
 ## Gotchas
 

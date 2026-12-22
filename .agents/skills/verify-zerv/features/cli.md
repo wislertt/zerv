@@ -49,7 +49,7 @@ Standard input, first a pipe that stays open and holds nothing, then `source = "
 ```bash
 . "$RUN/env.sh"
 rm -f "$RUN/open-pipe"; mkfifo "$RUN/open-pipe"; exec 3<>"$RUN/open-pipe"
-unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; return 1; }; }
+unfed() { timeout 60 "$@" <&3 || { echo "exit $?: $*" >&2; kill $$; }; }
 want="$(zerv version -C "$RUN/sample")"
 cd "$RUN/sample"
 test "$(unfed zerv version)" = "$want"
@@ -71,7 +71,7 @@ test "$(unfed zerv render 1.2.3)" = 1.2.3
 unfed zerv check 1.2.3
 ```
 
-Pass: exit 0. `exit 124: <command>` in the output is a hang: `timeout` stopped a command that was waiting on the pipe.
+Pass: exit 0. `exit 124: <command>` in the output is a hang: `timeout` stopped a command that was waiting on the pipe, and the helper then stopped the block (exit 143), since `test "$(...)"` drops the exit code of the command inside.
 
 ## Gotchas
 

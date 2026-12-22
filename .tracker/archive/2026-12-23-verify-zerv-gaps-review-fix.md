@@ -1,0 +1,2 @@
+- **Stale steering**: wrong verdict: the `unfed` helper in `.agents/skills/verify-zerv/features/cli.md`, `npm.md` and `wheel.md` returned 1 on a hang, and `test "$(unfed ...)"` dropped it, so a command that printed the right output and then hung passed with exit 0. Fixed here: the helper stops the whole block.
+- **Read**: `.agents/skills/verify-zerv/SKILL.md`, `CODING_STANDARDS.md`, `docs/agents/debrief.md`
