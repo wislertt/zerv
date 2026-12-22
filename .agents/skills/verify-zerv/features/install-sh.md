@@ -4,7 +4,9 @@
 
 - With no argument it installs the latest GitHub release.
 - With a version argument it installs that release.
-- With a version that does not exist it fails and leaves no binary.
+- With a version that does not exist it fails, keeps the installed binary and leaves no temporary file. When the version has no leading `v`, the error says to add it.
+- With no network it fails the same way.
+- On an unsupported platform it stops with `Unsupported platform` and downloads nothing.
 - With no argument and GitHub's API rate limit reached, it stops, names the limit and says how to pass a version.
 
 ## How to get to it (user POV)
@@ -26,7 +28,7 @@ HOME="$RUN/home" bash "$sh"
 
 Pass: exit 0, and it prints the latest release (`gh release view -R wislertt/zerv --json tagName`).
 
-A named version, then a missing one:
+A named version, then a missing one, one without its `v`, no network and an unsupported platform:
 
 ```bash
 . "$RUN/env.sh"
@@ -35,8 +37,24 @@ bin="$RUN/home/.local/bin/zerv"
 rm -f "$bin"
 HOME="$RUN/home" bash "$sh" v0.8.29
 test "$("$bin" --version)" = "zerv 0.8.29"
-if HOME="$RUN/home" bash "$sh" "v$ZERV_EXPECTED"; then echo "installed a missing version" >&2; exit 1; fi
-test ! -e "$bin"
+fails() {
+    if out="$(HOME="$RUN/home" "$@" 2>&1)"; then echo "passed: $*" >&2; exit 1; fi
+    test "$("$bin" --version)" = "zerv 0.8.29"
+    test "$(ls -A "$RUN/home/.local/bin")" = zerv
+}
+fails bash "$sh" "v$ZERV_EXPECTED"
+echo "$out" | grep "Failed to download"
+fails bash "$sh" 0.8.29
+echo "$out" | grep "try v0.8.29"
+fails env https_proxy=http://127.0.0.1:9 bash "$sh" v0.8.29
+echo "$out" | grep "Failed to download"
+fails env https_proxy=http://127.0.0.1:9 bash "$sh"
+echo "$out" | grep "Could not find the latest version"
+mkdir -p "$RUN/fake-uname"
+printf '%s\n' '#!/bin/sh' 'echo Plan9' >"$RUN/fake-uname/uname"
+chmod +x "$RUN/fake-uname/uname"
+fails env PATH="$RUN/fake-uname:$PATH" bash "$sh" v0.8.29
+test "$out" = "Unsupported platform: Plan9"
 ```
 
 Pass: exit 0.

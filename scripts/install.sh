@@ -46,8 +46,13 @@ detect_target() {
     esac
 }
 
+tmp_path=""
+trap 'rm -f "$tmp_path"' EXIT
+trap 'exit 1' HUP INT TERM
+
 main() {
-    local target=$(detect_target)
+    local target
+    target=$(detect_target)
     local version=${1:-${ZERV_VERSION:-$(get_latest_release)}}
     local asset_name="${BINARY_NAME}-${target}"
 
@@ -71,19 +76,26 @@ main() {
 
     mkdir -p "$install_dir"
 
-    if ! curl -L "$download_url" -o "$binary_path"; then
-        echo "Error: Failed to download $asset_name" >&2
+    # in the install folder, so the mv below is atomic
+    tmp_path=$(mktemp "$install_dir/.$BINARY_NAME.XXXXXX")
+
+    if ! curl -fL "$download_url" -o "$tmp_path"; then
+        echo "Error: Failed to download $asset_name $version. Versions: https://github.com/$REPO/releases" >&2
+        case "$version" in
+            v*) ;;
+            *) echo "Versions start with a v: try v$version" >&2 ;;
+        esac
         exit 1
     fi
 
     # Check if downloaded file is actually a binary (not an error page)
-    if [ ! -s "$binary_path" ] || file "$binary_path" | grep -q "text"; then
-        echo "Error: Downloaded file is not a valid binary. Asset may not exist for $version" >&2
-        rm -f "$binary_path"
+    if [ ! -s "$tmp_path" ] || file "$tmp_path" | grep -q "text"; then
+        echo "Error: Downloaded file is not a valid binary: $download_url" >&2
         exit 1
     fi
 
-    chmod +x "$binary_path"
+    chmod 755 "$tmp_path"
+    mv -f "$tmp_path" "$binary_path"
 
     echo "$BINARY_NAME installed to $binary_path"
     echo "Make sure $install_dir is in your PATH"

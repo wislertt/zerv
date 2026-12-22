@@ -13,7 +13,7 @@ One file per feature. `drive` means run the file's recipe; `not covered` gives t
 |                                   | `render`, `check`, a pipe between commands        | drive                                                                                    |
 | [npm package](npm.md)             | `npx zerv` and the JS functions from a local pack | drive                                                                                    |
 |                                   | Platform packages of other hosts                  | not covered: their binaries are not built here; `verify-release` checks them             |
-| [install.sh](install-sh.md)       | Latest release, named version, missing version    | drive                                                                                    |
+| [install.sh](install-sh.md)       | Latest release, named version, each failure       | drive                                                                                    |
 |                                   | Linux and Windows                                 | not covered: needs those hosts; `verify-release` runs it in containers                   |
 | [Rust crate](crate.md)            | The packed crate as a library dependency          | drive                                                                                    |
 |                                   | The examples in the API docs                      | drive                                                                                    |
