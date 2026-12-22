@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
+import childProcess from "node:child_process"
 import { mkdtempSync } from "node:fs"
+import { syncBuiltinESMExports } from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, test } from "node:test"
+import { afterEach, beforeEach, describe, mock, test } from "node:test"
 
 import { flow, flowSync, version, versionSync } from "zerv-version"
 
@@ -149,6 +151,59 @@ for (const [form, call] of forms(version, versionSync)) {
                 name: "ZervError",
                 kind: "VcsNotFound",
             })
+        })
+    })
+}
+
+function failStdinWrites(code: string): void {
+    const { spawn, spawnSync } = childProcess
+    const error = Object.assign(new Error(`write ${code}`), { code })
+    mock.method(childProcess, "spawn", (...args: Parameters<typeof spawn>) => {
+        const child = spawn(...args)
+        child.stdin?.destroy(error)
+        return child
+    })
+    mock.method(childProcess, "spawnSync", (...args: Parameters<typeof spawnSync>) => ({
+        ...spawnSync(...args),
+        error,
+    }))
+    syncBuiltinESMExports()
+}
+
+for (const [form, call] of forms(version, versionSync)) {
+    describe(`stdin write error (${form})`, () => {
+        let repoPath: string
+
+        beforeEach(() => {
+            repoPath = gitRepoWithoutTags()
+        })
+
+        afterEach(() => {
+            mock.restoreAll()
+            syncBuiltinESMExports()
+        })
+
+        // Windows reports a closed pipe as EOF or EPIPE
+        for (const code of ["EOF", "EPIPE"]) {
+            test(`${code} returns the result`, async () => {
+                failStdinWrites(code)
+                const options = { source: "git", repoPath, tagVersion: "7.8.9", clean: true } as const
+                assert.equal(await call({ ...options, stdin: "unread" }), "7.8.9")
+            })
+
+            test(`${code} throws zerv's own error`, async () => {
+                failStdinWrites(code)
+                const notARepo = mkdtempSync(join(tmpdir(), "zerv-js-"))
+                await assert.rejects(call({ source: "git", repoPath: notARepo, stdin: "unread" }), {
+                    name: "ZervError",
+                    kind: "VcsNotFound",
+                })
+            })
+        }
+
+        test("any other code is thrown", async () => {
+            failStdinWrites("EIO")
+            await assert.rejects(call({ source: "git", repoPath, stdin: "unread" }), { code: "EIO" })
         })
     })
 }
