@@ -6,6 +6,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 NOT_MANUAL = "github.event_name != 'workflow_dispatch'"
+# a fork's pull request holds no publishing identity
+OWN_REPO = (
+    "(!github.event.pull_request || "
+    "github.event.pull_request.head.repo.full_name == github.repository)"
+)
 RELEASE_CANDIDATE = "needs.check-pre-release.outputs.is_valid == 'true'"
 
 
@@ -22,9 +27,9 @@ class TestLocalNpmDeployJob:
         job = _jobs(workflow)["deploy-local-npm"]
 
         if workflow == "ci":
-            assert job["if"] == f"${{{{ {NOT_MANUAL} }}}}"
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {OWN_REPO} }}}}"
         else:
-            assert "if" not in job
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
         assert job["needs"] == ["build", "zerv-versioning"]
         assert job["env"]["REGISTRY"] == "local-npm"
         assert (
@@ -69,9 +74,9 @@ class TestNpmDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} && {OWN_REPO} }}}}"
         else:
-            assert "if" not in job
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
@@ -95,9 +100,9 @@ class TestPypiDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} && {OWN_REPO} }}}}"
         else:
-            assert "if" not in job
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
 
 
 SEMVER = "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"

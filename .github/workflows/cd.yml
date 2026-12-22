@@ -20,6 +20,7 @@ jobs:
     # ====================================================
     semantic-release:
         name: semantic-release
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
             contents: write # push the release tag and the GitHub release
             issues: write # comment on the issues a release resolves
@@ -38,7 +39,7 @@ jobs:
     create-version-prefix-tags:
         name: create-version-prefix-tags
         needs: [semantic-release, zerv-versioning]
-        if: ${{ needs.semantic-release.outputs.new_release_published == 'true' }}
+        if: ${{ needs.semantic-release.outputs.new_release_published == 'true' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
             contents: write # push the version prefix tags
         uses: $/.github/workflows/shared-create-tags.yml
@@ -119,6 +120,7 @@ jobs:
     deploy-test-pypi:
         name: deploy-test-pypi
         needs: [build, zerv-versioning]
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
@@ -163,6 +165,7 @@ jobs:
     deploy-pypi:
         name: deploy-pypi
         needs: [build, zerv-versioning]
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
@@ -179,6 +182,7 @@ jobs:
     deploy-github-release:
         name: deploy-github-release
         needs: [build, zerv-versioning]
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
@@ -225,6 +229,7 @@ jobs:
     deploy-crates:
         name: deploy-crates
         needs: [zerv-versioning, deploy-github-release]
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
             contents: read
             id-token: write # upload by trusted publishing
@@ -235,6 +240,7 @@ jobs:
     deploy-local-npm:
         name: deploy-local-npm
         needs: [build, zerv-versioning]
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
@@ -277,6 +283,7 @@ jobs:
     deploy-npm:
         name: deploy-npm
         needs: [build, zerv-versioning]
+        if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
             contents: read
             id-token: write # upload by trusted publishing

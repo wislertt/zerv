@@ -14,6 +14,8 @@ class _Bakebook(RootPythonLintMixin):
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "root"\nversion = "0.0.0"\n')
+    (tmp_path / "python").mkdir()
+    (tmp_path / "python/pyproject.toml").write_text('[project]\nname = "pkg"\nversion = "0.0.0"\n')
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
