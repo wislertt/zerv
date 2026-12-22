@@ -5,7 +5,11 @@ REPO="wislertt/zerv"
 BINARY_NAME="zerv"
 
 get_latest_release() {
-    curl --silent "https://api.github.com/repos/$REPO/releases/latest" |
+    local response="$(curl --silent "https://api.github.com/repos/$REPO/releases/latest")"
+    if printf '%s\n' "$response" | grep -q '"message":.*rate limit'; then
+        echo "Error: GitHub's API rate limit is reached, so the latest version is unknown." >&2
+    fi
+    printf '%s\n' "$response" |
         grep '"tag_name":' |
         sed -E 's/.*"([^"]+)".*/\1/'
 }
@@ -46,6 +50,13 @@ main() {
     local target=$(detect_target)
     local version=${1:-${ZERV_VERSION:-$(get_latest_release)}}
     local asset_name="${BINARY_NAME}-${target}"
+
+    if [ -z "$version" ]; then
+        echo "Error: Could not find the latest version of $BINARY_NAME. Pass one by hand:" >&2
+        echo "  curl -sSL https://raw.githubusercontent.com/$REPO/main/scripts/install.sh | bash -s vX.X.X" >&2
+        echo "Versions: https://github.com/$REPO/releases" >&2
+        exit 1
+    fi
 
     if [[ "$target" == *"-windows-"* ]]; then
         asset_name="${asset_name}.exe"
