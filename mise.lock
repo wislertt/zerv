@@ -253,7 +253,7 @@ backend = "cargo:cargo-sort"
 specifiers = ["latest"]
 
 [[tools."cargo:cargo-tarpaulin"]]
-version = "0.38.1"
+version = "0.39.0"
 backend = "cargo:cargo-tarpaulin"
 specifiers = ["latest"]
 
