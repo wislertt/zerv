@@ -17,7 +17,7 @@ Pick a run folder outside the checkout (`RUN`) and run, from the checkout:
 .agents/skills/verify-zerv/scripts/prepare "$RUN"
 ```
 
-- The run folder is new, empty or one that `prepare` made before (it holds `.verify-zerv-run`). `prepare` refuses any other folder and deletes nothing.
+- The run folder is new, empty or prepared from this checkout: the marker `prepare` writes there, `.verify-zerv-run`, names the run folder and the checkout. `prepare` refuses any other folder and deletes nothing.
 - It clones the checkout with its tags and uncommitted changes into `$RUN/src` and builds there, since `bake build` writes the version into its own tree. Never build in the user's checkout.
 - The version is `99.0.0`, which no channel has published, so an install that falls back to a registry fails.
 - It installs the wheel with `uv tool install` into `$RUN/tools` and `$RUN/bin`, and makes a sample git repo in `$RUN/sample`: tag `v1.2.3` on `main`, then one commit on `feature/login`.
@@ -53,11 +53,13 @@ Each feature file holds its recipe. Run its blocks in order, each saved to a fil
 
 ## Cleanup
 
+From the checkout, never with `rm -rf` by hand:
+
 ```sh
-run=$(cd "$RUN" && pwd -P) && test -f "$run/.verify-zerv-run" && rm -rf "$run"
+.agents/skills/verify-zerv/scripts/cleanup "$RUN"
 ```
 
-It deletes only a folder that `prepare` made. Then check that the evidence copy still exists.
+It refuses the same folders as `prepare`. Then check that the evidence copy still exists.
 
 ## PR evidence
 
@@ -68,6 +70,8 @@ End the run with one bullet for the PR body's Evidence section, in this form and
 ## Helpers
 
 - `scripts/prepare <run-folder>`: builds, installs, makes the sample repo and writes `env.sh`. Shown under Artifact.
+- `scripts/cleanup <run-folder>`: deletes the run folder. Shown under Cleanup.
+- `scripts/run-folder.sh`: the rule for which folders both accept, sourced by them.
 
 ## Gates
 

@@ -1,0 +1,9 @@
+#!/bin/sh
+# usage: cleanup <run-folder>, after copying its evidence out
+set -eu
+. "$(dirname "$0")/run-folder.sh"
+accept_run_folder "${1:-}"
+[ -n "$run" ] || exit 0
+# uv and bun can leave read-only files
+chmod -R u+w "$run"
+rm -rf "$run"

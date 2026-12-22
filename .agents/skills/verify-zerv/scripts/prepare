@@ -2,17 +2,14 @@
 # usage: prepare <run-folder>, run from any folder of the checkout
 set -euo pipefail
 version=99.0.0
-repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-mkdir -p "$1"
-run=$(cd "$1" && pwd -P)
-case $run/ in "$repo"/*) echo "prepare: the run folder must be outside the checkout" >&2; exit 1 ;; esac
-marker=$run/.verify-zerv-run
-entries=$(ls -A "$run")
-if [ -n "$entries" ] && [ ! -f "$marker" ]; then
-    echo "prepare: $run is not empty and prepare did not make it; nothing was deleted" >&2
-    exit 1
+. "$(dirname "$0")/run-folder.sh"
+accept_run_folder "${1:-}"
+if [ -z "$run" ]; then
+    mkdir -p -- "$1"
+    accept_run_folder "$1"
 fi
-touch "$marker"
+case $run/ in "$repo"/*) refuse "the run folder must be outside the checkout" ;; esac
+printf '%s\n' "$owner" >"$run/$marker"
 rm -rf "$run/src" "$run/tools" "$run/bin" "$run/sample" "$run/home"
 mkdir -p "$run/evidence" "$run/home"
 
