@@ -1,0 +1,4 @@
+- **Stale steering**: `.agents/skills/verify-zerv/scripts/prepare` ran `mkdir -p` before it refused a run folder inside the checkout, and accepted one there when the path was spelled in another case or through `/System/Volumes/Data`. It now resolves the path once in `run-folder.sh` and refuses before it creates anything.
+- **Automated checks**: no test covers `prepare` and `cleanup` in `.agents/skills/verify-zerv/scripts/`, so nothing caught that a run folder named with `$(...)` or backticks ran as a command when `env.sh` was sourced.
+- **Repeated work**: this run checked `prepare` and `cleanup` with a scratch clone of the checkout and stubs for `uv` and `bun`, written by hand.
+- **Read**: `AGENTS.md`, `CODING_STANDARDS.md`, `docs/agents/debrief.md`

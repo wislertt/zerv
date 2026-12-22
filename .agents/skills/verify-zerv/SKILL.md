@@ -17,7 +17,7 @@ Pick a run folder outside the checkout (`RUN`) and run, from the checkout:
 .agents/skills/verify-zerv/scripts/prepare "$RUN"
 ```
 
-- The run folder is new, empty or prepared from this checkout: the marker `prepare` writes there, `.verify-zerv-run`, names the run folder and the checkout. `prepare` refuses any other folder and deletes nothing.
+- The run folder is outside the checkout, and is empty, prepared from this checkout, or new in a folder that exists: the marker `prepare` writes there, `.verify-zerv-run`, names the run folder and the checkout. `prepare` refuses any other folder, and a path with `..` or a newline, before it creates or deletes anything.
 - It clones the checkout with its tags and uncommitted changes into `$RUN/src` and builds there, since `bake build` writes the version into its own tree. Never build in the user's checkout.
 - The version is `99.0.0`, which no channel has published, so an install that falls back to a registry fails.
 - It installs the wheel with `uv tool install` into `$RUN/tools` and `$RUN/bin`, and makes a sample git repo in `$RUN/sample`: tag `v1.2.3` on `main`, then one commit on `feature/login`.
