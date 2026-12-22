@@ -35,7 +35,7 @@ git fetch --quiet origin main
 .agents/skills/verify-zerv/scripts/shared-interface-diff
 ```
 
-Pass: `same:` for each file the branch does not mean to change. The diff covers inputs, outputs, secrets, triggers and permissions. A removed or renamed input or output, a new required input or secret, a changed default or a wider permission breaks callers: the release notes name it.
+Pass: `same:` for each file the branch does not mean to change. The diff covers triggers, inputs, outputs and the steps behind them, permissions, concurrency, job names and environments, and which secrets and variables are read. It cannot see changed behaviour inside a step, so read the diff of the steps too. A removed or renamed input or output, a new required input or secret, a changed default, a wider permission or a newly read secret breaks callers: the release notes name it.
 
 The test results for the head commit:
 

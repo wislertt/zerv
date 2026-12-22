@@ -6,6 +6,8 @@
 """Diff what callers of the shared workflows see, against a base ref (default origin/main)."""
 
 import difflib
+import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -19,15 +21,29 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
+def job_interface(job: dict) -> dict:
+    kept = {
+        key: job.get(key, "not set")
+        for key in ("name", "permissions", "environment", "concurrency", "outputs")
+    }
+    used = set(re.findall(r"\bsteps\.([\w-]+)", json.dumps(job.get("outputs", {}))))
+    kept["steps behind outputs"] = sorted(
+        used & {step.get("id") for step in job.get("steps", [])}
+    )
+    return kept
+
+
 def interface(text: str) -> list[str]:
     flow = yaml.safe_load(text)
     kept = {
         # PyYAML reads the `on:` key as True
         "on": flow[True],
         "permissions": flow.get("permissions", "not set"),
-        "job permissions": {
-            name: job.get("permissions", "not set") for name, job in flow["jobs"].items()
-        },
+        "concurrency": flow.get("concurrency", "not set"),
+        "jobs": {name: job_interface(job) for name, job in flow["jobs"].items()},
+        "secrets and vars read": sorted(
+            set(re.findall(r"\b(?:secrets|vars)\.[\w-]+", json.dumps(flow)))
+        ),
     }
     return yaml.safe_dump(kept, sort_keys=True).splitlines()
 
