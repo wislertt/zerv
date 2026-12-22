@@ -25,6 +25,8 @@ _MANIFESTS = {
     + "\n",
 }
 _BUILD_OUTPUTS = ("dist/old.whl", "target/package/old.crate", "python/src/zerv.data/scripts/zerv")
+# the settle phase reads the package name to look up; it uploads nothing
+_SETTLE_LOOKUP = Run("uv version", "python")
 _LINUX_GNU = "x86_64-unknown-linux-gnu"
 _LINUX_MUSL = "x86_64-unknown-linux-musl"
 
@@ -68,10 +70,6 @@ def maturin_writes_wheel(project: Path, monkeypatch: pytest.MonkeyPatch) -> None
         return subprocess.CompletedProcess(args=cmd, returncode=0, stdout=stdout, stderr="")
 
     monkeypatch.setattr(Context, "run", run)
-
-
-def _uploads(runs: list[Run]) -> list[str]:
-    return [run.cmd for run in runs if run.cmd.startswith("uv publish")]
 
 
 class TestBuild:
@@ -130,13 +128,16 @@ class TestDeploy:
         with context(chdir=project, dry_run=True):
             _Bakebook().deploy()
 
-        assert _uploads(runs) == ["uv publish --trusted-publishing always --index test-pypi"]
+        assert runs == [
+            Run("uv publish --trusted-publishing always --index test-pypi", None),
+            _SETTLE_LOOKUP,
+        ]
 
     def test_pypi_deploy_needs_no_version(self, project: Path, runs: list[Run]) -> None:
         with context(chdir=project, dry_run=True):
             _Bakebook().deploy(registry="pypi")
 
-        assert _uploads(runs) == ["uv publish --trusted-publishing always"]
+        assert runs == [Run("uv publish --trusted-publishing always", None), _SETTLE_LOOKUP]
 
     @pytest.mark.parametrize("registry", ["crates", "pypi"])
     def test_a_registry_dry_run_says_in_the_report_that_nothing_was_uploaded(
