@@ -1,2 +1,0 @@
-- **Automated checks**: `nodejs/src/runner.ts` ignored a closed stdin pipe only by the code `EPIPE`, and Windows also reports it as `EOF`, so only the Windows CI jobs failed. `nodejs/tests/stdin.test.ts` now reports each code on every OS.
-- **Read**: `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `docs/agents/debrief.md`

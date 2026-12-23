@@ -1,3 +1,0 @@
-- **Automated checks**: `test-shared-global-lock / assert-lock-keys` in `.github/workflows/ci.yml` passes on a pull request with no `deploy-*` label, when no lock was taken, so its green result says nothing about `shared-lock.yml`.
-- **Automated checks**: `shared-zerv-versioning.yml` and `shared-create-tags.yml` have no test (`.tracker/backlog/test-shared-versioning-and-tags.md`).
-- **Read**: `docs/agents/issue-tracker.md`, `docs/agents/debrief.md`
