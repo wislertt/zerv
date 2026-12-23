@@ -11,6 +11,6 @@
 
 - `git` reads the repository.
 - `stdin` reads Zerv RON, and is the only source that reads standard input.
-- `none` reads nothing: the override options give all the data.
+- `none` reads nothing. The override options give all the data.
 
 `--schema` takes a preset name from `rust/src/schema/names.rs`, and `--schema-ron` a custom schema.
