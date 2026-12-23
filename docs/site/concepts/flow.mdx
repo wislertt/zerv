@@ -71,33 +71,36 @@ matching branch rule applies, and `main` falls under `*` (`alpha`).
 
 ## Post-release resolution
 
-**Configurable post representation** with two options:
+The post number is the tag's own post (0 if it has none) plus `N`. Each
+[branch rule](/cli/flow#branch-rules) picks the post mode that sets `N`:
 
-- **Tag distance** _(default)_: count commits from the last tag
-- **Commit distance**: count commits from the branch creation point
-- **`post.0`**: exactly on reference point (no commits since)
-- **`post.N`**: N commits since reference point
-- Consistent across all branch types (alpha, beta, rc, etc.)
+- **`commit`**: `N` is the number of commits since the tag (`git rev-list --count tag..HEAD`).
+  Every rule except `release/*` uses it by default.
+- **`tag`**: `N` is 1 for any number of commits since the tag. `release/*` uses it by default.
+- **On the tagged commit** (clean tree): the tag's version, unchanged.
 
-**Tag distance (release branches):**
+**`tag` mode (release branches):**
 
 ```
 main: v1.0.0 (tag)
 └── release/1 (created) → create tag v1.0.1-rc.1.post.1
-    └── 1 commit → 1.0.1-rc.1.post.1.dev.1729924622  (same post, dev timestamp)
-    └── 2 commits → 1.0.1-rc.1.post.1.dev.1729924623  (same post, dev timestamp)
+    └── 1 commit → 1.0.1-rc.1.post.2.dev.1729924622  (same post, dev timestamp)
+    └── 2 commits → 1.0.1-rc.1.post.2.dev.1729924623  (same post, dev timestamp)
     └── create tag → 1.0.1-rc.1.post.2  (new tag increments post)
-    └── more commits → 1.0.1-rc.1.post.2.dev.1729924624  (new post, dev timestamp)
+    └── more commits → 1.0.1-rc.1.post.3.dev.1729924624  (new post, dev timestamp)
 ```
 
-**Commit distance (develop branch):**
+**`commit` mode (develop branch):**
 
 ```
 main: v1.0.0 (tag)
-└── develop (created from v1.0.0) → commit 1.0.1-beta.1.post.1  (1 commits since branch creation)
-    └── 5 commits later → 1.0.1-beta.1.post.6  (6 commits since branch creation)
-    └── 1 more commit → 1.0.1-beta.1.post.7  (7 commits since branch creation)
+└── develop (created from v1.0.0) → commit 1.0.1-beta.1.post.1  (1 commit since the tag)
+    └── 5 commits later → 1.0.1-beta.1.post.6  (6 commits since the tag)
+    └── 1 more commit → 1.0.1-beta.1.post.7  (7 commits since the tag)
 ```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_tag_post_mode */}
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_commit_post_mode */}
 
 ## Workflow examples
 
