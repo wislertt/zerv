@@ -18,46 +18,58 @@ modes resolve.
 
 ```bash
 zerv flow --schema standard-base
-# → 1.0.1 (test case 1)
+# → 1.0.1
 
 zerv flow --schema standard-base-context
-# → 1.0.1+branch.name.g4e9af24 (test case 2)
+# → 1.0.1+branch.name.g4e9af24
 
 zerv flow --schema standard-base-prerelease
-# → 1.0.1-alpha.10192 (test case 3)
+# → 1.0.1-alpha.10192
 
 zerv flow --schema standard-base-prerelease-context
-# → 1.0.1-alpha.10192+branch.name.1.g4e9af24 (test case 4)
+# → 1.0.1-alpha.10192+branch.name.1.g4e9af24
 
 zerv flow --schema standard-base-prerelease-post
-# → 1.0.1-alpha.10192.post.1 (test case 5)
+# → 1.0.1-alpha.10192.post.1
 
 zerv flow --schema standard-base-prerelease-post-context
-# → 1.0.1-alpha.10192.post.1+branch.name.1.g4e9af24 (test case 6)
+# → 1.0.1-alpha.10192.post.1+branch.name.1.g4e9af24
 
 zerv flow --schema standard-base-prerelease-post-dev
-# → 1.0.1-alpha.10192.post.1.dev.1764382150 (test case 7)
+# → 1.0.1-alpha.10192.post.1.dev.1764382150
 
 zerv flow --schema standard-base-prerelease-post-dev-context
-# → 1.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24 (test case 8)
+# → 1.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24
 
 zerv flow --schema standard
-# → 1.0.0 (clean main - test case 9)
-# → 1.0.1-rc.1 (release branch - test case 10)
-# → 1.0.1-alpha.10192.post.1+branch.name.1.g4e9af24 (feature branch - test case 11)
-# → 1.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24 (dirty feature branch - test case 12)
+# clean main
+# → 1.0.0
+# release branch
+# → 1.0.1-rc.1
+# feature branch
+# → 1.0.1-alpha.10192.post.1+branch.name.1.g4e9af24
+# dirty feature branch
+# → 1.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24
 
 zerv flow --schema standard-no-context
-# → 1.0.0 (clean main - test case 13)
-# → 1.0.1-rc.1 (release branch - test case 14)
-# → 1.0.1-alpha.10192.post.1 (feature branch - test case 15)
-# → 1.0.1-alpha.10192.post.1.dev.1764382150 (dirty feature branch - test case 16)
+# clean main
+# → 1.0.0
+# release branch
+# → 1.0.1-rc.1
+# feature branch
+# → 1.0.1-alpha.10192.post.1
+# dirty feature branch
+# → 1.0.1-alpha.10192.post.1.dev.1764382150
 
 zerv flow --schema standard-context
-# → 1.0.0+main.g4e9af24 (clean main - test case 17)
-# → 1.0.1-rc.1+release.1.do.something.g4e9af24 (release branch - test case 18)
-# → 1.0.1-alpha.10192.post.1+branch.name.1.g4e9af24 (feature branch - test case 19)
-# → 1.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24 (dirty feature branch - test case 20)
+# clean main
+# → 1.0.0+main.g4e9af24
+# release branch
+# → 1.0.1-rc.1+release.1.do.something.g4e9af24
+# feature branch
+# → 1.0.1-alpha.10192.post.1+branch.name.1.g4e9af24
+# dirty feature branch
+# → 1.0.1-alpha.10192.post.1.dev.1764382150+branch.name.1.g4e9af24
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/schema_variants.rs:test_schema_variants_documentation_examples */}
@@ -96,10 +108,14 @@ matches no rule gets `alpha` with `commit` mode.
 ```bash
 # Default GitFlow behavior
 zerv flow
-# → 1.0.1-rc.1.post.1+release.1.do.something.1.g3a2b1c4 (release/1/do-something branch - test case 1)
-# → 1.0.1-beta.1.post.1+develop.1.g8f7e6d5 (develop branch - test case 2)
-# → 1.0.1-alpha.10192.post.1+branch.name.1.g9d8c7b6 (feature branch - test case 3)
-# → 1.0.1-rc.48993.post.1+release.do.something.1.g5e4f3a2 (release/do-something branch - test case 4)
+# release/1/do-something branch
+# → 1.0.1-rc.1.post.1+release.1.do.something.1.g3a2b1c4
+# develop branch
+# → 1.0.1-beta.1.post.1+develop.1.g8f7e6d5
+# feature branch
+# → 1.0.1-alpha.10192.post.1+branch.name.1.g9d8c7b6
+# release/do-something branch
+# → 1.0.1-rc.48993.post.1+release.do.something.1.g5e4f3a2
 
 # Add a rule: --branch-rules replaces the list, so repeat the defaults and add yours before `*`
 zerv flow --branch-rules '[
@@ -109,9 +125,12 @@ zerv flow --branch-rules '[
     (pattern: "staging", pre_release_label: rc, pre_release_num: 1, post_mode: commit),
     (pattern: "*", pre_release_label: alpha, post_mode: commit)
 ]'
-# → 1.0.1-rc.1.post.1+staging.1.g2c3d4e5 (staging branch - test case 5)
-# → 1.0.1-beta.1.post.1+develop.1.g7b8c9d0 (develop branch - test case 6)
-# → 1.0.1-alpha.20460.post.1+feature.new.feature.1.g1d2e3f4 (feature branch - test case 7)
+# staging branch
+# → 1.0.1-rc.1.post.1+staging.1.g2c3d4e5
+# develop branch
+# → 1.0.1-beta.1.post.1+develop.1.g7b8c9d0
+# feature branch
+# → 1.0.1-alpha.20460.post.1+feature.new.feature.1.g1d2e3f4
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_documentation_examples */}
