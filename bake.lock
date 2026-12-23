@@ -16,7 +16,7 @@ hash = "sha256:d210e34d12fbc6f20ccc722524207ae11a0fa6b2649b6ae340a3a8914d899038"
 
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"
-hash = "sha256:00bb18bf64109b7da25f3b539e203d30537caf73c8197882be2a6c73131df00f"
+hash = "sha256:b9d93e29f4de8c973a8af901dfd637b0ac2d5c1ba1bfeeb9873744e5e5c284ca"
 editable.checks = "    test:\n        permissions:\n            contents: read\n            id-token: write # upload coverage to Codecov by OIDC; SonarQube Cloud secretless analysis\n        uses: $/.github/workflows/test.yml\n\n    pre-commit:\n        permissions:\n            contents: read\n        uses: $/.github/workflows/pre-commit.yml\n\n    test-shared:\n        # test-shared-lock.yml dispatches throwaway expected-fail runs, and a\n        # reusable workflow cannot exceed the caller's permissions\n        permissions:\n            actions: write # required by test-shared.yml: dispatch the lock and unlock runs\n            contents: write # required by test-shared.yml: create and delete lock branches and push release tags\n            issues: write # required by test-shared.yml: comment on the issues a release resolves\n            pull-requests: write # required by test-shared.yml: comment on the pull requests a release includes\n        name: test-shared\n        uses: $/.github/workflows/test-shared.yml\n        # repository secrets; to use an environment, inline the called workflow in a job with one and drop the ignore\n        # arbitre ignore=secrets-outside-env\n        secrets:\n            ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}\n\n    test-shared-global-lock:\n        permissions:\n            contents: write # required by test-shared-global-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-global-lock\n        uses: $/.github/workflows/test-shared-global-lock.yml\n        with:\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: true\n            delay_before_lock_in_sec: 30\n\n    test-shared-service-lock:\n        permissions:\n            contents: write # required by test-shared-service-lock.yml: create and delete the lock branches of the tests\n        name: test-shared-service-lock\n        uses: $/.github/workflows/test-shared-service-lock.yml\n        with:\n            deploy_labels: '{\"deploy-d\": true, \"deploy-n\": true, \"deploy-p\": true}'\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: true\n            delay_before_lock_in_sec: 30\n"
 
 [managed-content.".github/workflows/ci.yml"]
@@ -81,9 +81,13 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 template = "bakelib.factories:gitkeep"
 hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
+[managed-content.".worktreeinclude"]
+template = "bakelib.spaces.base:worktreeinclude"
+hash = "sha256:5c58478e10a3ad2043265fc82e6100f1d0d2f1a179206983e90bfc7fd5c7f546"
+
 [managed-content."AGENTS.md"]
 template = "bakelib.factories:agents.md"
-hash = "sha256:a748efc9d8b2aff6a197982a795c56f4ff16a1fb70d098825f8ceaae3e301ebd"
+hash = "sha256:62243ec8151d01c19d8f44cb69021dc196484f20737d7741ba685ed55ffa5ee2"
 editable.intro = "Zerv is a dynamic versioning CLI in Rust that generates a version for any commit from git (SemVer, PEP440, CalVer), shipped as a crate, a Python wheel and an npm package. The crate lives in `rust/`, but the root `Cargo.toml` is a virtual workspace, so run cargo and `bake` from the root. The npm package in `nodejs/` installs and runs its scripts with bun, and its tests run on Node.\n"
 editable.pointers = "- Read `docs/reference/architecture/pipeline.md`, `docs/reference/architecture/modules.md` and `docs/reference/architecture/cli.md` before changing the pipeline, the module layout or the CLI.\n- Read `docs/reference/standards/code-style.md`, `docs/reference/standards/error-handling.md`, `docs/reference/standards/logging.md` and `docs/reference/standards/constants.md` before writing or reviewing Rust code.\n- Read `docs/reference/testing/overview.md`, `docs/reference/testing/unit-tests.md` and `docs/reference/testing/integration-tests.md` before writing or changing a test, or checking behaviour by hand.\n- Read `docs/reference/documentation-maintenance.md` before adding or changing a code example in `README.md` or the docs.\n"
 editable.rules = "- During work, run only the related test: `cargo +nightly test --lib <name>` or `cargo +nightly test --test integration -- <filter>`.\n- Run `bake -c lint test` once per milestone, captured as `bake -c lint test > /tmp/zerv_bake.log 2>&1; echo \"EXIT=$?\"`, and grep that log instead of running it again.\n- Use GitHub Issues on `wislertt/zerv` only when the maintainer asks for one.\n"
@@ -108,7 +112,7 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."docs/agents/debrief.md"]
 template = "bakelib.factories:debrief.md"
-hash = "sha256:43dcf4081d8b0be8c7ef5157892e3ab4f0ea7924a719a417d47e82be6b93a195"
+hash = "sha256:5af5b4edfb95de9117eb3ca704530d81e4a13980a22dbc80cb98c18a8ad62f62"
 
 [managed-content."docs/agents/domain.md"]
 template = "bakelib.factories:domain.md"
@@ -116,7 +120,7 @@ hash = "sha256:1744129badaab7f2373e7c33fa7da2689dfbad57b74c27dbe4e545e96908b3f2"
 
 [managed-content."docs/agents/issue-tracker.md"]
 template = "bakelib.factories.tracker:local-markdown-issue-tracker.md"
-hash = "sha256:dde6fc333766c697c7ef5ad7d5f100d6743796ff81cbbd90bbbe61428679ae08"
+hash = "sha256:133d93c8d0638fd6e3abe689d02e076360527a5bbec85d90f59dea022851f42f"
 
 [managed-content."docs/agents/pstack/LICENSE.md"]
 template = "bakelib.factories:pstack-license.md"
@@ -132,7 +136,7 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:afa0707b3d33b7dc09a84aa417b81e96be31e870ad7647c4355f7e0b1c5e76bb"
+hash = "sha256:40fe5c910f481b01dab82200e2ac201d0d50adc4be5a9c0e065fd6286bb4854c"
 editable.repo = "| File                                          | Load    | Read by                     | Edit when                        |\n| --------------------------------------------- | ------- | --------------------------- | -------------------------------- |\n| `README.md`                                   | pointed | Explore                     | Navigation, Stale steering       |\n| `docs/reference/architecture/pipeline.md`     | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/architecture/modules.md`      | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/architecture/cli.md`          | pointed | Explore, Implement          | Navigation, Stale steering       |\n| `docs/reference/standards/code-style.md`      | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/error-handling.md`  | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/logging.md`         | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/standards/constants.md`       | pointed | Implement, Automated review | Coding standards, Stale steering |\n| `docs/reference/testing/overview.md`          | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/testing/unit-tests.md`        | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/testing/integration-tests.md` | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/documentation-maintenance.md` | pointed | Implement                   | Coding standards, Stale steering |\n| `docs/reference/workflows/commands.md`        | pointed | Implement                   | Navigation, Stale steering       |\n| `docs/reference/workflows/coverage.md`        | pointed | Implement                   | Navigation, Stale steering       |\n| `docs/reference/workflows/cicd.md`            | pointed | Implement                   | Navigation, Stale steering       |\n"
 
 [managed-content."docs/agents/triage-labels.md"]
