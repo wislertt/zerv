@@ -4,6 +4,7 @@ from typing import Any
 import pytest
 import yaml
 from bakelib.spaces.node.npm import NPM_RETRY_LIMIT_SECONDS
+from bakelib.utils import data_branch
 
 ROOT = Path(__file__).resolve().parents[2]
 NOT_MANUAL = "github.event_name != 'workflow_dispatch'"
@@ -12,10 +13,8 @@ OWN_REPO = (
     "(!github.event.pull_request || "
     "github.event.pull_request.head.repo.full_name == github.repository)"
 )
-# the platform packages before the main one uploads, then the main one
-NPM_WAITS = 2
-# measured in CI: 3 minutes of lookups, which the limit leaves out, and 2 of setup and uploads
-NPM_OTHER_WORK_SECONDS = 5 * 60
+# measured in CI
+NPM_SETUP_AND_UPLOAD_SECONDS = 2 * 60
 RELEASE_CANDIDATE = "needs.check-pre-release.outputs.is_valid == 'true'"
 
 
@@ -185,6 +184,7 @@ class TestSharedNpmUpload:
         )
 
     def test_outlasts_the_longest_wait_for_npm(self) -> None:
-        longest = NPM_WAITS * NPM_RETRY_LIMIT_SECONDS + NPM_OTHER_WORK_SECONDS
+        recording = data_branch.RETRY_SECONDS
+        longest = NPM_RETRY_LIMIT_SECONDS + recording + NPM_SETUP_AND_UPLOAD_SECONDS
 
         assert _jobs("deploy-npm")["deploy-npm"]["timeout-minutes"] * 60 > longest

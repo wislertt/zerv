@@ -322,8 +322,8 @@ backend = "npm:mint"
 specifiers = ["latest"]
 
 [[tools."npm:oxfmt"]]
-version = "0.83.0"
-aube = { path = ".mise/locks/npm-oxfmt/0.83.0", digest = "sha256:1bc46e1d5ff8038ba265c18c8160d12397168d4f7ea6411f0ee5db32b7c1d3b9" }
+version = "0.84.0"
+aube = { path = ".mise/locks/npm-oxfmt/0.84.0", digest = "sha256:8a833c19a096554fca4db0b7c520ce1d9127d58c1683f53d32fcdd7acfda7885" }
 backend = "npm:oxfmt"
 specifiers = ["latest"]
 
@@ -331,10 +331,10 @@ specifiers = ["latest"]
 repository = "github.com/oxc-project/oxc"
 
 [[tools."pipx:bakefile"]]
-version = "0.0.135"
+version = "0.0.136"
 backend = "pipx:bakefile"
 specifiers = ["latest"]
-uv = { path = ".mise/locks/pipx-bakefile/0.0.135", digest = "sha256:b0835059f85dc6256cd241513a0fa3c22a08f13dfcb0142d900810779f55cc77" }
+uv = { path = ".mise/locks/pipx-bakefile/0.0.136", digest = "sha256:12065a09d3e3ccfef70917f3cce9167d15d85d027287db9d72f43fdb7bb2897b" }
 
 [[tools."pipx:pre-commit"]]
 version = "4.7.0"

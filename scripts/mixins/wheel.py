@@ -70,7 +70,7 @@ def _is_linux(target: str | None) -> bool:
 def _wheel_build_command(
     target: str | None, project_dir: str = "."
 ) -> tuple[str, dict[str, str] | None]:
-    cmd = f"maturin build --release --strip --out {_dist_from(project_dir)}"
+    cmd = f"uv run --no-sync maturin build --release --strip --out {_dist_from(project_dir)}"
     env: dict[str, str] | None = None
 
     if target:
@@ -248,7 +248,8 @@ class WheelMixin(RustLibSpace, PythonLibSpace, GitHubReleaseSpace):
                 {
                     "sdist": Step(
                         lambda: self.ctx.run(
-                            f"maturin sdist --out {_dist_from(project_dir)}", cwd=project_dir
+                            f"uv run --no-sync maturin sdist --out {_dist_from(project_dir)}",
+                            cwd=project_dir,
                         ),
                         help=f"Build the sdist into {DIST}/",
                     )
