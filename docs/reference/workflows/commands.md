@@ -23,6 +23,7 @@ To run `bake` by name, [activate mise](https://mise.jdx.dev/getting-started.html
 mise does not supply:
 
 - git, to clone the repo.
+- A C compiler, before `mise install`: cargo-built tools such as `cargo-sort` fail without one.
 - Docker, for the Docker tests in `bake test`. To run without it, see [Running without Docker](../testing/overview.md#running-without-docker).
 - `libatomic1` on a minimal Linux such as a bare Debian image: the node that mise installs needs it. Install it with the system's package manager.
 
