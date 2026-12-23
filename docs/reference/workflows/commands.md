@@ -12,11 +12,11 @@ bake setup-dev  # installs the Rust toolchain, the dependencies and the pre-comm
 
 To run `bake` by name, [activate mise](https://mise.jdx.dev/getting-started.html) or put its shims on `PATH`. Without either, run `mise exec -- bake <command>`.
 
-| Command             | Runs                                                             |
-| ------------------- | ---------------------------------------------------------------- |
-| `bake setup-dev`    | the tool steps and the project steps                             |
-| `bake setup-dev -f` | the project steps only, for when the tools are already installed |
-| `bake setup-dev -s` | also updates the machine's Homebrew packages (macOS only)        |
+| Command             | Runs                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `bake setup-dev`    | the tool steps and the project steps                                               |
+| `bake setup-dev -f` | the project steps only, for when the tools are already installed                   |
+| `bake setup-dev -s` | also the platform steps: Homebrew installs mise and upgrades packages (macOS only) |
 
 `bake setup-dev --plan` lists the steps. Its project steps include `clean`, which removes gitignored files other than the default excludes.
 
@@ -40,6 +40,6 @@ bake test       # Full test suite: Docker Git + Docker tests enabled (full cover
 ```bash
 bake lint       # Formatting and the fast checks, without clippy
 bake lint --all-tiers  # Adds clippy and the online and docs link checks
-bake update     # Update Rust toolchain and dependencies
+bake update     # Update tools (Homebrew's on macOS), Rust, dependencies and managed files
 bake codegen    # Regenerate python/src/zerv/_generated.py and nodejs/src/generated.ts (CI runs --check)
 ```
