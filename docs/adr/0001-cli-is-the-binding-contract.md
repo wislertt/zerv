@@ -1,6 +1,6 @@
 # The CLI is the binding contract for Python and JS
 
-The Python (`zerv-version` on PyPI) and JS (`zerv-version` on npm) packages are subprocess wrappers around the bundled `zerv` binary, not native bindings (PyO3, napi-rs). One binary per target already ships through every channel, so wrappers add no new build toolchain, the CLI and wrappers cannot behave differently, and the CLI's argument definition is the single source the wrapper types are generated from. Errors cross the boundary as one JSON line on stderr when `ZERV_ERROR_FORMAT=json` is set, carrying the `ZervError` variant name as a stable `kind`.
+The Python (`zerv-version` on PyPI) and JS (`zerv-version` on npm) packages are subprocess wrappers around the bundled `zerv` binary, not native bindings (PyO3, napi-rs). One binary per target already ships through every channel, so wrappers add no new build toolchain, the CLI and wrappers cannot behave differently, and the CLI's argument definition is the single source the wrapper types are generated from. Errors cross the boundary as one JSON line on stderr when `ZERV_ERROR_FORMAT=json` is set, carrying the `ZervError` variant name as a `kind`.
 
 ## Considered Options
 
