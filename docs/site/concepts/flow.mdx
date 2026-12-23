@@ -21,15 +21,19 @@ control; flow layers opinionated, branch-driven logic on top of it.
 
 ## Version format
 
-**Full example**: `1.0.1-alpha.12345.post.3.dev.1729924622+feature.auth.1.f4a8b9c`
+**Full example**: `1.0.1-alpha.12345.post.3.dev.1729924622+feature.auth.3.gf4a8b9c`
 
 **Structure**: `<BASE>-<PRE_RELEASE>.<POST>[.<DEV>][+BUILD_CONTEXT]`
 
 - **`1.0.1`** - Base version (semantic meaning from tags)
 - **`alpha.12345`** - Pre-release type and branch identification
-- **`post.3`** - Commits since reference point
+- **`post.3`** - Post number (see [Post-release resolution](#post-release-resolution))
 - **`[.dev.timestamp]`** - Optional dev timestamp for uncommitted changes
-- **`[+BUILD_CONTEXT]`** - Optional build context for traceability
+- **`[+BUILD_CONTEXT]`** - Optional build context for traceability: `<branch>.<distance>.g<hash>`,
+  the branch name with separators as dots (`user-auth` prints as `user.auth`), the commits
+  since the tag, and `g` plus the short commit hash
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_build_context */}
 
 **Key point**: The core version `<BASE>-<PRE_RELEASE>.<POST>[.<DEV>]` contains all semantic
 meaning needed to understand Git state. The build context `[+BUILD_CONTEXT]` is optional and
@@ -39,9 +43,9 @@ provides additional verbose information for easier interpretation and traceabili
 
 - **Tagged release**: `1.0.1`
 - **Tagged pre-release**: `2.0.1-rc.1.post.2`
-- **Branch from tagged release**: `1.0.1-alpha.54321.post.1+feature.login.1.f4a8b9c`
-- **Branch from tagged pre-release**: `2.0.1-alpha.98765.post.3+fix.auth.bug.1.c9d8e7f`
-- **Uncommitted changes**: `2.0.1-alpha.98765.post.4.dev.1729924622+fix.auth.bug.1.c9d8e7f`
+- **Branch from tagged release**: `1.0.1-alpha.54321.post.1+feature.login.1.gf4a8b9c`
+- **Branch from tagged pre-release**: `2.0.1-alpha.98765.post.3+fix.auth.bug.1.gc9d8e7f`
+- **Uncommitted changes**: `2.0.1-alpha.98765.post.4.dev.1729924622+fix.auth.bug.1.gc9d8e7f`
 
 ## Pre-release resolution
 
@@ -109,7 +113,7 @@ build context is omitted from version strings; dirty state (`.dev.timestamp`) is
 relevant.
 
 A commit shown as `1.0.1-alpha.12345.post.3.dev.1729924622` here reads
-`1.0.1-alpha.12345.post.3.dev.1729924622+feature.user-auth.3.a1b2c3d` with build context
+`1.0.1-alpha.12345.post.3.dev.1729924622+feature.user.auth.3.ga1b2c3d` with build context
 enabled.
 
 ### Trunk-based development
