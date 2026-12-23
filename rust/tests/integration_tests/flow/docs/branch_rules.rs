@@ -121,56 +121,39 @@ fn test_beta_wildcard_default_branch_rules() {
 
 #[test]
 fn test_branch_rules_custom_rules() {
-    // Custom branch rules configuration
+    // --branch-rules replaces the list: the defaults plus `staging`, placed before `*`
     let custom_rules = r#"[
+        (pattern: "develop", pre_release_label: beta, pre_release_num: 1, post_mode: commit),
+        (pattern: "beta/*", pre_release_label: beta, post_mode: commit),
+        (pattern: "release/*", pre_release_label: rc, post_mode: tag),
         (pattern: "staging", pre_release_label: rc, pre_release_num: 1, post_mode: commit),
-        (pattern: "qa/*", pre_release_label: beta, post_mode: tag)
+        (pattern: "*", pre_release_label: alpha, post_mode: commit)
     ]"#;
-
-    // Test case 5 - staging branch with custom rules
-    let mut staging_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("staging")
-        .checkout("staging")
-        .commit();
-
-    staging_scenario = staging_scenario.assert_command(
-        &format!("flow --source stdin --branch-rules '{}'", custom_rules),
-        "1.0.1-rc.1.post.1+staging.1.g{hex:7}",
-    );
-
-    // Test case 6 - qa/123 branch with custom rules
-    let mut qa_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("qa/123")
-        .checkout("qa/123")
-        .commit();
-
-    qa_scenario = qa_scenario.assert_command(
-        &format!("flow --source stdin --branch-rules '{}'", custom_rules),
-        "1.0.1-beta.123.post.1+qa.123.1.g{hex:7}",
-    );
-
-    // Test case 7 - feature branch falls back to default alpha behavior with custom rules
-    let mut feature_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/new-feature")
-        .checkout("feature/new-feature")
-        .commit();
-
     let feature_hash = expect_branch_hash("feature/new-feature", 5, "20460");
-    feature_scenario = feature_scenario.assert_command(
-        &format!("flow --source stdin --branch-rules '{}'", custom_rules),
-        &format!(
-            "1.0.1-alpha.{}.post.1+feature.new.feature.1.g{{hex:7}}",
-            feature_hash
-        ),
-    );
 
-    _ = staging_scenario;
-    _ = qa_scenario;
-    _ = feature_scenario;
+    for (branch, expected) in [
+        (
+            "staging",
+            "1.0.1-rc.1.post.1+staging.1.g{hex:7}".to_string(),
+        ),
+        (
+            "develop",
+            "1.0.1-beta.1.post.1+develop.1.g{hex:7}".to_string(),
+        ),
+        (
+            "feature/new-feature",
+            format!("1.0.1-alpha.{feature_hash}.post.1+feature.new.feature.1.g{{hex:7}}"),
+        ),
+    ] {
+        TestScenario::new()
+            .expect("Failed to create test scenario")
+            .create_tag("v1.0.0")
+            .create_branch(branch)
+            .checkout(branch)
+            .commit()
+            .assert_command(
+                &format!("flow --source stdin --branch-rules '{}'", custom_rules),
+                &expected,
+            );
+    }
 }

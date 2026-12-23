@@ -110,3 +110,29 @@ output_template = "EXPL{{ major }}""#,
         "the offending key must be named in the error. Got: {stderr}"
     );
 }
+
+#[test]
+fn test_config_file_branch_rules_documentation_example() {
+    let rules = r#"[flow]
+branch_rules = '''[
+    (pattern: "staging", pre_release_label: rc, pre_release_num: 1, post_mode: commit),
+    (pattern: "*", pre_release_label: alpha, post_mode: commit)
+]'''
+"#;
+    let overridden = format!("{rules}pre_release_label = \"beta\"\n");
+
+    for (toml, expected) in [
+        (rules.to_string(), "1.2.4-rc.1.post.1"),
+        (overridden, "1.2.4-beta.1.post.1"),
+    ] {
+        let dir = repo_with_config(&toml);
+        let out = TestCommand::new()
+            .current_dir(dir.path())
+            .stdin(stdin_version_on_branch(1, 2, 3, "staging"))
+            .args_from_str(
+                "flow --source stdin --distance 1 --schema standard-base-prerelease-post",
+            )
+            .assert_success();
+        assert_eq!(out.stdout().trim(), expected);
+    }
+}
