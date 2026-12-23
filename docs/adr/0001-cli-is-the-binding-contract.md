@@ -10,4 +10,4 @@ The Python (`zerv-version` on PyPI) and JS (`zerv-version` on npm) packages are 
 ## Consequences
 
 - Rust users get an in-process API (`zerv::version` and the others). Python and JS do not, by design.
-- `kind` strings and the names of generated options are public contracts. Renaming a `ZervError` variant or a flag is a breaking change for the wrappers.
+- `kind` strings and the names of generated options are public contracts: renaming a `ZervError` variant or a flag breaks the wrappers, so the release notes name it.
