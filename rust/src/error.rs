@@ -4,8 +4,8 @@ use crate::version::zerv::schema::ZervSchemaPart;
 
 /// Main error type for the zerv library
 ///
-/// The variant name is the error's `kind` (see [`ZervError::kind`]), a stable
-/// public contract for the wrappers: renaming a variant is a breaking change.
+/// The variant name is the error's `kind` (see [`ZervError::kind`]), a public
+/// contract: renaming a variant breaks the wrappers, so the release notes name it.
 #[derive(Debug, strum::EnumDiscriminants)]
 #[strum_discriminants(name(ZervErrorKind), derive(strum::EnumIter, strum::IntoStaticStr))]
 #[non_exhaustive]
