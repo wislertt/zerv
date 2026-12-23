@@ -62,7 +62,7 @@ class ZervTestMixin(RustSpace, PythonSpace, NpmMixin):
         return steps.add(
             {
                 "maturin-develop": TestStep(
-                    lambda: self._python_run("maturin develop"),
+                    lambda: self._python_run("uv run --no-sync maturin develop"),
                     at="prepare",
                     help="Build the zerv binary into the venv for the Python package tests",
                 ),

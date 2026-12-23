@@ -1,0 +1,7 @@
+- **Automated checks**: bakefile 0.0.136 sets `records_events=False` on the `local-npm` job, so `_read_only` in `scripts/mixins/ci.py` stopped every managed file command with `expected one permissions key and one GH_TOKEN env to drop, found 1 and 0`. The workaround is gone and `deploy-local-npm` keeps `contents: read`.
+- **Automated checks**: in bakefile 0.0.136 the npm waits of one `deploy` share one 600 s budget that counts the lookups, so the `deploy_npm_timeout` override of 30 in `scripts/mixins/ci.py` is gone and `deploy-npm.yml` takes bakelib's 25 minutes.
+- **Automated checks**: `bake test` works with no active `.venv`: the `maturin-develop` step in `scripts/mixins/testing.py` runs `uv run --no-sync maturin develop`.
+- **Automated checks**: `_wheel_build_command` in `scripts/mixins/wheel.py` still calls a bare `maturin` when `bake build` gets no Linux target, and the `sdist` step always does.
+- **Repeated work**: `mise lock --bump` keeps `pipx:bakefile` at the old version inside the release-age cutoff. `MISE_MINIMUM_RELEASE_AGE=0 mise lock --bump npm:oxfmt pipx:bakefile` moved it to 0.0.136 with its uv dependency graph.
+- **Navigation**: Renovate PRs 361, 364, 365 and 366 were still open against `main` although `main` already held their versions since the merge of 363.
+- **Read**: `AGENTS.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `docs/agents/debrief.md`
