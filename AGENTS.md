@@ -16,14 +16,13 @@ Zerv is a dynamic versioning CLI in Rust that generates a version for any commit
 - Read `docs/agents/steering.md` before editing a Steering file.
 - Read `docs/reference/architecture/pipeline.md`, `docs/reference/architecture/modules.md` and `docs/reference/architecture/cli.md` before changing the pipeline, the module layout or the CLI.
 - Read `docs/reference/standards/code-style.md`, `docs/reference/standards/error-handling.md`, `docs/reference/standards/logging.md` and `docs/reference/standards/constants.md` before writing or reviewing Rust code.
-- Read `docs/reference/testing/overview.md`, `docs/reference/testing/unit-tests.md` and `docs/reference/testing/integration-tests.md` before writing or changing a test.
-- Read `docs/reference/documentation-maintenance.md` before adding or changing a code example in the docs.
+- Read `docs/reference/testing/overview.md`, `docs/reference/testing/unit-tests.md` and `docs/reference/testing/integration-tests.md` before writing or changing a test, or checking behaviour by hand.
+- Read `docs/reference/documentation-maintenance.md` before adding or changing a code example in `README.md` or the docs.
 
 ## Rules
 
 - During work, run only the related test: `cargo +nightly test --lib <name>` or `cargo +nightly test --test integration -- <filter>`.
 - Run `bake -c lint test` once per milestone, captured as `bake -c lint test > /tmp/zerv_bake.log 2>&1; echo "EXIT=$?"`, and grep that log instead of running it again.
-- Back every code example in `README.md` and the docs with a test whose output it matches exactly, marked `<!-- Corresponding test: <path>:<test_fn> -->`; tests for `.mdx` examples go in `rust/tests/integration_tests/docs/`.
 - Use GitHub Issues on `wislertt/zerv` only when the maintainer asks for one.
 
 ## Agent skills
