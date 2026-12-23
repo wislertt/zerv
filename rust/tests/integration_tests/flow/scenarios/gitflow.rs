@@ -174,6 +174,7 @@ fn test_gitflow_development_flow() {
     let scenario = scenario
         .checkout("develop")
         .merge_branch("main")
+        .expect_version("1.1.0", "1.1.0")
         .commit()
         .expect_version(
             "1.1.1-beta.1.post.1+develop.1.g{hex:7}",
