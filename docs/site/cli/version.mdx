@@ -48,12 +48,12 @@ zerv version --schema-ron '(
 # → 1.0.0-alpha.1.post.5.dev.123+branch.name.1.g4e9af24
 
 zerv version --schema-ron '(
-    core: [var(ts("YYYY")), var(ts("MM")), var(ts("DD"))],
+    core: [var(ts("YYYY")), var(ts("MM")), var(ts("DD")), var(Patch)],
     extra_core: [var(PreRelease), var(Post), var(Dev)],
     build: [var(BumpedBranch), var(Distance), var(BumpedCommitHashShort)]
 )'
 # equivalent to calver-base-prerelease-post-dev-context
-# → 2025.12.4-0.alpha.1.post.5.dev.123+branch.name.1.g{hex:7}
+# → 2025.12.4-0.alpha.1.post.5.dev.123+branch.name.1.g4e9af24
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/version/docs/schema_variants.rs:test_zerv_version_schema_variants_documentation_examples */}
@@ -63,11 +63,12 @@ zerv version --schema-ron '(
 Override any VCS-detected value:
 
 ```bash
+# on branch-name, one commit after v1.0.0-alpha.1.post.5.dev.123, with an uncommitted file
 zerv version --tag-version "v2.1.0-beta.1"
 # → 2.1.0-beta.1+branch.name.1.g4e9af24
 
 zerv version --distance 42
-# → 1.0.0-alpha.1.post.5.dev.123+branch.name.42.g8f4e3a2
+# → 1.0.0-alpha.1.post.5.dev.123+branch.name.42.g4e9af24
 
 zerv version --dirty
 # → 1.0.0-alpha.1.post.5.dev.123+branch.name.1.g4e9af24
@@ -132,15 +133,15 @@ Fine-grained control over individual version components while preserving everyth
 ```bash
 # Version component overrides (major, minor, patch)
 zerv version --major 2 --minor 5
-# → 2.5.0+branch.name.1.g{hex:7}
+# → 2.5.0+branch.name.1.g4e9af24
 
 # Pre-release component overrides (label and number)
 zerv version --schema standard-base-prerelease-post-context --pre-release-label rc --pre-release-num 3
-# → 1.0.0-rc.3+branch.name.1.g{hex:7}
+# → 1.0.0-rc.3+branch.name.1.g4e9af24
 
 # Additional component overrides (epoch, post, dev)
 zerv version --schema standard-base-prerelease-post-dev-context --epoch 1 --post 7 --dev 456
-# → 1.0.0-epoch.1.post.7.dev.456+branch.name.1.g{hex:7}
+# → 1.0.0-epoch.1.post.7.dev.456+branch.name.1.g4e9af24
 
 # Custom variables in schema-ron (requires schema-ron)
 zerv version --schema-ron '(

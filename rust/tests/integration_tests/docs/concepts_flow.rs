@@ -1,3 +1,4 @@
+use zerv::cli::flow::test_utils::expect_branch_hash;
 use zerv::test_utils::{
     GitRepoFixture,
     assert_version_expectation,
@@ -139,8 +140,23 @@ fn test_concepts_flow_build_context() {
     .commit("first")
     .commit("second")
     .commit("third");
+    let hash = expect_branch_hash("feature/user-auth", 5, "63187");
     assert_version_expectation(
-        r"1.0.1-alpha.{regex:\d+}.post.3+feature.user.auth.3.g{hex:7}",
+        &format!("1.0.1-alpha.{hash}.post.3+feature.user.auth.3.g{{hex:7}}"),
+        &flow(&repo),
+    );
+
+    let repo = on_new_branch(
+        GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture"),
+        "feature/auth",
+    )
+    .commit("first")
+    .commit("second")
+    .commit("third");
+    repo.make_dirty().unwrap_or_else(|e| panic!("{e}"));
+    let hash = expect_branch_hash("feature/auth", 5, "92409");
+    assert_version_expectation(
+        &format!("1.0.1-alpha.{hash}.post.3.dev.{{timestamp:now}}+feature.auth.3.g{{hex:7}}"),
         &flow(&repo),
     );
 }

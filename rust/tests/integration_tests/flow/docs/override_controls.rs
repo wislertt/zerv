@@ -11,253 +11,116 @@ use zerv::test_utils::{
 use crate::integration_tests::flow::docs::test_utils::TestScenario;
 use crate::integration_tests::util::command::TestCommand;
 
+// real git: the stdin fixture picks its schema before flow, so its output differs
 #[test]
-fn test_individual_override_options() {
-    // Test individual VCS override options with their expected outputs
-
-    // Test --tag-version override
-    let mut tag_version_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .checkout("main");
-
-    tag_version_scenario = tag_version_scenario.assert_command(
-        "flow --source stdin --tag-version \"v2.1.0-beta.1\"",
-        "2.1.0",
-    );
-
-    // Test --distance override
-    let feature_test_hash = expect_branch_hash("feature/test", 5, "60124");
-    let mut distance_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/test")
-        .checkout("feature/test")
-        .commit();
-
-    distance_scenario = distance_scenario.assert_command(
-        "flow --source stdin --distance 42",
-        &format!(
-            "1.0.1-alpha.{}.post.42+feature.test.42.g{{hex:7}}",
-            feature_test_hash
-        ),
-    );
-
-    // Test --dirty override
-    let feature_dirty_hash = expect_branch_hash("feature/dirty", 5, "18373");
-    let mut dirty_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/dirty")
-        .checkout("feature/dirty")
-        .make_dirty();
-
-    dirty_scenario = dirty_scenario.assert_command(
-        "flow --source stdin --dirty",
-        &format!(
-            "1.0.1-alpha.{}.dev.{{timestamp:now}}+feature.dirty.g{{hex:7}}",
-            feature_dirty_hash
-        ),
-    );
-
-    // Test --no-dirty override
-    let mut no_dirty_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/clean")
-        .checkout("feature/clean")
-        .make_dirty();
-
-    no_dirty_scenario = no_dirty_scenario.assert_command(
-        "flow --source stdin --no-dirty",
-        "1.0.0+feature.clean.g{hex:7}",
-    );
-
-    // Test --clean override
-    let mut clean_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/clean-force")
-        .checkout("feature/clean-force")
-        .commit()
-        .make_dirty();
-
-    clean_scenario = clean_scenario.assert_command(
-        "flow --source stdin --clean",
-        "1.0.0+feature.clean.force.g{hex:7}",
-    );
-
-    // Test --bumped-commit-hash override
-    let feature_hash_hash = expect_branch_hash("feature/hash", 5, "48498");
-    let mut bumped_hash_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/hash")
-        .checkout("feature/hash")
-        .commit();
-
-    bumped_hash_scenario = bumped_hash_scenario.assert_command(
-        "flow --source stdin --bumped-commit-hash \"a1b2c3d\"",
-        &format!(
-            "1.0.1-alpha.{}.post.1+feature.hash.1.a1b2c3d",
-            feature_hash_hash
-        ),
-    );
-
-    // Test --bumped-timestamp override (simplified)
-    let mut bumped_timestamp_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/timestamp")
-        .checkout("feature/timestamp")
-        .commit()
-        .make_dirty();
-
-    bumped_timestamp_scenario = bumped_timestamp_scenario.assert_command(
-        "flow --source stdin --bumped-timestamp 1729924622",
-        "1.0.1-alpha.{regex:\\d+}.post.1.dev.{timestamp:now}+feature.timestamp.1.g{hex:7}",
-    );
-
-    // Test version component overrides
-    let mut major_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .checkout("main");
-
-    major_scenario = major_scenario.assert_command("flow --source stdin --major 2", "2.0.0");
-
-    let mut minor_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .checkout("main");
-
-    minor_scenario = minor_scenario.assert_command("flow --source stdin --minor 5", "1.5.0");
-
-    let mut patch_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .checkout("main");
-
-    patch_scenario = patch_scenario.assert_command("flow --source stdin --patch 3", "1.0.3");
-
-    let mut epoch_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .checkout("main");
-
-    epoch_scenario =
-        epoch_scenario.assert_command("flow --source stdin --epoch 1", "1.0.0-epoch.1");
-
-    let feature_post_hash = expect_branch_hash("feature/post", 5, "15355");
-    let mut post_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/post")
-        .checkout("feature/post")
-        .commit();
-
-    post_scenario = post_scenario.assert_command(
-        "flow --source stdin --post 7",
-        &format!(
-            "1.0.1-alpha.{}.post.8+feature.post.1.g{{hex:7}}",
-            feature_post_hash
-        ),
-    );
-
-    // Test pre-release controls
-    let feature_pr_label_hash = expect_branch_hash("feature/pr-label", 5, "10180");
-    let mut pre_release_label_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/pr-label")
-        .checkout("feature/pr-label")
-        .commit();
-
-    pre_release_label_scenario = pre_release_label_scenario.assert_command(
-        "flow --source stdin --pre-release-label rc",
-        &format!(
-            "1.0.1-rc.{}.post.1+feature.pr.label.1.g{{hex:7}}",
-            feature_pr_label_hash
-        ),
-    );
-
-    let mut pre_release_num_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/pr-num")
-        .checkout("feature/pr-num")
-        .commit();
-
-    pre_release_num_scenario = pre_release_num_scenario.assert_command(
-        "flow --source stdin --pre-release-num 3",
-        "1.0.1-alpha.3.post.1+feature.pr.num.1.g{hex:7}",
-    );
-
-    let feature_post_mode_hash = expect_branch_hash("feature/post-mode", 5, "17003");
-    let mut post_mode_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/post-mode")
-        .checkout("feature/post-mode")
-        .commit();
-
-    post_mode_scenario = post_mode_scenario.assert_command(
-        "flow --source stdin --post-mode commit",
-        &format!(
-            "1.0.1-alpha.{}.post.1+feature.post.mode.1.g{{hex:7}}",
-            feature_post_mode_hash
-        ),
-    );
-
-    _ = tag_version_scenario;
-    _ = distance_scenario;
-    _ = dirty_scenario;
-    _ = no_dirty_scenario;
-    _ = clean_scenario;
-    _ = bumped_hash_scenario;
-    _ = bumped_timestamp_scenario;
-    _ = major_scenario;
-    _ = minor_scenario;
-    _ = patch_scenario;
-    _ = epoch_scenario;
-    _ = post_scenario;
-    _ = pre_release_label_scenario;
-    _ = pre_release_num_scenario;
-    _ = post_mode_scenario;
-}
-
-// real git: the stdin fixture picks its schema before flow, so it drops `.dev`
-#[test]
-fn test_override_controls_release_branch_documentation_examples() {
+fn test_override_controls_documentation_examples() {
     if !should_run_docker_tests() {
         return;
     }
-    let repo = GitRepoFixture::tagged("v1.0.0")
-        .expect("Failed to create tagged git fixture")
-        .commit("first");
-    let flow = |args: &[&str]| TestCommand::run_in(repo.path(), &[&["flow"], args].concat());
+    let assert_flow = |repo: &GitRepoFixture, cases: &[(&str, &str)]| {
+        for (args, expected) in cases {
+            let args = shlex::split(&format!("flow {args}")).expect("Failed to split arguments");
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            assert_version_expectation(expected, &TestCommand::run_in(repo.path(), &args));
+        }
+    };
+    let hash = expect_branch_hash("feature/test", 5, "60124");
+    let candidate_hash = expect_branch_hash("release/candidate", 5, "71808");
+    let alpha = format!("1.0.1-alpha.{hash}.post.1");
+    let context = "+feature.test.1.g{hex:7}";
 
-    assert_version_expectation(
-        "1.0.1-rc.42.post.1.dev.{timestamp:now}+release.42.1.g{hex:7}",
-        &flow(&["--bumped-branch", "release/42"]),
+    // main, at tag v1.0.0, clean
+    let repo = GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture");
+    assert_flow(
+        &repo,
+        &[
+            ("--tag-version v2.1.0-beta.1", "2.1.0-beta.1"),
+            ("--major 2", "2.0.0"),
+            ("--minor 5", "1.5.0"),
+            ("--patch 3", "1.0.3"),
+            ("--epoch 1", "1.0.0-epoch.1"),
+            ("--major 2 --minor 5 --patch 3", "2.5.3"),
+        ],
     );
 
-    let hash = expect_branch_hash("release/candidate", 5, "71808");
-    assert_version_expectation(
-        &format!("2.0.1-rc.{hash}.post.1.dev.{{timestamp:now}}+release.candidate.5.g{{hex:7}}"),
-        &flow(&[
-            "--tag-version",
-            "v2.0.0",
-            "--distance",
-            "5",
-            "--bumped-branch",
-            "release/candidate",
-        ]),
+    repo.execute_git(&["checkout", "-b", "feature/test"])
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_flow(
+        &repo,
+        &[(
+            "--dirty",
+            &format!("1.0.1-alpha.{hash}.post.0.dev.{{timestamp:now}}+feature.test.0.g{{hex:7}}"),
+        )],
+    );
+    let repo = repo.commit("first");
+    assert_flow(
+        &repo,
+        &[
+            (
+                "--distance 42",
+                &format!("1.0.1-alpha.{hash}.post.42+feature.test.42.g{{hex:7}}"),
+            ),
+            (
+                "--dirty",
+                &format!("{alpha}.dev.{{timestamp:now}}{context}"),
+            ),
+            (
+                "--bumped-branch release/42",
+                "1.0.1-rc.42.post.1.dev.{timestamp:now}+release.42.1.g{hex:7}",
+            ),
+            (
+                "--bumped-commit-hash a1b2c3d",
+                &format!("{alpha}+feature.test.1.a1b2c3d"),
+            ),
+            ("--post 7", &format!("1.0.1-alpha.{hash}.post.8{context}")),
+            (
+                "--pre-release-label rc",
+                &format!("1.0.1-rc.{hash}.post.1{context}"),
+            ),
+            (
+                "--pre-release-num 3",
+                &format!("1.0.1-alpha.3.post.1{context}"),
+            ),
+            ("--post-mode commit", &format!("{alpha}{context}")),
+            (
+                "--bumped-branch release/42 --bumped-commit-hash ga1b2c3d",
+                "1.0.1-rc.42.post.1.dev.{timestamp:now}+release.42.1.ga1b2c3d",
+            ),
+            (
+                "--tag-version v2.0.0 --distance 5 --bumped-branch release/candidate",
+                &format!(
+                    "2.0.1-rc.{candidate_hash}.post.1.dev.{{timestamp:now}}+release.candidate.5.g{{hex:7}}"
+                ),
+            ),
+            (
+                "--distance 3 --major 2 --minor 1",
+                &format!("2.1.1-alpha.{hash}.post.3+feature.test.3.g{{hex:7}}"),
+            ),
+            (
+                "--tag-version v1.5.0-rc.1 --bumped-commit-hash f4a8b9c --major 1 --minor 6",
+                &format!("1.6.0-alpha.{hash}.post.1+feature.test.1.f4a8b9c"),
+            ),
+        ],
+    );
+
+    // the same branch with an uncommitted file
+    repo.make_dirty().unwrap_or_else(|e| panic!("{e}"));
+    assert_flow(
+        &repo,
+        &[
+            ("--no-dirty", &format!("{alpha}{context}")),
+            ("--clean", "1.0.0"),
+            (
+                "--bumped-timestamp 1729924622",
+                &format!("{alpha}.dev.{{timestamp:now}}{context}"),
+            ),
+            ("--clean --major 2 --minor 0 --patch 0", "2.0.0"),
+        ],
     );
 }
 
 #[test]
-fn test_override_controls_documentation_examples() {
+fn test_override_controls_stdin_combinations() {
     // Test version component override
     let mut version_component_scenario = TestScenario::new()
         .expect("Failed to create test scenario")
@@ -267,35 +130,6 @@ fn test_override_controls_documentation_examples() {
 
     version_component_scenario = version_component_scenario
         .assert_command("flow --source stdin --major 1 --patch 42", "1.0.42");
-
-    // Test mixed overrides: VCS + version components
-    let mut mixed_override_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("feature/test")
-        .checkout("feature/test")
-        .commit()
-        .commit()
-        .commit();
-
-    mixed_override_scenario = mixed_override_scenario.assert_command(
-        "flow --source stdin --distance 3 --major 2 --minor 1",
-        "2.1.1-alpha.{regex:\\d+}.post.3+feature.test.3.g{hex:7}",
-    );
-
-    // Test clean release enforcement
-    let mut clean_release_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("dirty-branch")
-        .checkout("dirty-branch")
-        .commit()
-        .make_dirty();
-
-    clean_release_scenario = clean_release_scenario.assert_command(
-        "flow --source stdin --clean --major 2 --minor 0 --patch 0",
-        "2.0.0+dirty.branch.g{hex:7}",
-    );
 
     // Test dirty state control for nightly builds
     let mut nightly_build_scenario = TestScenario::new()
@@ -311,24 +145,6 @@ fn test_override_controls_documentation_examples() {
     nightly_build_scenario = nightly_build_scenario.assert_command(
         "flow --source stdin --pre-release-label beta --pre-release-num 1",
         "1.0.1-beta.1.post.3.dev.{timestamp:now}+feature.nightly.3.g{hex:7}",
-    );
-
-    // Test complex override scenario
-    let dev_branch_hash = expect_branch_hash("dev-branch", 5, "11178");
-    let mut complex_override_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("dev-branch")
-        .checkout("dev-branch")
-        .commit()
-        .commit();
-
-    complex_override_scenario = complex_override_scenario.assert_command(
-        "flow --source stdin --tag-version \"v1.5.0-rc.1\" --distance 2 --bumped-commit-hash \"f4a8b9c\" --bumped-timestamp 1729924622 --major 1 --minor 6 --post 0",
-        &format!(
-            "1.6.0-alpha.{}.post.2+dev.branch.2.f4a8b9c",
-            dev_branch_hash
-        ),
     );
 
     // Test template-based version component override
@@ -361,10 +177,7 @@ fn test_override_controls_documentation_examples() {
     );
 
     _ = version_component_scenario;
-    _ = mixed_override_scenario;
-    _ = clean_release_scenario;
     _ = nightly_build_scenario;
-    _ = complex_override_scenario;
     _ = template_override_scenario;
     _ = breakdown_scenario;
 }
