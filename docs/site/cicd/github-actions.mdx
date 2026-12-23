@@ -10,12 +10,13 @@ configure as job outputs.
 
 ## Basic usage
 
-Call it from any workflow in your repository:
+Call it from any workflow in your repository (for a complete file with triggers, see
+[Coexisting with semantic-release](/cicd/semantic-release#one-workflow-for-both)):
 
 ```yaml
 jobs:
     versioning:
-        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v0.8.22
+        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v1.0.2
         with:
             schema: standard
 
@@ -56,8 +57,8 @@ Keys must be unique across the three output inputs: the workflow fails on duplic
 Under the hood the workflow pins the version to the event metadata (pull request head SHA
 and branch name via `--bumped-branch` / `--bumped-commit-hash`) rather than whatever the
 runner checked out, so PR builds are versioned even before merge. It uses
-`actions/checkout` with `fetch-depth: 0` and installs zerv via `uv tool install zerv-version`
-followed by `uv tool upgrade --all`, so a cached install still picks up the latest release.
+`actions/checkout` with `fetch-depth: 0` and installs the newest zerv release that is at
+least 3 days old (`uv tool install --exclude-newer "3 days" zerv-version`).
 
 ## Three ways to shape an output
 
@@ -120,7 +121,7 @@ locally.
 Reference the workflow by a release tag rather than `main` so CI updates are deliberate:
 
 ```yaml
-uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v0.8.22
+uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v1.0.2
 ```
 
 zerv's own repository runs this workflow in its CD pipeline; see

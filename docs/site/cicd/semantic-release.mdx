@@ -26,76 +26,78 @@ semantic-release's decisions. It only reads the tag semantic-release left behind
 The reasoning behind this split: [semantic-release stays on main; zerv prereleases every
 other branch](https://wisl.dev/blog/semantic-release-zerv/).
 
-## On main: semantic-release, then zerv
+## One workflow for both
 
-zerv's own CD pipeline does exactly this.
-[`cd.yml`](https://github.com/wislertt/zerv/blob/main/.github/workflows/cd.yml) calls both
-shared workflows:
+Add these two files to your repository. Pull requests get a zerv version; pushes to `main`
+run semantic-release first, then zerv.
+
+`.github/workflows/ci.yml`:
 
 ```yaml
+name: ci
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
 jobs:
     semantic-release:
-        uses: ./.github/workflows/shared-semantic-release.yml
+        if: github.event_name == 'push'
+        permissions:
+            contents: write
+            issues: write
+            pull-requests: write
+        uses: wislertt/zerv/.github/workflows/shared-semantic-release.yml@v1.0.2
 
     zerv-versioning:
         needs: semantic-release
-        if: needs.semantic-release.outputs.is_valid_semantic_release == 'true'
-        uses: ./.github/workflows/shared-zerv-versioning.yml
-```
-
-(Trimmed. The real `semantic-release` job also pins workflow-dispatch guard inputs.)
-
-- The **semantic-release** job publishes and tags releases (`new_release_version`,
-  `new_release_published` outputs). The job succeeds on every push to main, even when
-  nothing is released: on a non-release commit with no tag on HEAD, `new_release_version`
-  is empty and `new_release_published` is `false`. The **zerv-versioning** job runs on
-  every valid semantic-release run, via the `if:` gate shown above.
-- The **zerv-versioning** job ([GitHub Actions](/cicd/github-actions)) versions the current
-  build for artifact naming, including on commits semantic-release skips because no new
-  release was published.
-
-For builds that must match a semantic-release output exactly, pin the tag version from its
-output instead of letting zerv detect it. When no release was published and HEAD carries no
-tag, the output is empty and zerv falls back to its own tag-based versioning:
-
-```yaml
-uses: ./.github/workflows/shared-zerv-versioning.yml
-with:
-    overridden_tag_version: ${{ needs.semantic-release.outputs.new_release_version }}
-```
-
-## On pull requests: zerv alone
-
-PRs never reach semantic-release, so the PR pipeline runs zerv by itself: it versions the
-PR head, optionally tags a pre-release, and feeds semver, PEP440, and docker tags to the
-deploy jobs. [zerv-flow](https://github.com/wislertt/example-zerv-flow) is a working demonstration
-repo (trimmed from its [`ci.yml`](https://github.com/wislertt/example-zerv-flow/blob/main/.github/workflows/ci.yml),
-which pins workflows by commit SHA):
-
-```yaml
-# on: pull_request
-jobs:
-    zerv-versioning:
-        needs: check-pre-release
-        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v0.8.19
+        if: ${{ !failure() && !cancelled() }}
+        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v1.0.2
         with:
-            schema: ${{ (needs.check-pre-release.outputs.is_valid == 'true' && 'standard-base-prerelease-post') || '' }}
+            overridden_tag_version: ${{ needs.semantic-release.outputs.new_release_version }}
 
-    tag-pre-release:
-        needs: [zerv-versioning, check-pre-release]
-        if: needs.check-pre-release.outputs.is_valid == 'true'
-        uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@v0.8.19
-        with:
-            tags: '["${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}"]'
-
-    deploy-all-env:
+    build:
         needs: zerv-versioning
-        uses: ./.github/workflows/deploy-all-env.yml
-        with:
-            semver: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-            pep440: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
-            docker_tag: ${{ fromJson(needs.zerv-versioning.outputs.versions).docker_tag }}
+        if: ${{ !failure() && !cancelled() }}
+        runs-on: ubuntu-latest
+        steps:
+            - name: use-version
+              env:
+                  VERSIONS: ${{ needs.zerv-versioning.outputs.versions }}
+              run: echo "Building $(echo "$VERSIONS" | jq -r '.semver')"
 ```
+
+`.releaserc.json`:
+
+```json
+{
+    "branches": ["main"],
+    "plugins": [
+        "@semantic-release/commit-analyzer",
+        "@semantic-release/release-notes-generator",
+        "@semantic-release/github"
+    ]
+}
+```
+
+- **semantic-release** tags and publishes a GitHub release when the commits call for one.
+  The plugin list leaves out the default npm plugin, which fails without a `package.json`.
+- **zerv-versioning** ([GitHub Actions](/cicd/github-actions)) versions every build,
+  including pushes that release nothing. `overridden_tag_version` pins it to
+  semantic-release's version; when that is empty, zerv detects the tag itself.
+- The `if:` lines keep `zerv-versioning` and `build` running on pull requests, where GitHub
+  would otherwise skip them along with `semantic-release`.
+
+zerv fails until the repository has a version tag, including on the pull request that adds
+these files. Merge it with a `feat:` or `fix:` commit: semantic-release then creates
+`v1.0.0`, and later runs work.
+
+For pre-release tags on pull requests and multi-environment deploys, see the
+[zerv-flow](https://github.com/wislertt/example-zerv-flow) demo repo.
 
 ## Choosing where each applies
 
