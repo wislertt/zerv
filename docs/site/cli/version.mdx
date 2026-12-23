@@ -48,7 +48,7 @@ zerv version --schema-ron '(
 # → 1.0.0-alpha.1.post.5.dev.123+branch.name.1.g4e9af24
 
 zerv version --schema-ron '(
-    core: [var(ts("YYYY")), var(ts("MM")), var(ts("DD"))],
+    core: [var(ts("YYYY")), var(ts("MM")), var(ts("DD")), var(Patch)],
     extra_core: [var(PreRelease), var(Post), var(Dev)],
     build: [var(BumpedBranch), var(Distance), var(BumpedCommitHashShort)]
 )'

@@ -17,11 +17,12 @@ modes resolve.
 `calver*` presets; see the [schema system](/concepts/schema-system)):
 
 ```bash
+# on branch-name, one commit after v1.0.0, with an uncommitted file
 zerv flow --schema standard-base
 # → 1.0.1
 
 zerv flow --schema standard-base-context
-# → 1.0.1+branch.name.g4e9af24
+# → 1.0.1+branch.name.1.g4e9af24
 
 zerv flow --schema standard-base-prerelease
 # → 1.0.1-alpha.10192
@@ -150,60 +151,59 @@ zerv flow --branch-rules '[
 VCS, version component, and pre-release overrides:
 
 ```bash
-# VCS overrides
+# on main, at tag v1.0.0, clean
 zerv flow --tag-version "v2.1.0-beta.1"           # Override tag version
-# → 2.1.0
+# → 2.1.0-beta.1
 
-zerv flow --distance 42                           # Override distance from tag
-# → 1.0.1-alpha.60124.post.42+feature.test.42.g8f4e3a2
-
-zerv flow --dirty                                 # Force dirty=true
-# → 1.0.1-alpha.18373.dev.1729927845+feature.dirty.ga1b2c3d
-
-zerv flow --no-dirty                              # Force dirty=false
-# → 1.0.0+feature.clean.g4d5e6f7
-
-zerv flow --clean                                 # Force clean state (distance=0, dirty=false)
-# → 1.0.0+feature.clean.force.g8a9b0c1
-
-zerv flow --bumped-branch "release/42"           # Override branch name
-# → 1.0.1-rc.42.post.1.dev.1729924622+release.42.1.g2c3d4e5
-
-zerv flow --bumped-commit-hash "a1b2c3d"         # Override commit hash
-# → 1.0.1-alpha.48498.post.1+feature.hash.1.a1b2c3d
-
-zerv flow --bumped-timestamp 1729924622          # Override timestamp
-# → 1.0.1-alpha.18321.dev.1764598322+feature.timestamp.g7f8e9a0
-
-# Version component overrides
-zerv flow --major 2                              # Override major
+zerv flow --major 2                               # Override major
 # → 2.0.0
 
-zerv flow --minor 5                              # Override minor
+zerv flow --minor 5                               # Override minor
 # → 1.5.0
 
-zerv flow --patch 3                              # Override patch
+zerv flow --patch 3                               # Override patch
 # → 1.0.3
 
-zerv flow --epoch 1                              # Override epoch
+zerv flow --epoch 1                               # Override epoch
 # → 1.0.0-epoch.1
 
-zerv flow --post 7                               # Override post
-# → 1.0.1-alpha.15355.post.8+feature.post.1.g6b7c8d9 (post affects build context)
+# on branch feature/test, one commit after v1.0.0, clean
+zerv flow --distance 42                           # Override distance from tag
+# → 1.0.1-alpha.60124.post.42+feature.test.42.g4e9af24
 
-# Pre-release controls
+zerv flow --dirty                                 # Force dirty=true
+# → 1.0.1-alpha.60124.post.1.dev.1729924622+feature.test.1.g4e9af24
+
+zerv flow --bumped-branch "release/42"            # Override branch name
+# → 1.0.1-rc.42.post.1.dev.1729924622+release.42.1.g4e9af24
+
+zerv flow --bumped-commit-hash "a1b2c3d"          # Override commit hash
+# → 1.0.1-alpha.60124.post.1+feature.test.1.a1b2c3d
+
+zerv flow --post 7                                # Override post (the branch's one commit adds 1)
+# → 1.0.1-alpha.60124.post.8+feature.test.1.g4e9af24
+
 zerv flow --pre-release-label rc                  # Set pre-release type
-# → 1.0.1-rc.10180.post.1+feature.pr.label.1.g3d4e5f6
+# → 1.0.1-rc.60124.post.1+feature.test.1.g4e9af24
 
-zerv flow --pre-release-num 3                    # Set pre-release number
-# → 1.0.1-alpha.3.post.1+feature.pr.num.1.g9a0b1c2
+zerv flow --pre-release-num 3                     # Set pre-release number
+# → 1.0.1-alpha.3.post.1+feature.test.1.g4e9af24
 
-zerv flow --post-mode commit                     # Set distance calculation method
-# → 1.0.1-alpha.17003.post.1+feature.post.mode.1.g1d2e3f4
+zerv flow --post-mode commit                      # Set distance calculation method
+# → 1.0.1-alpha.60124.post.1+feature.test.1.g4e9af24
+
+# same branch, now with an uncommitted file
+zerv flow --no-dirty                              # Force dirty=false
+# → 1.0.1-alpha.60124.post.1+feature.test.1.g4e9af24
+
+zerv flow --clean                                 # Force clean state (distance=0, dirty=false)
+# → 1.0.0
+
+zerv flow --bumped-timestamp 1729924622           # Override commit timestamp (dev stays the time of the run)
+# → 1.0.1-alpha.60124.post.1.dev.1764598322+feature.test.1.g4e9af24
 ```
 
-{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_individual_override_options */}
-{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_release_branch_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_documentation_examples */}
 
 **Untagged repositories**: `--fallback-tag-version` counts from the given version when git
 finds no tag, with distance as every commit reachable from `HEAD` (see
@@ -220,29 +220,31 @@ zerv flow --fallback-tag-version 1.0.0 --schema standard-base-prerelease-post
 **Combined usage**:
 
 ```bash
-# VCS overrides
-zerv flow --tag-version "v2.0.0" --distance 5 --bumped-branch "release/candidate"
-# → 2.0.1-rc.71808.post.1.dev.1729924622+release.candidate.5.gb2c3d4e
-
+# on main, at tag v1.0.0, clean
 # Version component overrides
 zerv flow --major 2 --minor 5 --patch 3
 # → 2.5.3
 
+# on branch feature/test, one commit after v1.0.0, clean
+# VCS overrides
+zerv flow --tag-version "v2.0.0" --distance 5 --bumped-branch "release/candidate"
+# → 2.0.1-rc.71808.post.1.dev.1729924622+release.candidate.5.g4e9af24
+
 # Mixed overrides: VCS + version components
 zerv flow --distance 3 --major 2 --minor 1
-# → 2.1.1-alpha.60124.post.3+feature.test.3.g8f4e3a2
-
-# Clean release with overrides
-zerv flow --clean --major 2 --minor 0 --patch 0
-# → 2.0.0+feature.clean.force.g8a9b0c1
+# → 2.1.1-alpha.60124.post.3+feature.test.3.g4e9af24
 
 # Complex multi-override scenario
 zerv flow --tag-version "v1.5.0-rc.1" --bumped-commit-hash "f4a8b9c" --major 1 --minor 6
-# → 1.6.0-alpha.11178.post.2+dev.branch.2.f4a8b9c
+# → 1.6.0-alpha.60124.post.1+feature.test.1.f4a8b9c
+
+# same branch, now with an uncommitted file
+# Clean release with overrides
+zerv flow --clean --major 2 --minor 0 --patch 0
+# → 2.0.0
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_documentation_examples */}
-{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_release_branch_documentation_examples */}
 
 ## Input and output
 
