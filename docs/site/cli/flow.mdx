@@ -109,13 +109,13 @@ matches no rule gets `alpha` with `commit` mode.
 # Default GitFlow behavior
 zerv flow
 # release/1/do-something branch
-# → 1.0.1-rc.1.post.1+release.1.do.something.1.g3a2b1c4
+# → 1.0.1-rc.1.post.1.dev.1729924622+release.1.do.something.1.g3a2b1c4
 # develop branch
 # → 1.0.1-beta.1.post.1+develop.1.g8f7e6d5
 # feature branch
 # → 1.0.1-alpha.10192.post.1+branch.name.1.g9d8c7b6
 # release/do-something branch
-# → 1.0.1-rc.48993.post.1+release.do.something.1.g5e4f3a2
+# → 1.0.1-rc.48993.post.1.dev.1729924622+release.do.something.1.g5e4f3a2
 
 # Add a rule: --branch-rules replaces the list, so repeat the defaults and add yours before `*`
 zerv flow --branch-rules '[
@@ -135,13 +135,14 @@ zerv flow --branch-rules '[
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_documentation_examples */}
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_custom_rules */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/branch_rules.rs:test_branch_rules_release_documentation_examples */}
 
 **Configuration**:
 
 - **`pattern`** - branch name (exact) or wildcard (`/*`)
 - **`pre_release_label`** - `alpha`, `beta`, or `rc`
 - **`pre_release_num`** - explicit number (exact) or extracted (wildcard)
-- **`post_mode`** - `commit` (post counts the commits since the tag) or `tag` (post goes up by 1 for any number of commits)
+- **`post_mode`** - `commit` (post counts the commits since the tag) or `tag` (post goes up by 1 for any number of commits, and each untagged commit adds `.dev.<time>`)
 
 ## Override controls
 
@@ -165,7 +166,7 @@ zerv flow --clean                                 # Force clean state (distance=
 # → 1.0.0+feature.clean.force.g8a9b0c1
 
 zerv flow --bumped-branch "release/42"           # Override branch name
-# → 1.0.1-rc.42.post.1+release.42.1.g2c3d4e5
+# → 1.0.1-rc.42.post.1.dev.1729924622+release.42.1.g2c3d4e5
 
 zerv flow --bumped-commit-hash "a1b2c3d"         # Override commit hash
 # → 1.0.1-alpha.48498.post.1+feature.hash.1.a1b2c3d
@@ -201,6 +202,7 @@ zerv flow --post-mode commit                     # Set distance calculation meth
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_individual_override_options */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_release_branch_documentation_examples */}
 
 **Untagged repositories**: `--fallback-tag-version` counts from the given version when git
 finds no tag, with distance as every commit reachable from `HEAD` (see
@@ -219,7 +221,7 @@ zerv flow --fallback-tag-version 1.0.0 --schema standard-base-prerelease-post
 ```bash
 # VCS overrides
 zerv flow --tag-version "v2.0.0" --distance 5 --bumped-branch "release/candidate"
-# → 2.0.1-rc.71808.post.1+release.candidate.5.gb2c3d4e
+# → 2.0.1-rc.71808.post.1.dev.1729924622+release.candidate.5.gb2c3d4e
 
 # Version component overrides
 zerv flow --major 2 --minor 5 --patch 3
@@ -239,6 +241,7 @@ zerv flow --tag-version "v1.5.0-rc.1" --bumped-commit-hash "f4a8b9c" --major 1 -
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/flow/docs/override_controls.rs:test_override_controls_release_branch_documentation_examples */}
 
 ## Input and output
 

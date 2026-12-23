@@ -2,8 +2,14 @@
 // Ensures that the override controls examples shown in README.md work as documented
 
 use zerv::cli::flow::test_utils::expect_branch_hash;
+use zerv::test_utils::{
+    GitRepoFixture,
+    assert_version_expectation,
+    should_run_docker_tests,
+};
 
 use crate::integration_tests::flow::docs::test_utils::TestScenario;
+use crate::integration_tests::util::command::TestCommand;
 
 #[test]
 fn test_individual_override_options() {
@@ -79,19 +85,6 @@ fn test_individual_override_options() {
     clean_scenario = clean_scenario.assert_command(
         "flow --source stdin --clean",
         "1.0.0+feature.clean.force.g{hex:7}",
-    );
-
-    // Test --bumped-branch override
-    let mut bumped_branch_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("some-branch")
-        .checkout("some-branch")
-        .commit();
-
-    bumped_branch_scenario = bumped_branch_scenario.assert_command(
-        "flow --source stdin --bumped-branch \"release/42\"",
-        "1.0.1-rc.42.post.1+release.42.1.g{hex:7}",
     );
 
     // Test --bumped-commit-hash override
@@ -221,7 +214,6 @@ fn test_individual_override_options() {
     _ = dirty_scenario;
     _ = no_dirty_scenario;
     _ = clean_scenario;
-    _ = bumped_branch_scenario;
     _ = bumped_hash_scenario;
     _ = bumped_timestamp_scenario;
     _ = major_scenario;
@@ -234,27 +226,38 @@ fn test_individual_override_options() {
     _ = post_mode_scenario;
 }
 
+// real git: the stdin fixture picks its schema before flow, so it drops `.dev`
 #[test]
-fn test_override_controls_documentation_examples() {
-    // Test complete VCS override
-    let release_candidate_hash = expect_branch_hash("release/candidate", 5, "71808");
-    let mut vcs_override_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("some-other-branch")
-        .checkout("some-other-branch")
-        .commit()
-        .commit()
-        .commit();
+fn test_override_controls_release_branch_documentation_examples() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    let repo = GitRepoFixture::tagged("v1.0.0")
+        .expect("Failed to create tagged git fixture")
+        .commit("first");
+    let flow = |args: &[&str]| TestCommand::run_in(repo.path(), &[&["flow"], args].concat());
 
-    vcs_override_scenario = vcs_override_scenario.assert_command(
-        "flow --source stdin --tag-version \"v2.0.0\" --distance 5 --bumped-branch \"release/candidate\"",
-        &format!(
-            "2.0.1-rc.{}.post.1+release.candidate.5.g{{hex:7}}",
-            release_candidate_hash
-        ),
+    assert_version_expectation(
+        "1.0.1-rc.42.post.1.dev.{timestamp:now}+release.42.1.g{hex:7}",
+        &flow(&["--bumped-branch", "release/42"]),
     );
 
+    let hash = expect_branch_hash("release/candidate", 5, "71808");
+    assert_version_expectation(
+        &format!("2.0.1-rc.{hash}.post.1.dev.{{timestamp:now}}+release.candidate.5.g{{hex:7}}"),
+        &flow(&[
+            "--tag-version",
+            "v2.0.0",
+            "--distance",
+            "5",
+            "--bumped-branch",
+            "release/candidate",
+        ]),
+    );
+}
+
+#[test]
+fn test_override_controls_documentation_examples() {
     // Test version component override
     let mut version_component_scenario = TestScenario::new()
         .expect("Failed to create test scenario")
@@ -357,7 +360,6 @@ fn test_override_controls_documentation_examples() {
         "2.2.0-rc.2.post.1+release.2.7.g{hex:7}",
     );
 
-    _ = vcs_override_scenario;
     _ = version_component_scenario;
     _ = mixed_override_scenario;
     _ = clean_release_scenario;

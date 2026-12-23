@@ -1,6 +1,12 @@
 use zerv::cli::flow::test_utils::expect_branch_hash;
+use zerv::test_utils::{
+    GitRepoFixture,
+    assert_version_expectation,
+    should_run_docker_tests,
+};
 
 use crate::integration_tests::flow::docs::test_utils::TestScenario;
+use crate::integration_tests::util::command::TestCommand;
 
 #[test]
 fn test_branch_rules_documentation_examples() {
@@ -18,26 +24,6 @@ fn test_branch_rules_documentation_examples() {
         .checkout("develop")
         .commit();
 
-    let mut release_branch_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("release/1/do-something")
-        .checkout("release/1/do-something")
-        .commit();
-
-    let mut release_no_number_branch_scenario = TestScenario::new()
-        .expect("Failed to create test scenario")
-        .create_tag("v1.0.0")
-        .create_branch("release/do-something")
-        .checkout("release/do-something")
-        .commit();
-
-    // Test case 1
-    release_branch_scenario = release_branch_scenario.assert_command(
-        "flow --source stdin",
-        "1.0.1-rc.1.post.1+release.1.do.something.1.g{hex:7}",
-    );
-
     // Test case 2
     develop_branch_scenario = develop_branch_scenario.assert_command(
         "flow --source stdin",
@@ -54,19 +40,35 @@ fn test_branch_rules_documentation_examples() {
         ),
     );
 
-    // Test case 4
-    let branch_name_hash = expect_branch_hash("release/do-something", 5, "48993");
-    release_no_number_branch_scenario = release_no_number_branch_scenario.assert_command(
-        "flow --source stdin",
-        &format!(
-            "1.0.1-rc.{}.post.1+release.do.something.1.g{{hex:7}}",
-            branch_name_hash
-        ),
-    );
-    _ = release_branch_scenario;
     _ = develop_branch_scenario;
     _ = feature_branch_scenario;
-    _ = release_no_number_branch_scenario;
+}
+
+// real git: the stdin fixture picks its schema before flow, so it drops `.dev`
+#[test]
+fn test_branch_rules_release_documentation_examples() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    let release_hash = expect_branch_hash("release/do-something", 5, "48993");
+    for (branch, expected) in [
+        (
+            "release/1/do-something",
+            "1.0.1-rc.1.post.1.dev.{timestamp:now}+release.1.do.something.1.g{hex:7}".to_string(),
+        ),
+        (
+            "release/do-something",
+            format!(
+                "1.0.1-rc.{release_hash}.post.1.dev.{{timestamp:now}}+release.do.something.1.g{{hex:7}}"
+            ),
+        ),
+    ] {
+        let repo = GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture");
+        repo.execute_git(&["checkout", "-b", branch])
+            .unwrap_or_else(|e| panic!("{e}"));
+        let repo = repo.commit("first");
+        assert_version_expectation(&expected, &TestCommand::run_in(repo.path(), &["flow"]));
+    }
 }
 
 #[test]
