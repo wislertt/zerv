@@ -21,5 +21,8 @@ fn test_formats_and_templates_docker_tag_limit() {
     let full = render("{{ semver_obj.docker }}");
     assert!(full.len() > 128, "{full}");
     let cut = render(r#"{{ semver_obj.docker | truncate(length=128, end="") }}"#);
-    assert_eq!(cut, full[..128]);
+    assert_eq!(
+        cut,
+        "1.0.1-alpha.77376.post.1-feature.very.long.branch.name.very.long.branch.name.very.long.branch.name.very.long.branch.name.very.lo"
+    );
 }
