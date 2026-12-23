@@ -153,7 +153,8 @@ zerv flow --output-template "PEP440: {{ pep440 }}"
 - `semver_obj.base_part` - "1.2.3"
 - `semver_obj.pre_release_part` - "alpha.1.post.3.dev.5"
 - `semver_obj.build_part` - "build.456"
-- `semver_obj.docker` - "1.2.3-alpha.1-build.456" (`+` → `-`, safe as a docker tag)
+- `semver_obj.docker` - "1.2.3-alpha.1-build.456" (`+` → `-`, the characters a docker tag
+  allows; see the [length limit](#docker-tag-length))
 - `pep440_obj.base_part` - "1.2.3"
 - `pep440_obj.pre_release_part` - "a1.post3.dev5"
 - `pep440_obj.build_part` - "build.456"
@@ -181,6 +182,22 @@ zerv flow --output-template "PEP440: {{ pep440 }}"
 - `format_timestamp(value=timestamp, format="compact_date")` - "20231230"
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_template_documentation_examples */}
+
+## Docker tag length
+
+A docker tag holds at most
+[128 characters](https://github.com/distribution/reference/blob/main/regexp.go), and a long
+branch name can pass that. `semver_obj.docker` does not shorten it, so truncate it in the
+template:
+
+```bash
+zerv flow --output-template '{{ semver_obj.docker | truncate(length=128, end="") }}'
+# → 1.0.1-alpha.77376.post.1-feature.very.long.branch.name.very.long.branch.name.very.long.branch.name.very.long.branch.name.very.lo
+```
+
+The cut is from the end, so the commit hash goes first.
+
+{/* Corresponding test: rust/tests/integration_tests/docs/formats_and_templates.rs:test_formats_and_templates_docker_tag_limit */}
 
 ## Where to go next
 
