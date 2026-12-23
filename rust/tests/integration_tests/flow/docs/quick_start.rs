@@ -188,4 +188,41 @@ fn test_quick_start_shared_zerv_versioning_github_actions_documentation_examples
     );
 
     _ = dirty_feature_branch_scenario;
+
+    // the `versions` JSON: clean feature/new-auth, one commit after the tag
+    let new_auth_hash = expect_branch_hash("feature/new-auth", 5, "59394");
+
+    let new_auth_scenario = TestScenario::new()
+        .expect("Failed to create test scenario")
+        .create_tag("v1.0.0")
+        .create_branch("feature/new-auth")
+        .checkout("feature/new-auth")
+        .commit();
+
+    // semver
+    let new_auth_scenario = new_auth_scenario.assert_commands(
+        &[
+            "flow --source stdin --output-format zerv",
+            "version --source stdin --output-format semver",
+        ],
+        &format!("1.0.1-alpha.{new_auth_hash}.post.1+feature.new.auth.1.g{{hex:7}}"),
+    );
+
+    // pep440
+    let new_auth_scenario = new_auth_scenario.assert_commands(
+        &[
+            "flow --source stdin --output-format zerv",
+            "version --source stdin --output-format pep440",
+        ],
+        &format!("1.0.1a{new_auth_hash}.post1+feature.new.auth.1.g{{hex:7}}"),
+    );
+
+    // docker_tag
+    _ = new_auth_scenario.assert_commands(
+        &[
+            "flow --source stdin --output-format zerv",
+            "version --source stdin --output-template \"{{ semver_obj.docker }}\"",
+        ],
+        &format!("1.0.1-alpha.{new_auth_hash}.post.1-feature.new.auth.1.g{{hex:7}}"),
+    );
 }
