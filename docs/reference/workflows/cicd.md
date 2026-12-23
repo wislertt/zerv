@@ -8,6 +8,8 @@ The workflows in `.github/workflows/` are the source for jobs and their order. T
 - `pre-commit.yml` runs the pre-commit hooks and the slow lint. It runs no tests.
 - `security.yml` runs the security scans.
 
+GitHub never overwrites a cache key, so a cache that must save on every run ends its key in `run_id` and `run_attempt`, and `restore-keys` finds the last one. In `test.yml` the cargo cache restores and saves in separate steps, the save with `if: always()`, so a failed test keeps the compiled code. Installs that are fast to repeat (uv, bun) use one `actions/cache` step.
+
 ## What publishes when
 
 - **Every CI run on a pull request from this repo, and every CD release**: `deploy-local-npm`, the Rehearsal. It does not gate `deploy-npm`, so read its result yourself.

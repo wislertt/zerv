@@ -107,3 +107,4 @@ mod output_format_basic {
 2. **Reuse existing infrastructure**: `TestDir`, `GitOperations`, `GitRepoFixture`
 3. **Use `get_git_impl()`** for environment-aware Git operations
 4. **Prefer `GitOperations` trait methods** over direct Docker/Native calls
+5. **Check behaviour with a test on an isolated fixture**, run through `cargo test` or `bake test`, never with an ad-hoc Git repo or test script
