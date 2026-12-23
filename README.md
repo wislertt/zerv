@@ -100,23 +100,24 @@ Full documentation lives at [zerv.wisl.dev](https://zerv.wisl.dev):
 git clone https://github.com/wislertt/zerv.git
 cd zerv
 
-uv tool install bakefile
+mise trust            # .mise.toml has settings, so mise asks for trust
+mise install          # bake and the other tools listed in .mise.toml
+bake setup-dev        # Rust toolchain, dependencies and pre-commit hooks
 
-bake setup-dev        # Install pre-commit hooks and cargo-tarpaulin
-
-bake test             # Full test suite (Docker Git + Docker tests enabled)
+bake test             # Full test suite, needs Docker running
 bake test -f          # Unit tiers only: Python, npm and bakefile tests, no Rust suite
 bake test --plan      # The test steps and their tiers
-bake lint             # Formatting and clippy checks
-bake codegen          # Regenerate the Python wrapper from the CLI arguments
+bake lint             # Formatting and the fast checks
+bake lint --all-tiers # Adds clippy and the link checks, run before a pull request
+bake codegen          # Regenerate the Python and TypeScript wrappers from the CLI arguments
 bake docs             # Local Mintlify docs dev server
 ```
 
-The project uses [uv](https://github.com/astral-sh/uv) and [mise](https://github.com/jdx/mise) for dependency and tool management.
+Install [mise](https://mise.jdx.dev/installing-mise.html) and git first. [Development Setup](/docs/reference/workflows/commands.md#development-setup) covers running `bake` without mise activation, what mise cannot supply and testing without Docker.
 
 ## Contributing
 
-Contributions are welcome. See [AGENTS.md](/AGENTS.md) for development guidelines, including project structure, testing conventions, and the development workflow.
+Contributions are welcome. Start with [CONTRIBUTING.md](/CONTRIBUTING.md): setup, the checks to run before a pull request, and how releases are cut.
 
 ## Author
 

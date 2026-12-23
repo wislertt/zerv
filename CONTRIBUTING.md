@@ -32,8 +32,10 @@ Work is tracked as markdown files under `.tracker/`, committed to git. Read `doc
 ## More to read
 
 - Test the npm package: `bake test --no-tiers --include cargo-build --include bun-install --include npm-package`, then `bake smoke-js`. bun owns `nodejs/bun.lock`, and `bake lint` fails on an npm lockfile there.
-- Regenerate `python/src/zerv/_generated.py` from `zerv describe-args` with `bake codegen`; CI runs it with `--check`.
+- Regenerate `python/src/zerv/_generated.py` and `nodejs/src/generated.ts` from `zerv describe-args` with `bake codegen`; CI runs it with `--check`.
+- Add a CLI flag: follow "Add a flag" in `docs/reference/architecture/cli.md`.
 - `bake test` runs the full suite with Docker Git and Docker tests, and writes `coverage/` (lcov, HTML, cobertura). To analyse it: `docs/reference/workflows/coverage.md`.
-- More commands: `docs/reference/workflows/commands.md`.
+- Fresh-clone setup, what mise cannot supply and more commands: `docs/reference/workflows/commands.md`.
+- Test without Docker: "Running without Docker" in `docs/reference/testing/overview.md`.
 - Release pipeline and semantic-release (maintainers): `docs/reference/workflows/cicd.md`. Every commit type merged to `main` cuts at least a patch release.
 - Verify a release on every channel with the `verify-release` skill.
