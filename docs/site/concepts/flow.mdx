@@ -28,7 +28,9 @@ control; flow layers opinionated, branch-driven logic on top of it.
 - **`1.0.1`** - Base version (semantic meaning from tags)
 - **`alpha.12345`** - Pre-release type and branch identification
 - **`post.3`** - Post number (see [Post-release resolution](#post-release-resolution))
-- **`[.dev.timestamp]`** - Optional dev timestamp for uncommitted changes
+- **`[.dev.timestamp]`** - Optional dev timestamp for uncommitted changes, and in `tag` post
+  mode also for commits after the tag. It is the current time, so each run gives a new one:
+  generate the version once per build and reuse it
 - **`[+BUILD_CONTEXT]`** - Optional build context for traceability: `<branch>.<distance>.g<hash>`,
   the branch name with separators as dots (`user-auth` prints as `user.auth`), the commits
   since the tag, and `g` plus the short commit hash
