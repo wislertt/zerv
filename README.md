@@ -113,7 +113,7 @@ bake codegen          # Regenerate the Python and TypeScript wrappers from the C
 bake docs             # Local Mintlify docs dev server
 ```
 
-Install [mise](https://mise.jdx.dev/installing-mise.html) and git first. [Development Setup](/docs/reference/workflows/commands.md#development-setup) covers running `bake` without mise activation, what mise cannot supply and testing without Docker.
+Install [mise](https://mise.jdx.dev/installing-mise.html), git and a C compiler first. [Development Setup](/docs/reference/workflows/commands.md#development-setup) covers running `bake` without mise activation, what mise cannot supply and testing without Docker.
 
 ## Contributing
 
