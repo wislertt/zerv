@@ -63,12 +63,12 @@ zerv version --schema-ron '(
 Override any VCS-detected value:
 
 ```bash
-# on branch-name, one commit after v1.0.0-alpha.1.post.5.dev.123
+# on branch-name, one commit after v1.0.0-alpha.1.post.5.dev.123, with an uncommitted file
 zerv version --tag-version "v2.1.0-beta.1"
 # → 2.1.0-beta.1+branch.name.1.g4e9af24
 
 zerv version --distance 42
-# → 1.0.0-alpha.1.post.5.dev.123+branch.name.42.g8f4e3a2
+# → 1.0.0-alpha.1.post.5.dev.123+branch.name.42.g4e9af24
 
 zerv version --dirty
 # → 1.0.0-alpha.1.post.5.dev.123+branch.name.1.g4e9af24

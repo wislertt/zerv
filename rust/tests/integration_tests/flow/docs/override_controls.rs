@@ -43,7 +43,6 @@ fn test_override_controls_documentation_examples() {
         ],
     );
 
-    // feature/test, one commit after the tag, clean
     repo.execute_git(&["checkout", "-b", "feature/test"])
         .unwrap_or_else(|e| panic!("{e}"));
     assert_flow(

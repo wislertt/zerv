@@ -189,7 +189,6 @@ fn test_quick_start_shared_zerv_versioning_github_actions_documentation_examples
 
     _ = dirty_feature_branch_scenario;
 
-    // the `versions` JSON: clean feature/new-auth, one commit after the tag
     let new_auth_hash = expect_branch_hash("feature/new-auth", 5, "59394");
 
     let new_auth_scenario = TestScenario::new()

@@ -146,7 +146,6 @@ fn test_concepts_flow_build_context() {
         &flow(&repo),
     );
 
-    // the full example: feature/auth, three commits and an uncommitted file
     let repo = on_new_branch(
         GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture"),
         "feature/auth",
