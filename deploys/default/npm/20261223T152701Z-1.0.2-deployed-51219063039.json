@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "repo": "wislertt/zerv",
+  "unit": "default",
+  "env": "npm",
+  "version": "1.0.2",
+  "sha": "9b5d87e20e7d71cee917ad574b7d01bf0cfee6b1",
+  "ref": "refs/heads/main",
+  "event_name": "push",
+  "from_pull_request": false,
+  "kind": "deployed",
+  "time": "2026-12-23T15:27:01Z",
+  "run_id": "51219063039",
+  "run_attempt": "2",
+  "run_url": "https://github.com/wislertt/zerv/actions/runs/51219063039",
+  "production": true,
+  "range_start": "4427999f6f73c0341aded1c2431c8d38057464a1",
+  "fixes": [],
+  "changes": [
+    {
+      "pr": 367,
+      "first_commit_time": "2026-12-23T00:39:07Z",
+      "source": "pull-request"
+    }
+  ],
+  "lead_time_source": "git",
+  "source": "github-actions",
+  "dirty": false,
+  "checks": [],
+  "failed_checks": []
+}
