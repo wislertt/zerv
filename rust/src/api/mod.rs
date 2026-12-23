@@ -24,6 +24,7 @@ pub use values::{
 };
 
 use crate::cli::check::run_check_command;
+use crate::cli::common::args::InputConfig;
 use crate::cli::flow::run_flow_pipeline;
 use crate::cli::parser::{
     Cli,
@@ -37,6 +38,7 @@ use crate::logging::with_scoped_logging;
 use crate::utils::constants::{
     arg_ids,
     commands,
+    sources,
 };
 
 #[cfg(test)]
@@ -63,7 +65,7 @@ mod values;
 pub struct VersionOptions {
     /// `--source`
     pub source: Option<Source>,
-    /// Zerv RON fed to the `stdin` source (the CLI reads it from its stdin).
+    /// Zerv RON for the `stdin` source, which is the default when this is set.
     pub stdin: Option<String>,
     /// `--input-format`: [`InputFormat::Zerv`] is rejected here.
     pub input_format: Option<InputFormat>,
@@ -173,7 +175,7 @@ pub struct FlowOptions {
     pub repo_path: Option<String>,
     /// `--source`
     pub source: Option<Source>,
-    /// Zerv RON fed to the `stdin` source (the CLI reads it from its stdin).
+    /// Zerv RON for the `stdin` source, which is the default when this is set.
     pub stdin: Option<String>,
     /// `--config-file`: explicit config file instead of `zerv.toml` discovery.
     pub config_file: Option<String>,
@@ -281,7 +283,7 @@ pub fn version(options: VersionOptions) -> Result<String, ZervError> {
     let verbose = options.verbose;
     let stdin = options.stdin.clone();
     let argv = version_argv(options)?;
-    with_scoped_logging(verbose, || execute(argv, stdin.as_deref()))
+    with_scoped_logging(verbose, || execute(argv, stdin))
 }
 
 /// Generate a branch-aware version, like `zerv flow`.
@@ -289,7 +291,7 @@ pub fn flow(options: FlowOptions) -> Result<String, ZervError> {
     let verbose = options.verbose;
     let stdin = options.stdin.clone();
     let argv = flow_argv(options)?;
-    with_scoped_logging(verbose, || execute(argv, stdin.as_deref()))
+    with_scoped_logging(verbose, || execute(argv, stdin))
 }
 
 /// Validate a version string, like `zerv check`.
@@ -310,7 +312,10 @@ fn version_argv(options: VersionOptions) -> Result<Vec<String>, ZervError> {
     Ok(Argv::new(commands::VERSION)?
         .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
         .global_flag(arg_ids::VERBOSE, options.verbose)?
-        .opt(arg_ids::SOURCE, options.source)?
+        .opt(
+            arg_ids::SOURCE,
+            source_or_stdin(options.source, options.stdin.as_deref()),
+        )?
         .opt(arg_ids::INPUT_FORMAT, options.input_format)?
         .opt(arg_ids::DIRECTORY, options.repo_path)?
         .opt(arg_ids::OUTPUT_FORMAT, options.output_format)?
@@ -363,7 +368,10 @@ fn flow_argv(options: FlowOptions) -> Result<Vec<String>, ZervError> {
         .global_opt(arg_ids::CONFIG_FILE, options.config_file)?
         .global_flag(arg_ids::VERBOSE, options.verbose)?
         .opt(arg_ids::DIRECTORY, options.repo_path)?
-        .opt(arg_ids::SOURCE, options.source)?
+        .opt(
+            arg_ids::SOURCE,
+            source_or_stdin(options.source, options.stdin.as_deref()),
+        )?
         .opt(arg_ids::INPUT_FORMAT, options.input_format)?
         .opt(arg_ids::OUTPUT_FORMAT, options.output_format)?
         .opt(arg_ids::OUTPUT_TEMPLATE, options.output_template)?
@@ -411,12 +419,15 @@ fn render_argv(version: &str, options: RenderOptions) -> Result<Vec<String>, Zer
         .finish(Some(version)))
 }
 
-/// Run one parsed subcommand. The CLI binary and every library function end
-/// here, so both share the config merge and the pipelines.
+fn source_or_stdin(source: Option<Source>, stdin: Option<&str>) -> Option<Source> {
+    source.or(stdin.map(|_| Source::Stdin))
+}
+
+/// `read_stdin` runs only when the source is `stdin` after the config merge.
 pub(crate) fn run_command(
     command: Commands,
     matches: &ArgMatches,
-    stdin: Option<&str>,
+    read_stdin: impl FnOnce() -> Result<Option<String>, ZervError>,
 ) -> Result<String, ZervError> {
     let config_file = matches
         .get_one::<String>(arg_ids::CONFIG_FILE)
@@ -427,13 +438,15 @@ pub(crate) fn run_command(
             if let Some(file) = &merge::load_for(sub, config_file)? {
                 merge::apply_to_version(&mut args, sub, file);
             }
-            run_version_pipeline(*args, stdin)
+            let stdin = stdin_for(&args.input, read_stdin)?;
+            run_version_pipeline(*args, stdin.as_deref())
         }
         (Commands::Flow(mut args), Some(sub)) => {
             if let Some(file) = &merge::load_for(sub, config_file)? {
                 merge::apply_to_flow(&mut args, sub, file)?;
             }
-            run_flow_pipeline(*args, stdin)
+            let stdin = stdin_for(&args.input, read_stdin)?;
+            run_flow_pipeline(*args, stdin.as_deref())
         }
         (Commands::Check(args), _) => run_check_command(args),
         (Commands::Render(args), _) => run_render(*args),
@@ -443,7 +456,17 @@ pub(crate) fn run_command(
     }
 }
 
-fn execute(argv: Vec<String>, stdin: Option<&str>) -> Result<String, ZervError> {
+fn stdin_for(
+    input: &InputConfig,
+    read_stdin: impl FnOnce() -> Result<Option<String>, ZervError>,
+) -> Result<Option<String>, ZervError> {
+    if input.source.as_deref() != Some(sources::STDIN) {
+        return Ok(None);
+    }
+    Ok(read_stdin()?.filter(|content| !content.trim().is_empty()))
+}
+
+fn execute(argv: Vec<String>, stdin: Option<String>) -> Result<String, ZervError> {
     let matches = Cli::command()
         .try_get_matches_from(&argv)
         .map_err(clap_to_zerv_error)?;
@@ -451,7 +474,7 @@ fn execute(argv: Vec<String>, stdin: Option<&str>) -> Result<String, ZervError> 
     let command = cli.command.ok_or_else(|| {
         ZervError::InvalidArgument(format!("no subcommand in arguments {argv:?}"))
     })?;
-    run_command(command, &matches, stdin)
+    run_command(command, &matches, || Ok(stdin))
 }
 
 fn clap_to_zerv_error(err: clap::Error) -> ZervError {
@@ -589,7 +612,7 @@ mod tests {
     fn test_run_command_without_subcommand_matches_is_invalid_argument() {
         let matches = Cli::command().get_matches_from(["zerv"]);
         assert_invalid_argument(
-            run_command(Commands::Version(Box::default()), &matches, None),
+            run_command(Commands::Version(Box::default()), &matches, || Ok(None)),
             "missing subcommand matches",
         );
     }

@@ -19,7 +19,7 @@ pub fn run_version_pipeline_with_cache(
     vcs_cache: &VcsDataCache,
 ) -> Result<String, ZervError> {
     // 0. Early validation - fail fast on conflicting options
-    args.validate(stdin_content)?;
+    args.validate()?;
 
     // 1. Determine working directory
     let work_dir = match args.input.directory.as_deref() {

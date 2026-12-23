@@ -82,7 +82,7 @@ with the same `kind` and `message`.
 
 ```bash
 $ ZERV_ERROR_FORMAT=json zerv version --source git    # outside a git repository
-{"kind":"VcsNotFound","message":"VCS not found: Not in a git repository (--source git)"}
+{"kind":"VcsNotFound","message":"VCS not found: Not in a git repository (--source git). Use --source stdin to read piped Zerv RON."}
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/error_format.rs:test_vcs_not_found */}

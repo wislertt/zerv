@@ -83,7 +83,7 @@ fn resolve(discovered: bool, file: FileSrc, cli: bool) -> String {
         FileSrc::None => {}
     }
 
-    let mut args = String::from("version");
+    let mut args = String::from("version --source stdin");
     if cli {
         args.push_str(" --output-template \"X{{major}}\"");
     }

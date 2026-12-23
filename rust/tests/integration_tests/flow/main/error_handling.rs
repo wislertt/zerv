@@ -13,7 +13,7 @@ fn test_flow_command_empty_stdin() {
 
     // Should contain error about empty stdin content
     assert!(
-        output.contains("empty") || output.contains("stdin") || output.contains("No stdin content"),
+        output.contains("Empty input provided"),
         "Error message should indicate empty input issue: {}",
         output
     );

@@ -24,7 +24,8 @@ def runs(monkeypatch: pytest.MonkeyPatch) -> list[Run]:
         text = cmd if isinstance(cmd, str) else " ".join(map(str, cmd))
         cwd = kwargs.get("cwd")
         recorded.append(Run(text, None if cwd is None else Path(cwd).as_posix()))
-        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+        stdout = "zerv-version 1.2.3" if text == "uv version" else ""
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout=stdout, stderr="")
 
     monkeypatch.setattr(Context, "run", record)
     return recorded

@@ -10,7 +10,8 @@ impl InputFormatHandler {
 
         if trimmed_input.is_empty() {
             return Err(ZervError::StdinError(
-                "Empty input provided. When using --source stdin, provide valid Zerv RON format."
+                "Empty input provided. When using --source stdin, pipe valid Zerv RON format, \
+                 such as the output of 'zerv version --output-format zerv'."
                     .to_string(),
             ));
         }

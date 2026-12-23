@@ -1,0 +1,57 @@
+#!/bin/bash
+# usage: prepare <run-folder>, run from any folder of the checkout
+set -euo pipefail
+version=99.0.0
+. "$(dirname "$0")/run-folder.sh"
+open_run_folder "${1:-}"
+# -ef, since macOS lets the same folder be spelled in another case
+parent=$run
+while [ -n "$parent" ]; do
+    [ ! "$parent" -ef "$repo" ] || refuse "the run folder must be outside the checkout"
+    parent=${parent%/*}
+done
+if [ -d "$run" ]; then
+    # -q prints a newline in a name as ?, which $() would drop
+    contents=$(ls -Aq "$run") || refuse "cannot list $run"
+    if [ -n "$contents" ]; then require_marker; fi
+else
+    mkdir "$run"
+fi
+printf '%s\n' "$owner" >"$run/$marker"
+rm -rf "$run/src" "$run/tools" "$run/bin" "$run/sample" "$run/home"
+mkdir -p "$run/evidence" "$run/home"
+
+git clone --quiet "$repo" "$run/src"
+git -C "$run/src" remote remove origin
+git -C "$repo" diff --binary HEAD | git -C "$run/src" apply --allow-empty
+(cd "$repo" && git ls-files --others --exclude-standard -z) |
+    rsync -a --from0 --files-from=- "$repo/" "$run/src/"
+
+unset VIRTUAL_ENV ZERV_BIN
+cd "$run/src"
+export MISE_TRUSTED_CONFIG_PATHS="$run/src"
+# bake build also compiles the npm package
+bun install --frozen-lockfile --cwd nodejs
+uv run --frozen bake build --version "$version"
+wheel=$(ls "$run"/src/dist/*.whl)
+
+export UV_TOOL_DIR="$run/tools" UV_TOOL_BIN_DIR="$run/bin"
+uv tool install --quiet "$wheel"
+
+run_quoted=$(printf '%s\n' "$run" | LC_ALL=C sed "s/'/'\\\\''/g; 1s/^/'/; \$s/\$/'/")
+cat >"$run/env.sh" <<ENV
+export RUN=$run_quoted WHEEL=$run_quoted/src/dist/${wheel##*/} ZERV=$run_quoted/bin/zerv ZERV_EXPECTED="$version"
+export PATH=$run_quoted/bin:"\$PATH"
+export GIT_CONFIG_GLOBAL=/dev/null MISE_TRUSTED_CONFIG_PATHS=$run_quoted/src
+export BROWSER=/usr/bin/false NO_COLOR=1
+unset VIRTUAL_ENV ZERV_BIN
+ENV
+. "$run/env.sh"
+
+g() { git -C "$run/sample" -c user.name=t -c user.email=t@t "$@"; }
+git init -q -b main "$run/sample"
+g commit -q --allow-empty -m "first"
+g tag v1.2.3
+g switch -q -c feature/login
+g commit -q --allow-empty -m "second"
+echo "$run/env.sh"

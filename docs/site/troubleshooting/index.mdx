@@ -57,6 +57,21 @@ zerv flow --output-template "{{ semver_obj.docker }}"
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
 
+## Piped input is ignored
+
+zerv reads standard input only when the source is `stdin`. With no source set it reads the git
+repository and ignores the pipe, so add `--source stdin`:
+
+```bash
+zerv version --output-format zerv | zerv version --source stdin
+```
+
+Earlier versions read any piped input when no source was set. That made `zerv version` and
+`zerv flow` hang in CI jobs and scripts whose standard input was an open pipe that never closed.
+If you see that hang, upgrade zerv, or run the command with `</dev/null`.
+
+{/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_piped_input_with_source_stdin */}
+
 ## Stdin piping produces nothing
 
 Piping into `zerv version` requires the upstream command to emit `--output-format zerv`

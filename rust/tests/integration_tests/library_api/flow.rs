@@ -83,6 +83,46 @@ fn flow_stdin_matches_cli() {
 }
 
 #[test]
+fn flow_stdin_without_source_is_read() {
+    let ron = TestCommand::run("version --source none --tag-version 1.4.0 --output-format zerv");
+    let expected = TestCommand::run_with_stdin("flow --source stdin", ron.clone());
+
+    let actual = zerv::flow(FlowOptions {
+        stdin: Some(ron),
+        ..Default::default()
+    })
+    .expect("library flow must read the stdin option without a source");
+
+    assert_eq!(actual, expected);
+}
+
+#[test]
+fn flow_stdin_with_another_source_keeps_that_source() {
+    let ron = TestCommand::run("version --source none --tag-version 1.4.0 --output-format zerv");
+
+    let actual = zerv::flow(FlowOptions {
+        source: Some(Source::None),
+        stdin: Some(ron),
+        tag_version: Some("7.8.9".to_string()),
+        ..Default::default()
+    })
+    .expect("library flow must keep the source none");
+
+    assert_eq!(actual, "7.8.9");
+}
+
+#[test]
+fn flow_empty_stdin_without_source_is_a_stdin_error() {
+    let err = zerv::flow(FlowOptions {
+        stdin: Some(String::new()),
+        ..Default::default()
+    })
+    .expect_err("library flow must refuse an empty stdin");
+
+    assert_eq!(err.kind(), "StdinError");
+}
+
+#[test]
 fn flow_error_matches_cli() {
     let cli_stderr = TestCommand::run_expect_fail(
         "flow --source none --tag-version 1.0.0 --schema standard --schema-ron (core:[])",

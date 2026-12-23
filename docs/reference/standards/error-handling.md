@@ -33,4 +33,4 @@ Each `ZervError` variant name is its `kind` (`ZervError::kind()`, derived by str
 
 - Renaming or removing a variant is a breaking change for the wrappers.
 - Adding a variant needs a row in the `## Error kinds` table of `docs/site/cli/zerv.mdx`. `rust/tests/integration_tests/error_format.rs:test_every_kind_is_documented` fails until it is there.
-- Clap usage errors are reported as `InvalidArgument`. Any other non-`ZervError` reaching the CLI exit path (stdin or stdout IO) is reported as `Io`.
+- Clap usage errors are reported as `InvalidArgument`. Any other non-`ZervError` reaching the CLI exit path (stdout IO) is reported as `Io`.

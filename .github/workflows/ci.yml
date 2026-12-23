@@ -43,7 +43,7 @@ jobs:
     tag-pre-release:
         name: tag-pre-release
         needs: [zerv-versioning, check-pre-release]
-        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' }}
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
             contents: write # push the pre-release tag
         uses: $/.github/workflows/shared-create-tags.yml
@@ -80,10 +80,6 @@ jobs:
         secrets:
             ZERV_SANDBOX_REPO_TOKEN: ${{ secrets.ZERV_SANDBOX_REPO_TOKEN }}
 
-    # ====================================================
-    # Deployment with environment
-    # ====================================================
-    # additional jobs
     check-deploy-env-labels:
         permissions:
             contents: read
@@ -129,12 +125,13 @@ jobs:
     deploy-test-pypi:
         name: deploy-test-pypi
         needs: [build, zerv-versioning, check-pre-release]
-        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.has_label == 'true' }}
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.has_label == 'true' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
-            contents: read
+            contents: write # deploy and check-deploy push their deploy events to the storage branch
             id-token: write # upload by trusted publishing
+            pull-requests: read # deploy links each shipped commit to its pull request for lead time
         env:
             REGISTRY: test-pypi
             VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
@@ -144,6 +141,9 @@ jobs:
         steps: &deploy-steps
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  filter: blob:none
 
             - name: setup-mise
               uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
@@ -166,7 +166,9 @@ jobs:
                   merge-multiple: true
 
             - name: deploy
-              run: bake deploy --registry "$REGISTRY"
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bake deploy --registry "$REGISTRY" --version "$VERSION"
 
             - name: check-deploy
               run: bake check-deploy --registry "$REGISTRY" --version "$VERSION"
@@ -174,12 +176,13 @@ jobs:
     deploy-pypi:
         name: deploy-pypi
         needs: [build, zerv-versioning, check-pre-release]
-        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' }}
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
-            contents: read
+            contents: write # deploy and check-deploy push their deploy events to the storage branch
             id-token: write # upload by trusted publishing
+            pull-requests: read # deploy links each shipped commit to its pull request for lead time
         env:
             REGISTRY: pypi
             VERSION: ${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}
@@ -191,7 +194,7 @@ jobs:
     deploy-local-npm:
         name: deploy-local-npm
         needs: [build, zerv-versioning]
-        if: ${{ github.event_name != 'workflow_dispatch' }}
+        if: ${{ github.event_name != 'workflow_dispatch' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
         timeout-minutes: 15
         permissions:
@@ -205,6 +208,9 @@ jobs:
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  filter: blob:none
 
             - name: setup-mise
               uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
@@ -234,10 +240,11 @@ jobs:
     deploy-npm:
         name: deploy-npm
         needs: [build, zerv-versioning, check-pre-release]
-        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' }}
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
-            contents: read
+            contents: write # deploy and check-deploy push their deploy events to the storage branch
             id-token: write # upload by trusted publishing
+            pull-requests: read # deploy links each shipped commit to its pull request for lead time
         uses: $/.github/workflows/deploy-npm.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
@@ -247,10 +254,22 @@ jobs:
     deploy-crates:
         name: deploy-crates
         needs: [zerv-versioning, check-pre-release]
+        if: ${{ github.event_name != 'workflow_dispatch' && needs.check-pre-release.outputs.is_valid == 'true' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         permissions:
-            contents: read
+            contents: write # deploy and check-deploy push their deploy events to the storage branch
             id-token: write # upload by trusted publishing
+            pull-requests: read # deploy links each shipped commit to its pull request for lead time
         uses: $/.github/workflows/deploy-crates.yml
         with:
             version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
-            dry_run: ${{ needs.check-pre-release.outputs.is_valid != 'true' }}
+
+    deploy-crates-dry-run:
+        name: deploy-crates-dry-run
+        needs: [zerv-versioning, check-pre-release]
+        if: ${{ needs.check-pre-release.outputs.is_valid != 'true' }}
+        permissions:
+            contents: read
+        uses: $/.github/workflows/deploy-crates.yml
+        with:
+            version: ${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}
+            dry_run: true

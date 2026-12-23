@@ -46,6 +46,14 @@ export function buildArgs(
     return args
 }
 
+function withStdinSource(options: object, stdin: string | null | undefined): object {
+    const { source } = options as { source?: unknown }
+    if (stdin === undefined || stdin === null || (source !== undefined && source !== null)) {
+        return options
+    }
+    return { ...options, source: "stdin" }
+}
+
 function forwardLogs(options: object, stderr: string): void {
     if ((options as { verbose?: unknown }).verbose) {
         process.stderr.write(stripErrorLine(stderr))
@@ -56,6 +64,11 @@ function env(): NodeJS.ProcessEnv {
     return { ...process.env, [ERROR_FORMAT_ENV]: ERROR_FORMAT_JSON }
 }
 
+// zerv can exit before the input is written; Windows reports that as EOF or EPIPE
+function isUnreadStdin(error: NodeJS.ErrnoException): boolean {
+    return error.code === "EPIPE" || error.code === "EOF"
+}
+
 export function run(
     command: string,
     flags: FlagTable,
@@ -64,7 +77,7 @@ export function run(
     stdin?: string
 ): Promise<string> {
     return new Promise((resolve, reject) => {
-        const args = buildArgs(command, flags, positionals, options)
+        const args = buildArgs(command, flags, positionals, withStdinSource(options, stdin))
         const child = spawn(findZervBin(), args, { env: env(), stdio: "pipe" })
         let stdout = ""
         let stderr = ""
@@ -79,6 +92,11 @@ export function run(
                 reject(parseError(stderr))
             }
         })
+        child.stdin.on("error", (error) => {
+            if (!isUnreadStdin(error)) {
+                reject(error)
+            }
+        })
         child.stdin.end(stdin ?? "")
     })
 }
@@ -90,13 +108,13 @@ export function runSync(
     options: object,
     stdin?: string
 ): string {
-    const args = buildArgs(command, flags, positionals, options)
+    const args = buildArgs(command, flags, positionals, withStdinSource(options, stdin))
     const result = spawnSync(findZervBin(), args, {
         env: env(),
         input: stdin ?? "",
         encoding: "utf8",
     })
-    if (result.error) {
+    if (result.error && !isUnreadStdin(result.error)) {
         throw result.error
     }
     forwardLogs(options, result.stderr)

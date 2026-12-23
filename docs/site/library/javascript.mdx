@@ -27,7 +27,8 @@ Each function takes an options object (`VersionOptions`, `FlowOptions`, `CheckOp
 names follow the long CLI flags in camelCase (`fallbackTagVersion` is
 [`--fallback-tag-version`](/troubleshooting/no-version-tags-reachable)), with two exceptions:
 `repoPath` maps to `--directory`, and `stdin` holds the Zerv RON that the CLI would read from
-standard input. Unset options fall back to the CLI defaults and to any discovered `zerv.toml`.
+standard input. Giving `stdin` without a `source` selects `source: "stdin"`. Unset options fall
+back to the CLI defaults and to any discovered `zerv.toml`.
 An unknown option name fails with a `TypeError`.
 
 ## version

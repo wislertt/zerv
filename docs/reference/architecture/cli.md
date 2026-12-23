@@ -10,7 +10,7 @@
 **Input Sources:**
 
 - `--source git` (default) - Auto-detect Git
-- `--source stdin` - Read version from stdin
+- `--source stdin` - Read Zerv RON from stdin, the only source that reads it
 
 **Schema Control:**
 

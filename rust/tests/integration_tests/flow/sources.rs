@@ -1,4 +1,4 @@
-//! Smart source default is covered by existing flow scenario tests
+//! `stdin_only_when_asked.rs` covers the default source with piped input
 
 use zerv::test_utils::ZervFixture;
 
@@ -20,22 +20,6 @@ fn test_flow_source_stdin() {
 
     // Should work with stdin source
     assert_eq!(output.trim(), "2.3.4");
-}
-
-#[test]
-fn test_flow_smart_default_with_stdin() {
-    // Smart default: with stdin → defaults to stdin
-    let zerv_ron = ZervFixture::new()
-        .with_version(3, 4, 5)
-        .with_branch("feature".to_string())
-        .build()
-        .to_string();
-
-    let output =
-        TestCommand::run_with_stdin("flow --schema standard --output-format semver", zerv_ron);
-
-    // Should default to stdin source
-    assert!(output.contains("3.4"), "Should output version from stdin");
 }
 
 #[test]

@@ -93,9 +93,10 @@ fn test_git_source_not_a_git_repo() {
         .assert_failure();
 
     let stderr = output.stderr();
-    assert!(
-        stderr.contains("Error: VCS not found: Not in a git repository (--source git)"),
-        "stderr should contain expected error message. Got: {stderr}"
+    assert_eq!(
+        stderr.trim(),
+        "Error: VCS not found: Not in a git repository (--source git). \
+         Use --source stdin to read piped Zerv RON."
     );
 }
 

@@ -3,9 +3,19 @@ from typing import Any
 
 import pytest
 import yaml
+from bakelib.spaces.node.npm import NPM_RETRY_LIMIT_SECONDS
 
 ROOT = Path(__file__).resolve().parents[2]
 NOT_MANUAL = "github.event_name != 'workflow_dispatch'"
+# a fork's pull request holds no publishing identity
+OWN_REPO = (
+    "(!github.event.pull_request || "
+    "github.event.pull_request.head.repo.full_name == github.repository)"
+)
+# the platform packages before the main one uploads, then the main one
+NPM_WAITS = 2
+# measured in CI: 3 minutes of lookups, which the limit leaves out, and 2 of setup and uploads
+NPM_OTHER_WORK_SECONDS = 5 * 60
 RELEASE_CANDIDATE = "needs.check-pre-release.outputs.is_valid == 'true'"
 
 
@@ -22,9 +32,9 @@ class TestLocalNpmDeployJob:
         job = _jobs(workflow)["deploy-local-npm"]
 
         if workflow == "ci":
-            assert job["if"] == f"${{{{ {NOT_MANUAL} }}}}"
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {OWN_REPO} }}}}"
         else:
-            assert "if" not in job
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
         assert job["needs"] == ["build", "zerv-versioning"]
         assert job["env"]["REGISTRY"] == "local-npm"
         assert (
@@ -32,8 +42,11 @@ class TestLocalNpmDeployJob:
             == "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
         )
 
-    def test_reads_only_the_repository(self, workflow: str) -> None:
-        assert _jobs(workflow)["deploy-local-npm"]["permissions"] == {"contents": "read"}
+    def test_never_writes_the_repository_since_it_only_rehearses(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-local-npm"]
+
+        assert job["permissions"] == {"contents": "read"}
+        assert "GH_TOKEN" not in str(job)
 
     def test_deploys_the_per_target_artifacts_at_the_version(self, workflow: str) -> None:
         steps = {step["name"]: step for step in _jobs(workflow)["deploy-local-npm"]["steps"]}
@@ -58,10 +71,11 @@ class TestNpmDeployJob:
         assert "build" in needs
         assert "deploy-local-npm" not in needs
 
-    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
+    def test_grants_only_trusted_publishing_and_deploy_events(self, workflow: str) -> None:
         assert _jobs(workflow)["deploy-npm"]["permissions"] == {
-            "contents": "read",
+            "contents": "write",
             "id-token": "write",
+            "pull-requests": "read",
         }
 
     def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
@@ -69,9 +83,9 @@ class TestNpmDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} && {OWN_REPO} }}}}"
         else:
-            assert "if" not in job
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
 
 
 @pytest.mark.parametrize("workflow", ["ci", "cd"])
@@ -84,10 +98,11 @@ class TestPypiDeployJob:
             "${{ fromJson(needs.zerv-versioning.outputs.versions).pep440 }}"
         )
 
-    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
+    def test_grants_only_trusted_publishing_and_deploy_events(self, workflow: str) -> None:
         assert _jobs(workflow)["deploy-pypi"]["permissions"] == {
-            "contents": "read",
+            "contents": "write",
             "id-token": "write",
+            "pull-requests": "read",
         }
 
     def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
@@ -95,28 +110,53 @@ class TestPypiDeployJob:
 
         if workflow == "ci":
             assert "check-pre-release" in job["needs"]
-            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} }}}}"
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} && {OWN_REPO} }}}}"
         else:
-            assert "if" not in job
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
 
 
 SEMVER = "${{ fromJson(needs.zerv-versioning.outputs.versions).semver }}"
 
 
+@pytest.mark.parametrize("workflow", ["ci", "cd"])
 class TestCratesDeployJob:
-    def test_ci_runs_on_every_pull_request(self) -> None:
-        job = _jobs("ci")["deploy-crates"]
+    def test_uploads_for_real_at_the_semver_version(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-crates"]["with"] == {"version": SEMVER}
 
-        assert "if" not in job
-        assert "check-pre-release" in job["needs"]
-
-    def test_ci_uploads_for_real_only_for_a_release_candidate(self) -> None:
-        assert _jobs("ci")["deploy-crates"]["with"] == {
-            "version": SEMVER,
-            "dry_run": "${{ needs.check-pre-release.outputs.is_valid != 'true' }}",
+    def test_grants_only_trusted_publishing_and_deploy_events(self, workflow: str) -> None:
+        assert _jobs(workflow)["deploy-crates"]["permissions"] == {
+            "contents": "write",
+            "id-token": "write",
+            "pull-requests": "read",
         }
 
-    def test_ci_stays_a_dry_run_on_a_manual_run(self) -> None:
+    def test_runs_in_ci_only_for_a_release_candidate(self, workflow: str) -> None:
+        job = _jobs(workflow)["deploy-crates"]
+
+        if workflow == "ci":
+            assert "check-pre-release" in job["needs"]
+            assert job["if"] == f"${{{{ {NOT_MANUAL} && {RELEASE_CANDIDATE} && {OWN_REPO} }}}}"
+        else:
+            assert job["if"] == f"${{{{ {OWN_REPO} }}}}"
+
+
+class TestCratesDryRunJob:
+    def test_runs_unless_the_pull_request_is_a_release_candidate(self) -> None:
+        job = _jobs("ci")["deploy-crates-dry-run"]
+
+        assert "check-pre-release" in job["needs"]
+        assert job["if"] == "${{ needs.check-pre-release.outputs.is_valid != 'true' }}"
+
+    def test_never_uploads(self) -> None:
+        job = _jobs("ci")["deploy-crates-dry-run"]
+
+        assert job["uses"] == _jobs("ci")["deploy-crates"]["uses"]
+        assert job["with"] == {"version": SEMVER, "dry_run": True}
+
+    def test_never_writes_the_repository_since_ordinary_pull_requests_run_it(self) -> None:
+        assert _jobs("ci")["deploy-crates-dry-run"]["permissions"] == {"contents": "read"}
+
+    def test_a_manual_run_is_never_a_release_candidate(self) -> None:
         ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
         check = (ROOT / ".github" / "workflows" / "shared-check-pr-label-and-branch.yml").read_text(
             encoding="utf-8"
@@ -130,19 +170,6 @@ class TestCratesDeployJob:
         )
         # and without the label is_valid is false, whatever the branch
         assert 'if [ "$HAS_LABEL" = "true" ] && [ "$IS_VALID_BRANCH" = "true" ]; then' in check
-        assert ci["jobs"]["deploy-crates"]["with"]["dry_run"] == (
-            "${{ needs.check-pre-release.outputs.is_valid != 'true' }}"
-        )
-
-    def test_cd_uploads_for_real(self) -> None:
-        assert _jobs("cd")["deploy-crates"]["with"] == {"version": SEMVER}
-
-    @pytest.mark.parametrize("workflow", ["ci", "cd"])
-    def test_grants_trusted_publishing_and_only_reads_the_repository(self, workflow: str) -> None:
-        assert _jobs(workflow)["deploy-crates"]["permissions"] == {
-            "contents": "read",
-            "id-token": "write",
-        }
 
 
 class TestSharedNpmUpload:
@@ -156,3 +183,8 @@ class TestSharedNpmUpload:
         assert steps["deploy"]["run"].startswith(
             'bake deploy --registry "$REGISTRY" --version "$VERSION"'
         )
+
+    def test_outlasts_the_longest_wait_for_npm(self) -> None:
+        longest = NPM_WAITS * NPM_RETRY_LIMIT_SECONDS + NPM_OTHER_WORK_SECONDS
+
+        assert _jobs("deploy-npm")["deploy-npm"]["timeout-minutes"] * 60 > longest

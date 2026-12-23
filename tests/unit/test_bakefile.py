@@ -1,11 +1,13 @@
 import importlib.util
 import inspect
 import json
+import subprocess
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
-from bake import context
+from bake import Context, context
 
 from tests.unit.conftest import Run
 
@@ -95,3 +97,27 @@ class TestLint:
             root_bakefile.MyBakebook().lint(no_tiers=True, include=["crate-files"])
 
         assert runs == [Run("cargo package --list --allow-dirty --quiet", "rust")]
+
+
+class TestCheckRegressedIn:
+    @pytest.fixture
+    def tag_on_origin(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        run = Context.run
+
+        def without_network(self: Context, cmd: Any, **kwargs: Any) -> Any:
+            if "ls-remote" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, "0b418cc\trefs/tags/v1.0.0\n", "")
+            return run(self, cmd, **kwargs)
+
+        monkeypatch.setattr(Context, "run", without_network)
+
+    @pytest.mark.usefixtures("tag_on_origin")
+    def test_accepts_a_version_without_a_unit(
+        self, root_bakefile: ModuleType, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with context(chdir=ROOT):
+            root_bakefile.MyBakebook().check_regressed_in(
+                title="fix: a defect", body="Regressed-in: v1.0.0"
+            )
+
+        assert "names tags on origin: v1.0.0" in "".join(capsys.readouterr())

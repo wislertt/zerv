@@ -1,5 +1,6 @@
 use zerv::test_utils::{
     GitRepoFixture,
+    TestDir,
     should_run_docker_tests,
 };
 
@@ -29,6 +30,29 @@ fn test_troubleshooting_conflicting_options_message() {
     assert!(
         stderr.contains("Cannot use --output-template with --output-prefix"),
         "expected the template/prefix conflict detail, got: {stderr}"
+    );
+}
+
+#[test]
+fn test_troubleshooting_piped_input_with_source_stdin() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    let repo = GitRepoFixture::tagged("v1.2.3")
+        .expect("Failed to create tagged git fixture")
+        .commit("second");
+    let outside_git = TestDir::new().expect("Failed to create test directory");
+
+    let piped = TestCommand::run_in(repo.path(), &["version", "--output-format", "zerv"]);
+    let output = TestCommand::new()
+        .current_dir(outside_git.path())
+        .args(["version", "--source", "stdin"])
+        .stdin(piped)
+        .assert_success();
+
+    assert_eq!(
+        output.stdout().trim(),
+        TestCommand::run_in(repo.path(), &["version"])
     );
 }
 

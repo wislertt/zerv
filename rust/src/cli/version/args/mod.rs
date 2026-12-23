@@ -51,12 +51,10 @@ pub struct VersionArgs {
 impl VersionArgs {
     /// Validate arguments and return early errors
     /// This provides early validation before VCS processing
-    pub fn validate(&mut self, stdin_content: Option<&str>) -> Result<(), crate::error::ZervError> {
+    pub fn validate(&mut self) -> Result<(), crate::error::ZervError> {
         Validation::validate_fallback_tag_version(&self.input, &self.overrides)?;
 
-        // Apply smart source default
-        self.input
-            .apply_smart_source_default(stdin_content.is_some());
+        self.input.apply_default_source();
 
         // Use shared validation for input/output
         CommonValidation::validate_io(&self.input, &self.output)?;

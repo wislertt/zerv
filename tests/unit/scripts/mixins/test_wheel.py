@@ -1,5 +1,8 @@
+import hashlib
+import io
 import json
 import subprocess
+import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -22,6 +25,8 @@ _MANIFESTS = {
     + "\n",
 }
 _BUILD_OUTPUTS = ("dist/old.whl", "target/package/old.crate", "python/src/zerv.data/scripts/zerv")
+# the settle phase reads the package name to look up; it uploads nothing
+_SETTLE_LOOKUP = Run("uv version", "python")
 _LINUX_GNU = "x86_64-unknown-linux-gnu"
 _LINUX_MUSL = "x86_64-unknown-linux-musl"
 
@@ -123,13 +128,16 @@ class TestDeploy:
         with context(chdir=project, dry_run=True):
             _Bakebook().deploy()
 
-        assert runs[-1].cmd == "uv publish --trusted-publishing always --index test-pypi"
+        assert runs == [
+            Run("uv publish --trusted-publishing always --index test-pypi", None),
+            _SETTLE_LOOKUP,
+        ]
 
     def test_pypi_deploy_needs_no_version(self, project: Path, runs: list[Run]) -> None:
         with context(chdir=project, dry_run=True):
             _Bakebook().deploy(registry="pypi")
 
-        assert runs == [Run("uv publish --trusted-publishing always", None)]
+        assert runs == [Run("uv publish --trusted-publishing always", None), _SETTLE_LOOKUP]
 
     @pytest.mark.parametrize("registry", ["crates", "pypi"])
     def test_a_registry_dry_run_says_in_the_report_that_nothing_was_uploaded(
@@ -144,12 +152,28 @@ class TestDeploy:
         assert ("info", f"Dry run: nothing uploaded to {registry}") in report
 
     @pytest.mark.usefixtures("runs")
-    def test_a_real_deploy_adds_no_dry_run_line(self, project: Path) -> None:
+    def test_a_real_deploy_waits_for_the_wheel_and_adds_no_dry_run_line(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (project / "dist/old.whl").unlink()
+        _fake_wheel(project / "dist")
+        [wheel] = (project / "dist").iterdir()
+        digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+        release = {"urls": [{"filename": wheel.name, "digests": {"sha256": digest}}]}
+        lookups: list[str] = []
+
+        def urlopen(request: urllib.request.Request, **_: Any) -> io.BytesIO:
+            lookups.append(request.full_url)
+            return io.BytesIO(json.dumps(release).encode())
+
+        monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+
         with context(chdir=project):
             book = _Bakebook()
             book.deploy(registry="pypi", token="pypi-token")
             report = [entry.message for entry in book.ctx.summary.entries]
 
+        assert lookups == ["https://pypi.org/pypi/zerv-version/1.2.3/json"]
         assert not any("Dry run" in message for message in report)
 
 

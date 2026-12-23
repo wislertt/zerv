@@ -1,0 +1,6 @@
+- **Automated checks**: before the fix, 14 of the 17 new CLI tests, 4 Rust library, 4 Python and 8 Node tests failed. Before this change, `python/tests/test_stdin.py` ran calls with an open stdin that never closes, but only for the Python package with `source="none"`.
+- **Repeated work**: the rule for when stdin is read is stated in `rust/src/cli/common/args/input.rs`, `scripts/codegen/model.py`, `docs/site/concepts/version.mdx`, `docs/site/troubleshooting/index.mdx`, `docs/site/library/rust.mdx`, `docs/site/library/javascript.mdx`, `docs/reference/architecture/cli.md` and `.agents/skills/verify-zerv/features/cli.md`. A grep found them, no check ties them together.
+- **Stale steering**: the stdin line in the Gotchas of `.agents/skills/verify-zerv/features/cli.md` described the old reading of any open stdin; it now says stdin is read only for the `stdin` source.
+- **Tool economy**: one worker context was not enough for the whole change (Rust CLI, three wrappers, docs and full checks); a second one did the help text, docs and checks.
+- **Navigation**: `bake test` run outside the venv stops at `maturin develop` with exit 127, though `.venv/bin/maturin` exists; it needs `.venv` activated, which `CONTRIBUTING.md` does not say (`.tracker/archive/npm-publish/issues/06-npm-docs.md` met it too).
+- **Read**: `docs/agents/debrief.md`

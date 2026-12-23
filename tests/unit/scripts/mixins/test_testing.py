@@ -46,3 +46,9 @@ class TestTestSteps:
             _Bakebook().test(no_tiers=True, include=["bun-install"])
 
         assert runs == [Run(install, None)]
+
+    def test_the_rust_suite_runs_the_doc_examples(self, tmp_path: Path, runs: list[Run]) -> None:
+        with context(chdir=tmp_path, dry_run=True):
+            _Bakebook().test(no_tiers=True, include=["rust-crate"])
+
+        assert Run("cargo test --doc -p zerv", None) in runs
