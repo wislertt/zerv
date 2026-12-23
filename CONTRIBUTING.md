@@ -38,5 +38,6 @@ Work is tracked as markdown files under `.tracker/`, committed to git. Read `doc
 - `bake test` runs the full suite with Docker Git and Docker tests, and writes `coverage/` (lcov, HTML, cobertura). To analyse it: `docs/reference/workflows/coverage.md`.
 - Fresh-clone setup, what mise cannot supply and more commands: `docs/reference/workflows/commands.md`.
 - Test without Docker: "Running without Docker" in `docs/reference/testing/overview.md`.
+- Title a pull request as a [Conventional Commit](https://www.conventionalcommits.org/), `type(scope): subject` with the scope optional: CI checks the title, which becomes the commit on `main`.
 - Release pipeline and semantic-release (maintainers): `docs/reference/workflows/cicd.md`. Every commit type merged to `main` cuts at least a patch release.
 - Verify a release on every channel with the `verify-release` skill.

@@ -96,13 +96,15 @@ Full documentation lives at [zerv.wisl.dev](https://zerv.wisl.dev):
 
 ## Development
 
+Install [mise](https://mise.jdx.dev/installing-mise.html), git and a C compiler first, and [activate mise](https://mise.jdx.dev/getting-started.html) in your shell so that it finds `bake`. [Development Setup](/docs/reference/workflows/commands.md#development-setup) covers running `bake` without activation, what mise cannot supply and testing without Docker.
+
 ```bash
 git clone https://github.com/wislertt/zerv.git
 cd zerv
 
 mise trust            # .mise.toml has settings, so mise asks for trust
-mise install          # bake and the other tools listed in .mise.toml
-bake setup-dev        # Rust toolchain, dependencies and pre-commit hooks
+mise install          # Rust, bake and the other tools listed in .mise.toml
+bake setup-dev        # Dependencies and pre-commit hooks
 
 bake test             # Full test suite, needs Docker running
 bake test -f          # Unit tiers only: Python, npm and bakefile tests, no Rust suite
@@ -112,8 +114,6 @@ bake lint --all-tiers # Adds clippy and the link checks, run before a pull reque
 bake codegen          # Regenerate the Python and TypeScript wrappers from the CLI arguments
 bake docs             # Local Mintlify docs dev server
 ```
-
-Install [mise](https://mise.jdx.dev/installing-mise.html), git and a C compiler first. [Development Setup](/docs/reference/workflows/commands.md#development-setup) covers running `bake` without mise activation, what mise cannot supply and testing without Docker.
 
 ## Contributing
 

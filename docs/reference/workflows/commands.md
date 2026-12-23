@@ -6,8 +6,8 @@
 
 ```bash
 mise trust      # .mise.toml has [settings], so read it, then trust it
-mise install    # installs bake and the other listed tools
-bake setup-dev  # installs the Rust toolchain, the dependencies and the pre-commit hooks
+mise install    # installs Rust, bake and the other listed tools
+bake setup-dev  # installs the dependencies and the pre-commit hooks
 ```
 
 To run `bake` by name, [activate mise](https://mise.jdx.dev/getting-started.html) or put its shims on `PATH`. Without either, run `mise exec -- bake <command>`.
