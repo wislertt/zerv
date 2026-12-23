@@ -33,7 +33,7 @@ Use `zerv version` when CI metadata should decide, or when rendering from a know
 Branch decides the channel (repo tagged `v1.0.0`):
 
 ```bash
-zerv flow          # on main
+zerv flow          # at the v1.0.0 tag
 # → 1.0.0
 
 zerv flow          # on develop, 3 commits past the tag

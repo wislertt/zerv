@@ -1,0 +1,106 @@
+use zerv::test_utils::{
+    GitRepoFixture,
+    assert_version_expectation,
+    should_run_docker_tests,
+};
+
+use crate::util::TestCommand;
+
+fn on_new_branch(repo: GitRepoFixture, branch: &str) -> GitRepoFixture {
+    repo.execute_git(&["checkout", "-B", branch])
+        .unwrap_or_else(|e| panic!("{e}"));
+    repo
+}
+
+fn flow(repo: &GitRepoFixture) -> String {
+    TestCommand::run_in(repo.path(), &["flow"])
+}
+
+#[test]
+fn test_concepts_flow_no_branch_is_special() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    let repo = on_new_branch(
+        GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture"),
+        "main",
+    );
+    assert_eq!(flow(&repo), "1.0.0", "tagged commit, clean tree");
+
+    let repo = repo.commit("second");
+    assert_version_expectation(
+        r"1.0.1-alpha.{regex:\d+}.post.1+main.1.g{hex:7}",
+        &flow(&repo),
+    );
+}
+
+#[test]
+fn test_concepts_flow_commit_post_mode() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    let mut repo = on_new_branch(
+        GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture"),
+        "develop",
+    );
+    for distance in 1..=7 {
+        repo = repo.commit(&format!("commit {distance}"));
+        if [1, 6, 7].contains(&distance) {
+            assert_version_expectation(
+                &format!("1.0.1-beta.1.post.{distance}+develop.{distance}.g{{hex:7}}"),
+                &flow(&repo),
+            );
+        }
+    }
+}
+
+#[test]
+fn test_concepts_flow_tag_post_mode() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    let repo = on_new_branch(
+        GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture"),
+        "release/1",
+    )
+    .create_tag("v1.0.1-rc.1.post.1");
+    assert_eq!(flow(&repo), "1.0.1-rc.1.post.1");
+
+    let repo = repo.commit("first");
+    assert_version_expectation(
+        "1.0.1-rc.1.post.2.dev.{timestamp:now}+release.1.1.g{hex:7}",
+        &flow(&repo),
+    );
+    let repo = repo.commit("second");
+    assert_version_expectation(
+        "1.0.1-rc.1.post.2.dev.{timestamp:now}+release.1.2.g{hex:7}",
+        &flow(&repo),
+    );
+
+    let repo = repo.create_tag("v1.0.1-rc.1.post.2");
+    assert_eq!(flow(&repo), "1.0.1-rc.1.post.2");
+
+    let repo = repo.commit("third");
+    assert_version_expectation(
+        "1.0.1-rc.1.post.3.dev.{timestamp:now}+release.1.1.g{hex:7}",
+        &flow(&repo),
+    );
+}
+
+#[test]
+fn test_concepts_flow_build_context() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    let repo = on_new_branch(
+        GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture"),
+        "feature/user-auth",
+    )
+    .commit("first")
+    .commit("second")
+    .commit("third");
+    assert_version_expectation(
+        r"1.0.1-alpha.{regex:\d+}.post.3+feature.user.auth.3.g{hex:7}",
+        &flow(&repo),
+    );
+}

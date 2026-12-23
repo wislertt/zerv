@@ -63,7 +63,11 @@ beta, rc) with optional numbers:
 pattern matching and user configuration. See the
 [branch rules on the flow CLI page](/cli/flow#branch-rules).
 
-**Clean branches**: `main`, `master` → no pre-release (clean releases).
+**No special branches**: `main` and `master` are matched like any other branch. Output is the
+tag's version as it stands only on a tagged commit with a clean working tree. Otherwise the
+matching branch rule applies, and `main` falls under `*` (`alpha`).
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_no_branch_is_special */}
 
 ## Post-release resolution
 
@@ -181,7 +185,7 @@ gitGraph
 - **Version progression**: base version updates when syncing (`1.0.1` → `1.0.2`)
 - **Dirty state**: uncommitted changes show `.dev.timestamp` suffix
 - **Nested branches**: `feature-3` branches from `feature-2` with independent versioning
-- **Clean releases**: main branch maintains semantic versions on merges
+- **Clean releases**: a tagged merge on main gets the tag's version
 
 {/* Corresponding test: rust/tests/integration_tests/flow/scenarios/trunk_based.rs:test_trunk_based_development_flow */}
 
@@ -256,7 +260,7 @@ gitGraph
 - **Beta pre-releases**: develop branch uses `beta` for integration builds
 - **Alpha pre-releases**: feature branches use `alpha` with hash-based identification
 - **RC pre-releases**: release branches use `rc` for release candidates
-- **Clean releases**: main branch maintains clean versions without pre-release suffixes
+- **Clean releases**: tagged commits on main get the tag's version, without a pre-release suffix
 - **Hotfix flow**: emergency fixes from main with proper version propagation
 - **Branch synchronization**: develop branch syncs with main releases
 
@@ -310,7 +314,7 @@ gitGraph
 - **release/1**: `1.0.1-rc.1.post.1` → `1.0.1-rc.1.post.2` → `1.0.1-rc.1.post.3` (abandoned)
 - **release/2**: created from `release/1`'s second commit (`1.0.1-rc.1.post.2`), continues as
   `1.0.1-rc.2.post.3` → `1.0.1-rc.2.post.4`
-- **Main**: clean progression `1.0.0` → `1.1.0` (only from the successful `release/2` merge)
+- **Main**: tagged commits progress `1.0.0` → `1.1.0` (only from the successful `release/2` merge)
 
 **Key behaviors demonstrated**:
 
@@ -321,8 +325,8 @@ gitGraph
 - **Abandonment handling**: unmerged branches don't affect final release versions on main
 - **Cascade management**: complex branching scenarios where releases feed into other releases
   are handled transparently
-- **Clean main branch**: main only receives versions from successfully merged releases,
-  maintaining clean semantic versioning
+- **Clean main branch**: only successfully merged releases are tagged on main, so its tagged
+  commits keep clean semantic versions
 
 {/* Corresponding test: rust/tests/integration_tests/flow/scenarios/complex_release_branch.rs:test_complex_release_branch_abandonment */}
 
