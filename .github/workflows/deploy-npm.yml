@@ -25,7 +25,7 @@ jobs:
         name: deploy-npm
         if: ${{ (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) }}
         runs-on: ubuntu-26.04
-        timeout-minutes: 30
+        timeout-minutes: 25
         env:
             REGISTRY: npm
             VERSION: ${{ inputs.version }}

@@ -2,7 +2,7 @@
 
 zerv ships one Rust core three ways: a crate on crates.io, a wheel on PyPI and a package on npm. Each gets its own top-level folder with the same inner shape: `rust/` (`Cargo.toml`, `src/`, `tests/`), `python/` (`pyproject.toml`, `src/zerv/`, `tests/`) and `nodejs/` (`package.json`, `src/`, `tests/`). The root holds only repo-wide things: a virtual Cargo workspace (`members = ["rust"]`) so `Cargo.lock` and `target/` stay shared, a non-published `pyproject.toml` that is the environment for bakefile itself and a uv workspace root for `python/`, plus docs, CI and tooling. The JS package uses bun as package manager, with no root `package.json`, and its tests run on Node because that is what users run.
 
-The repo keeps a single root `bakefile.py` whose Bakebook inherits `RustSpace`, `PythonSpace` and `BunSpace`. Each Space is pointed at its folder through bakelib's Project folders (`rust_project_dir`, `python_project_dir`, `node_project_dir`). Until bakefile 0.0.103b1 shipped them, zerv staged these changes in `bakelib_next/`. zerv-specific commands live as mixins in `scripts/mixins/` (not `bake`, which would shadow the bake import package), so `bakefile.py` only composes them.
+The repo keeps a single root `bakefile.py` whose Bakebook inherits `RustSpace`, `PythonSpace` and `BunSpace`. Each Space is pointed at its folder through bakelib's Project folders (`rust_project_dir`, `python_project_dir`, `node_project_dir`). zerv-specific commands live as mixins in `scripts/mixins/` (not `bake`, which would shadow the bake import package), so `bakefile.py` only composes them.
 
 ## Considered Options
 
@@ -14,7 +14,7 @@ The repo keeps a single root `bakefile.py` whose Bakebook inherits `RustSpace`, 
 
 ## Consequences
 
-- zerv relies on bakelib for a `cwd=` on lint steps, a Project folder per Space, lockfile lookup that walks up to the workspace root and a `package.json` version source (bakefile `>=0.0.103b1.post1`; spec in bakefile's `.tracker/active/zerv-poc-fixes/spec.md`).
+- zerv relies on bakelib for a `cwd=` on lint steps, a Project folder per Space, lockfile lookup that walks up to the workspace root and a `package.json` version source (bakefile `>=0.0.103b1.post1`).
 - A Space linting `python/` no longer sees the root Python files (`bakefile.py`, `scripts/`, `tests/`), so the root adds its own lint step for them.
 - Commands with the same name in two Spaces collide in one Bakebook (`build` resolves to one of them), so zerv names its own commands per language where that matters.
 - The crate publishes from an allowlist (`include`), like clap, so crates.io gets only `src/`, `Cargo.toml`, `Cargo.lock`, `README.md` and `LICENSE` (a symlink to the root file).

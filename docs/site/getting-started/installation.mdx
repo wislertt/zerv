@@ -95,7 +95,7 @@ zerv.version(source="stdin", stdin=ZERV_RON, output_format="semver")
 
 Every CLI option of `version`, `flow`, `check` and `render` maps to a snake_case keyword argument, except `--directory`, which is `repo_path`.
 
-A failed call raises `zerv.ZervError`, a `RuntimeError`. Match on `err.kind`, the same stable
+A failed call raises `zerv.ZervError`, a `RuntimeError`. Match on `err.kind`, the same
 kind the CLI writes with `ZERV_ERROR_FORMAT=json` (see [Error kinds](/cli/zerv#error-kinds)).
 `err.message` is the CLI error message and may change between releases:
 

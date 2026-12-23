@@ -47,6 +47,14 @@ class TestTestSteps:
 
         assert runs == [Run(install, None)]
 
+    def test_maturin_runs_from_the_project_venv_without_activation(
+        self, tmp_path: Path, runs: list[Run]
+    ) -> None:
+        with context(chdir=tmp_path, dry_run=True):
+            _Bakebook().test(no_tiers=True, include=["maturin-develop"])
+
+        assert runs == [Run("uv run --no-sync maturin develop", "python")]
+
     def test_the_rust_suite_runs_the_doc_examples(self, tmp_path: Path, runs: list[Run]) -> None:
         with context(chdir=tmp_path, dry_run=True):
             _Bakebook().test(no_tiers=True, include=["rust-crate"])

@@ -61,7 +61,7 @@ Document test modules with `//!` inner doc comments explaining what they test:
 
 ```rust
 mod schema_preset_standard {
-    //! Tests for the built-in zerv-standard schema preset.
+    //! Tests for the built-in `standard` schema preset.
     //!
     //! Covers all three tiers:
     //! - Tier 1: Tagged, clean (major.minor.patch)

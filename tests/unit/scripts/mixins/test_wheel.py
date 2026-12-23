@@ -63,7 +63,7 @@ def _fake_wheel(dist: Path, binary: str = "zerv", content: str = "binary") -> No
 @pytest.fixture
 def maturin_writes_wheel(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def run(_self: Context, cmd: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-        if cmd.startswith("maturin build"):
+        if cmd.startswith("uv run --no-sync maturin build"):
             _fake_wheel(project / "dist")
         # the build-version context reads the version before it sets one
         stdout = "zerv-version 1.2.3" if cmd == "uv version" else ""
@@ -102,6 +102,34 @@ class TestBuild:
             planned = _Bakebook()._get_build_steps("9.9.9", target=target)
 
         assert sorted(planned) == sorted(steps)
+
+    @pytest.mark.parametrize(
+        ("target", "commands"),
+        [
+            (None, ["build --release --strip --out ../dist/", "sdist --out ../dist/"]),
+            (
+                "aarch64-apple-darwin",
+                ["build --release --strip --out ../dist/ --target aarch64-apple-darwin"],
+            ),
+            (
+                _LINUX_GNU,
+                [
+                    f"build --release --strip --out ../dist/ --target {_LINUX_GNU} "
+                    "--zig --compatibility manylinux_2_17",
+                    "sdist --out ../dist/",
+                ],
+            ),
+        ],
+    )
+    def test_maturin_runs_from_the_project_venv_without_activation(
+        self, project: Path, runs: list[Run], target: str | None, commands: list[str]
+    ) -> None:
+        with context(chdir=project, dry_run=True):
+            _Bakebook().build(version="1.2.3", target=target)
+
+        assert [run for run in runs if "maturin" in run.cmd] == [
+            Run(f"uv run --no-sync maturin {command}", "python") for command in commands
+        ]
 
     @pytest.mark.usefixtures("maturin_writes_wheel")
     def test_clears_dist_and_data_and_builds_the_wheel(self, project: Path) -> None:

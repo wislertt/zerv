@@ -1,5 +1,7 @@
 # Module Architecture
 
+Read `docs/adr/0002-one-folder-per-language.md` before adding a top-level folder, a bake command or a file the published crate needs.
+
 ## Key Modules
 
 - **`rust/src/vcs/`**: Version Control System abstraction (Git only) - extracts metadata
