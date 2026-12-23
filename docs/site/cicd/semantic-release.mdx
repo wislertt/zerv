@@ -16,8 +16,8 @@ The split in practice:
 | Git state                 | Who versions it  | Result                                             |
 | ------------------------- | ---------------- | -------------------------------------------------- |
 | Release commit on main    | semantic-release | `1.2.0` (tagged, changelog, published)             |
-| Pull request head         | zerv             | `1.2.0-alpha.42954.post.1+feature.auth.1.g4e9af24` |
-| develop integration build | zerv             | `1.2.0-beta.1.post.7+develop.7.ga1b2c3d`           |
+| Pull request head         | zerv             | `1.2.1-alpha.42954.post.1+feature.auth.1.g4e9af24` |
+| develop integration build | zerv             | `1.2.1-beta.1.post.7+develop.7.ga1b2c3d`           |
 | Dirty local working tree  | zerv             | `…-alpha.…dev.<timestamp>+…`                       |
 
 zerv never writes tags or parses commit messages, so it cannot interfere with
@@ -85,6 +85,8 @@ jobs:
 ```
 
 - **semantic-release** tags and publishes a GitHub release when the commits call for one.
+  With the default `angular` preset, `feat!: ...` releases nothing: mark a breaking change with
+  a `BREAKING CHANGE:` footer.
   The plugin list leaves out the default npm plugin, which fails without a `package.json`.
 - **zerv-versioning** ([GitHub Actions](/cicd/github-actions)) versions every build,
   including pushes that release nothing. `overridden_tag_version` pins it to
