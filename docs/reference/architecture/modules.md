@@ -1,11 +1,6 @@
 # Module Architecture
 
-## Layout
-
-- Each published package has its own folder: `rust/` (crate), `python/` (wheel) and `nodejs/` (npm). The root holds only repo-wide things: the Cargo and uv workspaces with their lockfiles, one `bakefile.py`, docs, CI and tooling.
-- The lint steps of a package see only its folder, so `scripts/mixins/root_lint.py` lints the root's own Python files (`bakefile.py`, `scripts/`, `tests/`).
-- All bake commands share the root Bakebook, where two of the same name collide. Name a command for its language where that matters, such as `smoke-js`.
-- crates.io gets only the files in the `include` allowlist of `rust/Cargo.toml`. A new file outside `rust/src/` that the crate needs goes in that list.
+Read `docs/adr/0002-one-folder-per-language.md` before adding a top-level folder, a bake command or a file the published crate needs.
 
 ## Key Modules
 
