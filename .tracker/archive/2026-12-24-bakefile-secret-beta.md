@@ -1,0 +1,3 @@
+- **Repeated work**: a bakefile pin bump fails `managed-content-drift` until `bake mc sync` runs, so the pin and the synced managed files go in one commit.
+- **Stale steering**: `tests/unit/conftest.py` patched a bakelib registry class that bakefile 0.0.141b5.post11 removed, which stops every test in `tests/unit/` at import.
+- **Read**: `CONTRIBUTING.md`
