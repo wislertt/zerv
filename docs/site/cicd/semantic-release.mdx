@@ -16,9 +16,11 @@ The split in practice:
 | Git state                 | Who versions it  | Result                                             |
 | ------------------------- | ---------------- | -------------------------------------------------- |
 | Release commit on main    | semantic-release | `1.2.0` (tagged, changelog, published)             |
-| Pull request head         | zerv             | `1.2.1-alpha.42954.post.1+feature.auth.1.g4e9af24` |
+| Pull request head         | zerv             | `1.2.1-alpha.92409.post.1+feature.auth.1.g4e9af24` |
 | develop integration build | zerv             | `1.2.1-beta.1.post.7+develop.7.ga1b2c3d`           |
 | Dirty local working tree  | zerv             | `…-alpha.…dev.<timestamp>+…`                       |
+
+{/* Corresponding test: rust/tests/integration_tests/docs/cicd_semantic_release.rs:test_semantic_release_pull_request_head */}
 
 zerv never writes tags or parses commit messages, so it cannot interfere with
 semantic-release's decisions. It only reads the tag semantic-release left behind.
