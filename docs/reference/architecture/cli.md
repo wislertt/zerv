@@ -1,24 +1,16 @@
-# CLI Implementation Standards
+# CLI
 
-## Core Commands
+`zerv --help` and `zerv <command> --help` list the commands, options and defaults. This page holds how they fit together.
 
-- `zerv version [OPTIONS]` - Main version processing pipeline
-- `zerv check <version> [OPTIONS]` - Validation-only command
+- `zerv version` computes a version from the source and the options.
+- `zerv flow` wraps `zerv version` and works out the prerelease part from the branch.
+- `zerv check` validates a version string.
+- `zerv render` converts or reformats a version string.
 
-## Essential CLI Options
+`--source` decides where the version data comes from:
 
-**Input Sources:**
+- `git` reads the repository.
+- `stdin` reads Zerv RON, and is the only source that reads standard input.
+- `none` reads nothing: the override options give all the data.
 
-- `--source git` (default) - Auto-detect Git
-- `--source stdin` - Read Zerv RON from stdin, the only source that reads it
-
-**Schema Control:**
-
-- `--schema zerv-default` (default) - Tier-aware schema
-- `--schema-ron <ron>` - Custom RON schema
-
-**Output Control:**
-
-- `--output-format <format>` - Target format: pep440, semver
-- `--output-template <template>` - Custom template string
-- `--output-prefix [prefix]` - Add prefix (defaults to "v")
+`--schema` takes a preset name from `rust/src/schema/names.rs`, and `--schema-ron` a custom schema.

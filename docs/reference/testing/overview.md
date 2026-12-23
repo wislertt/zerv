@@ -2,8 +2,8 @@
 
 ## Environment Variables
 
-- `ZERV_TEST_NATIVE_GIT=true`: Use native Git (set in CI)
-- `ZERV_TEST_DOCKER=true`: Enable Docker-dependent tests
+- `ZERV_TEST_NATIVE_GIT` (default `false`): use native Git instead of Docker Git. CI sets it to `true`.
+- `ZERV_TEST_DOCKER` (default `true`): run the Docker-dependent tests.
 
 ## Configuration
 
@@ -15,7 +15,7 @@ Centralized config in `rust/src/config/env.rs`:
 ## Running Tests
 
 ```bash
-# Run all tests
+# Run all tests, Docker tests included
 cargo test
 
 # Run specific test
@@ -23,9 +23,6 @@ cargo test test_name -- --exact
 
 # Run without Docker (fast, coverage gaps)
 ZERV_TEST_DOCKER=false cargo test
-
-# Run with full coverage
-ZERV_TEST_DOCKER=true cargo test
 ```
 
 ## rstest Testing Framework
@@ -41,7 +38,6 @@ use rstest::{fixture, rstest};
 fn tier_1_fixture() -> ZervFixture {
     ZervFixture::new()
         .with_version(1, 0, 0)
-        .with_standard_tier_1()
 }
 
 #[rstest]

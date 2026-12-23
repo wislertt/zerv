@@ -85,12 +85,13 @@ fn test_example() {
 
 ## Docker Flaky Test Troubleshooting
 
-If you encounter flaky Docker-related Git test failures, check the retry logic at `rust/src/test_utils/git/docker.rs:208-227`.
+If you encounter flaky Docker-related Git test failures, check the retry logic in `execute_docker_command_with_retry` (`rust/src/test_utils/git/docker.rs`).
 
 **Common transient error patterns** (should auto-retry):
 
 - `"cannot update ref"` - Git reference update race condition
 - `"nonexistent object"` - Object not yet visible to Git
 - `"is not a valid object"` - Object consistency check failure
+- `"unable to read tree"` - Tree object not yet readable
 
 Add new patterns to the retry condition if needed. Do NOT add retry logic for legitimate errors.

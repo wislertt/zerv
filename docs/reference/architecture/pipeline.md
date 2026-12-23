@@ -14,9 +14,13 @@ Input → Version Object → Zerv Object → Transform → Output Version Object
 
 ## State-Based Versioning Tiers
 
-- **Tier 1** (Tagged, clean): `major.minor.patch`
-- **Tier 2** (Distance, clean): `major.minor.patch.post<distance>+branch.<commit>`
-- **Tier 3** (Dirty): `major.minor.patch.dev<timestamp>+branch.<commit>`
+The presets `standard` and `calver` pick their parts from the repository state (`rust/src/schema/presets.rs`). For `standard`:
+
+- **Tier 1** (on a tag, clean): `1.2.3`, or `1.2.3-rc.1` on a prerelease tag.
+- **Tier 2** (commits after the tag, clean): adds the post part and the build context `+<branch>.<distance>.g<hash>`, as in `1.2.3+feature.login.5.gabcdef1`.
+- **Tier 3** (dirty): also adds the dev part, as in `1.2.3-post.5.dev.99+feature.login.5.gabcdef1`.
+
+A part with no value is left out: distance alone does not set the post part. The `-no-context` presets drop the build context, and the `-base` ones fix the parts whatever the state.
 
 ## Test Infrastructure
 

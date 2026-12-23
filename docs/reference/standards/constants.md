@@ -1,34 +1,7 @@
-# Constants Usage - MANDATORY
+# Constants
 
-**NEVER use bare string literals for field names, formats, sources, or schema names.**
+Use the constant, not a bare string, for a field, format, source or schema name and for an environment variable:
 
-## Available Constants
-
-```rust
-use crate::utils::constants::{fields, formats, sources, schema_names};
-
-// Field names: fields::MAJOR, fields::MINOR, fields::PATCH, etc.
-// Format names: formats::SEMVER, formats::PEP440, formats::ZERV
-// Source names: sources::GIT, sources::STDIN
-// Schema names: schema_names::ZERV_STANDARD, schema_names::ZERV_CALVER
-```
-
-## Example
-
-```rust
-// ✅ GOOD
-use crate::utils::constants::{fields, formats};
-
-match field_name.as_str() {
-    fields::MAJOR => handle_major(),
-    fields::MINOR => handle_minor(),
-    _ => return Err(ZervError::UnknownField(field_name.to_string())),
-}
-
-// ❌ BAD
-match field_name.as_str() {
-    "major" => handle_major(),
-    "minor" => handle_minor(),
-    _ => return Err(ZervError::UnknownField(field_name.to_string())),
-}
-```
+- Fields, formats, sources and the other shared names: the modules of `crate::utils::constants` (`rust/src/utils/constants.rs`), such as `shared_constants::MAJOR`, `formats::SEMVER` and `sources::GIT`.
+- Schema presets: `crate::schema::schema_preset_names` (`rust/src/schema/names.rs`), such as `schema_preset_names::STANDARD`.
+- Environment variables: `crate::config::EnvVars` (`rust/src/config/env.rs`).
