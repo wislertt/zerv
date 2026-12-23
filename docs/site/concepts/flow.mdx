@@ -45,9 +45,11 @@ provides additional verbose information for easier interpretation and traceabili
 
 - **Tagged release**: `1.0.1`
 - **Tagged pre-release**: `2.0.1-rc.1.post.2`
-- **Branch from tagged release**: `1.0.1-alpha.54321.post.1+feature.login.1.gf4a8b9c`
-- **Branch from tagged pre-release**: `2.0.1-alpha.98765.post.3+fix.auth.bug.1.gc9d8e7f`
-- **Uncommitted changes**: `2.0.1-alpha.98765.post.4.dev.1729924622+fix.auth.bug.1.gc9d8e7f`
+- **Branch from tagged release**: `1.0.1-alpha.15096.post.1+feature.login.1.gf4a8b9c`
+- **Branch from tagged pre-release**: `2.0.1-alpha.18350.post.3+fix.auth.bug.1.gc9d8e7f`
+- **Uncommitted changes**: `2.0.1-alpha.18350.post.3.dev.1729924622+fix.auth.bug.1.gc9d8e7f`
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_version_variations */}
 
 ## Pre-release resolution
 
@@ -75,6 +77,12 @@ matching branch rule applies, and `main` falls under `*` (`alpha`).
 
 {/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_no_branch_is_special */}
 
+<Note>
+    A detached `HEAD`, the usual state in CI, has no branch name, so no branch rule but `*` matches. Pass
+    the name with `--bumped-branch`; see [writing your own
+    step](/cicd/github-actions#writing-your-own-step).
+</Note>
+
 ## Post-release resolution
 
 The post number is the tag's own post (0 if it has none) plus `N`. Each
@@ -90,7 +98,7 @@ The post number is the tag's own post (0 if it has none) plus `N`. Each
 ```
 main: v1.0.0 (tag)
 └── release/1 (created) → create tag v1.0.1-rc.1.post.1
-    └── 1 commit → 1.0.1-rc.1.post.2.dev.1729924622  (same post, dev timestamp)
+    └── 1 commit → 1.0.1-rc.1.post.2.dev.1729924622  (post + 1, dev timestamp)
     └── 2 commits → 1.0.1-rc.1.post.2.dev.1729924623  (same post, dev timestamp)
     └── create tag → 1.0.1-rc.1.post.2  (new tag increments post)
     └── more commits → 1.0.1-rc.1.post.3.dev.1729924624  (new post, dev timestamp)
@@ -112,7 +120,12 @@ main: v1.0.0 (tag)
 
 These diagrams show how flow behaves across branching strategies. To keep them readable,
 build context is omitted from version strings; dirty state (`.dev.timestamp`) is shown where
-relevant.
+relevant. The numbers assume git's default merge, which fast-forwards when it can: a merge
+commit forced with `--no-ff` adds one to the distance.
+
+`release/*` uses `tag` post mode, so the release commits below carry a tag. zerv never writes
+tags: your CI tags each release commit with the version shown. An untagged release commit
+shows the next post number with `.dev`.
 
 A commit shown as `1.0.1-alpha.12345.post.3.dev.1729924622` here reads
 `1.0.1-alpha.12345.post.3.dev.1729924622+feature.user.auth.3.ga1b2c3d` with build context
@@ -250,10 +263,10 @@ gitGraph
     %% Step 9: Release branch preparation
     branch release/1 order: 2
     checkout release/1
-    commit id: "1.0.2-rc.1.post.1"
-    commit id: "1.0.2-rc.1.post.2"
+    commit id: "1.0.2-rc.1.post.1" tag: "v1.0.2-rc.1.post.1"
+    commit id: "1.0.2-rc.1.post.2" tag: "v1.0.2-rc.1.post.2"
     commit type:REVERSE id: "1.0.2-rc.1.post.3.dev.{timestamp}" tag: "uncommitted"
-    commit id: "1.0.2-rc.1.post.3"
+    commit id: "1.0.2-rc.1.post.3" tag: "v1.0.2-rc.1.post.3"
 
     checkout main
     %% Step 10: Final release: merge release/1 to main
@@ -295,23 +308,23 @@ gitGraph
     %% Step 2: Create release/1 from main for next release preparation
     branch release/1 order: 2
     checkout release/1
-    commit id: "1.0.1-rc.1.post.1"
-    commit id: "1.0.1-rc.1.post.2"
+    commit id: "1.0.1-rc.1.post.1" tag: "v1.0.1-rc.1.post.1"
+    commit id: "1.0.1-rc.1.post.2" tag: "v1.0.1-rc.1.post.2"
 
     %% Step 3: Create release/2 from the second commit of release/1 (before issues)
     %% release/1 at this point: 1.0.1-rc.1.post.2, so release/2 continues from there
     checkout release/1
     branch release/2 order: 1
     checkout release/2
-    commit id: "1.0.1-rc.2.post.3"
+    commit id: "1.0.1-rc.2.post.3" tag: "v1.0.1-rc.2.post.3"
 
     %% Step 4: Go back to release/1 and add the problematic third commit (issues found)
     checkout release/1
-    commit id: "1.0.1-rc.1.post.3" tag: "issues found"
+    commit id: "1.0.1-rc.1.post.3" tag: "v1.0.1-rc.1.post.3, issues found"
 
     %% Step 5: release/2 completes preparation successfully
     checkout release/2
-    commit id: "1.0.1-rc.2.post.4"
+    commit id: "1.0.1-rc.2.post.4" tag: "v1.0.1-rc.2.post.4"
 
     %% Step 6: Merge release/2 to main and release v1.1.0
     checkout main

@@ -35,6 +35,46 @@ fn test_concepts_flow_no_branch_is_special() {
 }
 
 #[test]
+fn test_concepts_flow_version_variations() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    for tag in ["v1.0.1", "v2.0.1-rc.1.post.2"] {
+        let repo = on_new_branch(
+            GitRepoFixture::tagged(tag).expect("Failed to create tagged git fixture"),
+            "main",
+        );
+        assert_eq!(flow(&repo), tag.trim_start_matches('v'), "on the tag");
+    }
+
+    let repo = on_new_branch(
+        GitRepoFixture::tagged("v1.0.0").expect("Failed to create tagged git fixture"),
+        "feature/login",
+    )
+    .commit("first");
+    assert_version_expectation(
+        "1.0.1-alpha.15096.post.1+feature.login.1.g{hex:7}",
+        &flow(&repo),
+    );
+
+    let repo = on_new_branch(
+        GitRepoFixture::tagged("v2.0.1-rc.1.post.2").expect("Failed to create tagged git fixture"),
+        "fix/auth-bug",
+    )
+    .commit("first");
+    assert_version_expectation(
+        "2.0.1-alpha.18350.post.3+fix.auth.bug.1.g{hex:7}",
+        &flow(&repo),
+    );
+
+    let repo = repo.with_dirty();
+    assert_version_expectation(
+        "2.0.1-alpha.18350.post.3.dev.{timestamp:now}+fix.auth.bug.1.g{hex:7}",
+        &flow(&repo),
+    );
+}
+
+#[test]
 fn test_concepts_flow_commit_post_mode() {
     if !should_run_docker_tests() {
         return;
