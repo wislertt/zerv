@@ -46,6 +46,13 @@ fn test_override_controls_documentation_examples() {
     // feature/test, one commit after the tag, clean
     repo.execute_git(&["checkout", "-b", "feature/test"])
         .unwrap_or_else(|e| panic!("{e}"));
+    assert_flow(
+        &repo,
+        &[(
+            "--dirty",
+            &format!("1.0.1-alpha.{hash}.post.0.dev.{{timestamp:now}}+feature.test.0.g{{hex:7}}"),
+        )],
+    );
     let repo = repo.commit("first");
     assert_flow(
         &repo,
