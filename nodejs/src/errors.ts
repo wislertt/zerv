@@ -7,9 +7,9 @@ export const BINARY_NOT_FOUND_KIND = "BinaryNotFound"
  * A failed zerv command.
  *
  * `kind` is the name of the Rust `ZervError` variant (such as `"NoTagsFound"`). Match on
- * it, not on `message`, which is human-readable text. Two kinds come from the wrapper itself:
- * `"BinaryNotFound"` when no zerv binary can be located, and `"Unknown"` when the binary
- * exited without a JSON error line (for example, a crash).
+ * it, not on `message`, which is human-readable text and may change between releases. Two
+ * kinds come from the wrapper itself: `"BinaryNotFound"` when no zerv binary can be located,
+ * and `"Unknown"` when the binary exited without a JSON error line (for example, a crash).
  */
 export class ZervError extends Error {
     readonly kind: string
