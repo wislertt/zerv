@@ -70,7 +70,7 @@ The npm package also exposes a [JavaScript and TypeScript API](https://zerv.wisl
 ```bash
 # The current branch determines the output
 zerv flow
-# → 1.0.0 (on main branch with tag v1.0.0)
+# → 1.0.0 (at the v1.0.0 tag)
 # → 1.0.1-rc.1.post.3 (on release branch with pre-release tag)
 # → 1.0.1-beta.1.post.3+develop.3.gf297dd0 (on develop branch)
 # → 1.0.1-alpha.59394.post.1+feature.new.auth.1.g4e9af24 (on feature branch)
@@ -96,27 +96,28 @@ Full documentation lives at [zerv.wisl.dev](https://zerv.wisl.dev):
 
 ## Development
 
+Install [mise](https://mise.jdx.dev/installing-mise.html), git and a C compiler first, and [activate mise](https://mise.jdx.dev/getting-started.html) in your shell so that it finds `bake`. [Development Setup](/docs/reference/workflows/commands.md#development-setup) covers running `bake` without activation, what mise cannot supply and testing without Docker.
+
 ```bash
 git clone https://github.com/wislertt/zerv.git
 cd zerv
 
-uv tool install bakefile
+mise trust            # .mise.toml has settings, so mise asks for trust
+mise install          # Rust, bake and the other tools listed in .mise.toml
+bake setup-dev        # Dependencies and pre-commit hooks
 
-bake setup-dev        # Install pre-commit hooks and cargo-tarpaulin
-
-bake test             # Full test suite (Docker Git + Docker tests enabled)
+bake test             # Full test suite, needs Docker running
 bake test -f          # Unit tiers only: Python, npm and bakefile tests, no Rust suite
 bake test --plan      # The test steps and their tiers
-bake lint             # Formatting and clippy checks
-bake codegen          # Regenerate the Python wrapper from the CLI arguments
+bake lint             # Formatting and the fast checks
+bake lint --all-tiers # Adds clippy and the link checks, run before a pull request
+bake codegen          # Regenerate the Python and TypeScript wrappers from the CLI arguments
 bake docs             # Local Mintlify docs dev server
 ```
 
-The project uses [uv](https://github.com/astral-sh/uv) and [mise](https://github.com/jdx/mise) for dependency and tool management.
-
 ## Contributing
 
-Contributions are welcome. See [AGENTS.md](/AGENTS.md) for development guidelines, including project structure, testing conventions, and the development workflow.
+Contributions are welcome. Start with [CONTRIBUTING.md](/CONTRIBUTING.md): setup, the checks to run before a pull request, and how releases are cut.
 
 ## Author
 

@@ -10,7 +10,7 @@ Error: Unknown schema: standard-bse
 
 The `--schema` value is not a built-in preset name. Preset names come from the built-in
 list in the [schema system](/concepts/schema-system) — most often this error is a typo
-(`standard-bse` for `standard-semver`).
+(`standard-bse` for `standard-base`).
 
 ## Reproduce
 
@@ -20,10 +20,11 @@ zerv version --source none --tag-version 1.0.0 --schema standard-bse
 ```
 
 {/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_unknown_schema_message */}
+{/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_unknown_schema_fix_presets */}
 
 ## Fix
 
-- **Use a built-in preset**: `--schema standard-semver`, `--schema pep440`, and the rest of
+- **Use a built-in preset**: `--schema standard`, `--schema standard-base`, and the rest of
   the [22 presets](/concepts/schema-system)
 - **For anything custom, write a RON schema** instead of a preset name:
 

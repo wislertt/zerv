@@ -91,6 +91,24 @@ hash_branch_len   = 7
 
 {/* Corresponding test: rust/src/config/merge.rs:version_section_schema_overrides_shared_top */}
 
+`branch_rules` goes under `[flow]` too, as a RON string that replaces the default
+[branch rules](/cli/flow#branch-rules), so repeat the defaults and add yours before `*`.
+`[flow]` `post_mode` and `pre_release_label` override every rule, so leave them out when the
+rules should decide.
+
+```toml
+[flow]
+branch_rules = '''[
+    (pattern: "develop", pre_release_label: beta, pre_release_num: 1, post_mode: commit),
+    (pattern: "beta/*", pre_release_label: beta, post_mode: commit),
+    (pattern: "release/*", pre_release_label: rc, post_mode: tag),
+    (pattern: "staging", pre_release_label: rc, pre_release_num: 1, post_mode: commit),
+    (pattern: "*", pre_release_label: alpha, post_mode: commit)
+]'''
+```
+
+{/* Corresponding test: rust/tests/integration_tests/config_file/docs.rs:test_config_file_branch_rules_documentation_example */}
+
 <Note>
     `output_prefix` and `output_template` conflict: they cannot both be set. Put the prefix directly in
     the template (`"v{{ major }}..."`), or use `output_prefix` with `output_format` and no template.

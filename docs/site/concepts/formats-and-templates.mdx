@@ -42,7 +42,7 @@ The RON payload is the fully-resolved version: schema and variables together.
 
 ```bash
 zerv flow --output-format zerv
-# → (
+# → (  abridged sample, the values are illustrative
 #     schema: (
 #         core: [var(Major), var(Minor), var(Patch)],
 #         extra_core: [var(Epoch), var(PreRelease), ...],
@@ -91,6 +91,7 @@ The [Quickstart](/getting-started/quickstart) shows the full set, including sche
 templating engine, with conditionals, filters, and zerv-provided functions.
 
 ```bash
+# on branch-name, one commit after v1.0.0, with an uncommitted file
 zerv flow --output-template "app:{{ major }}.{{ minor }}.{{ patch }}"
 # app:1.0.1
 
@@ -98,7 +99,7 @@ zerv flow --output-template "{{ semver_obj.docker }}"
 # 1.0.1-alpha.10192.post.1.dev.1764902466-branch.name.1.g4e9af24
 
 zerv flow --output-template "Version: {{ semver_obj.docker }}, Branch: {{ bumped_branch | upper }}, Clean: {% if dirty %}No{% else %}Yes{% endif %}"
-# → Version: 1.0.1-alpha.59394.post.1.dev.1764382150-branch.name.1.g54c499a, Branch: DIRTY.FEATURE.WORK, Clean: No
+# → Version: 1.0.1-alpha.10192.post.1.dev.1764382150-branch.name.1.g4e9af24, Branch: BRANCH-NAME, Clean: No
 
 zerv flow --output-template "Release: v{{ major }}.{{ minor }}.{{ patch }}, Pre: {{ pre_release.label_code | default(value='release') }}, Hash: {{ bumped_commit_hash_short }}"
 # → Release: v1.0.1, Pre: a, Hash: g4e9af24
@@ -107,19 +108,19 @@ zerv flow --output-template "{{ semver_obj.base_part }}++{{ semver_obj.pre_relea
 # → 1.0.1++alpha.10192.post.1.dev.1764902466++branch.name.1.g4e9af24
 
 zerv flow --output-template "Build: {{ major }}.{{ minor }}.{{ patch }}-{{ pre_release.label | default(value='release') }}{% if pre_release.number %}{{ pre_release.number }}{% endif %} ({{ bumped_branch }}@{{ bumped_commit_hash_short }})"
-# → Build: 1.0.1-alpha59394 (feature.new.auth@g4e9af24)
+# → Build: 1.0.1-alpha10192 (branch-name@g4e9af24)
 
 zerv flow --output-template "{% if distance %}{{ distance }} commits since {% if last_timestamp %}{{ format_timestamp(value=last_timestamp, format='%Y-%m-%d') }}{% else %}beginning{% endif %}{% else %}Exact tag{% endif %}"
 # → 1 commits since 2025-12-05
 
 zerv flow --output-template "App-{{ major }}{{ minor }}{{ patch }}{% if pre_release %}-{{ pre_release.label }}{% endif %}{% if dirty %}-SNAPSHOT{% endif %}-{{ hash(value=bumped_branch, length=4) }}"
-# → App-101-alpha-SNAPSHOT-a1b2
+# → App-101-alpha-SNAPSHOT-8d72
 
 zerv flow --output-template "PEP440: {{ pep440 }}"
 # → PEP440: 1.0.1a10192.post1.dev1764909598+branch.name.1.g4e9af24
 ```
 
-{/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_io_documentation_examples */}
+{/* Corresponding test: rust/tests/integration_tests/docs/formats_and_templates.rs:test_formats_and_templates_template_examples */}
 
 ### Template variables
 
@@ -153,7 +154,8 @@ zerv flow --output-template "PEP440: {{ pep440 }}"
 - `semver_obj.base_part` - "1.2.3"
 - `semver_obj.pre_release_part` - "alpha.1.post.3.dev.5"
 - `semver_obj.build_part` - "build.456"
-- `semver_obj.docker` - "1.2.3-alpha.1-build.456" (`+` → `-`, safe as a docker tag)
+- `semver_obj.docker` - "1.2.3-alpha.1-build.456" (`+` → `-`, the characters a docker tag
+  allows; see the [length limit](#docker-tag-length))
 - `pep440_obj.base_part` - "1.2.3"
 - `pep440_obj.pre_release_part` - "a1.post3.dev5"
 - `pep440_obj.build_part` - "build.456"
@@ -181,6 +183,22 @@ zerv flow --output-template "PEP440: {{ pep440 }}"
 - `format_timestamp(value=timestamp, format="compact_date")` - "20231230"
 
 {/* Corresponding test: rust/tests/integration_tests/flow/docs/io.rs:test_template_documentation_examples */}
+
+## Docker tag length
+
+A docker tag holds at most
+[128 characters](https://github.com/distribution/reference/blob/main/regexp.go), and a long
+branch name can pass that. `semver_obj.docker` does not shorten it, so truncate it in the
+template:
+
+```bash
+zerv flow --output-template '{{ semver_obj.docker | truncate(length=128, end="") }}'
+# → 1.0.1-alpha.77376.post.1-feature.very.long.branch.name.very.long.branch.name.very.long.branch.name.very.long.branch.name.very.lo
+```
+
+The cut is from the end, so the commit hash goes first.
+
+{/* Corresponding test: rust/tests/integration_tests/docs/formats_and_templates.rs:test_formats_and_templates_docker_tag_limit */}
 
 ## Where to go next
 

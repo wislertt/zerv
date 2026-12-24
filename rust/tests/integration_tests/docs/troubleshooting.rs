@@ -19,6 +19,18 @@ fn test_troubleshooting_unknown_schema_message() {
 }
 
 #[test]
+fn test_troubleshooting_unknown_schema_fix_presets() {
+    for schema in ["standard", "standard-base"] {
+        TestCommand::new()
+            .args_from_str(format!(
+                "version --source none --tag-version 1.0.0 --schema {schema}"
+            ))
+            .assert_success();
+    }
+    TestCommand::run_expect_fail("flow --source none --tag-version 1.0.0 --schema calver-base");
+}
+
+#[test]
 fn test_troubleshooting_conflicting_options_message() {
     let stderr = TestCommand::run_expect_fail(
         r#"render "1.2.3" --output-template "v{{major}}" --output-prefix "v""#,

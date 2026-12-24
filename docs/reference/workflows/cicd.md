@@ -15,6 +15,7 @@ GitHub never overwrites a cache key, so a cache that must save on every run ends
 - **Every CI run on a pull request from this repo, and every CD release**: `deploy-local-npm`, the Rehearsal. It does not gate `deploy-npm`, so read its result yourself.
 - **A pull request with the `pre-release` label**: TestPyPI, from any branch of this repo.
 - **A release candidate** (that label, on a `release/*`, `beta/*` or `develop` branch): also a real prerelease on PyPI, npm and crates.io, and a prerelease git tag (`tag-pre-release` in `ci.yml`). Every other pull request only dry-runs the crate.
+- **A pull request from a fork**: nothing is published or tagged, and no coverage goes to Codecov. The jobs that need this repo's write access or identity are skipped.
 - **A push to `main` that cuts a release**: every channel. `deploy-crates` waits for `deploy-github-release`, so a failure there leaves crates.io a version behind.
 
 npm versions get the dist-tag `latest` for a release and `pre-release` for a prerelease.

@@ -18,12 +18,20 @@ Centralized config in `rust/src/config/env.rs`:
 # Run all tests, Docker tests included
 cargo test
 
-# Run specific test
-cargo test test_name -- --exact
-
-# Run without Docker (fast, coverage gaps)
-ZERV_TEST_DOCKER=false cargo test
+# Run one test: --exact needs the full module path
+cargo test --lib config::env::tests::test_default_config -- --exact
+cargo test --test integration integration_tests::help_flags::test_main_help_contains_examples -- --exact
 ```
+
+## Running without Docker
+
+Set both variables, for `cargo test` or `bake test`:
+
+```bash
+ZERV_TEST_DOCKER=false ZERV_TEST_NATIVE_GIT=true bake test
+```
+
+`ZERV_TEST_DOCKER=false` alone is not enough: the Git test helpers still run Git in Docker until `ZERV_TEST_NATIVE_GIT=true` points them at the host's `git`. The Docker-gated tests return early and count as passed, so this run covers less than CI's Linux job.
 
 ## rstest Testing Framework
 

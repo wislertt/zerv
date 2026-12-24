@@ -48,7 +48,8 @@ versions from VCS state (tags, distance, branch, dirtiness) and gets out of the 
 makes it:
 
 - **Deterministic** - the same Git state always yields the same version, regardless of
-  commit message style.
+  commit message style. The exception is the [`.dev` timestamp](/concepts/flow#version-format),
+  which is the current time.
 - **Complementary** - it runs alongside release automation instead of competing with it.
   See [coexisting with semantic-release](/cicd/semantic-release).
 - **Language-agnostic** - one Rust binary versions your Docker images, Python packages,
