@@ -11,7 +11,7 @@ Before a release (a PR or a merge to `main`), use `verify-zerv` instead: it veri
 
 ## Inputs
 
-- `$VER` — released version, bare semver (e.g. `0.8.29`). Default: `gh release list --limit 1`.
+- `$VER` — released version, bare semver (e.g. `0.8.29`). Default: `gh release list --limit 1`. A `Draft` there still waits for its files: `deploy-github-release` publishes it after the upload.
 - Tag = `v$VER`. PyPI package = `zerv-version`. crates.io crate = `zerv`. npm Main package = `zerv-version`, plus 8 Platform packages `@wisl/zerv-<os>-<cpu>[-musl]`. Repo = `wislertt/zerv`.
 - For a prerelease (npm, PyPI and crates.io, from a `pre-release`-labelled PR on a `release/*`, `beta/*` or `develop` branch), `$VER` is the semver from that run's `zerv-versioning` job, e.g. `0.8.58-alpha.14571.post.41`; run sections 1 (npm, PyPI and crates.io parts), 4 and 6 only. The PyPI version is that run's pep440 output. crates.io's `max_stable_version` skips a prerelease: check `curl -s -A "zerv-verify" https://crates.io/api/v1/crates/zerv/$VER` returns the version instead. A prerelease has no GitHub release, so `cargo binstall` of it builds from source.
 
@@ -20,7 +20,7 @@ Before a release (a PR or a merge to `main`), use `verify-zerv` instead: it veri
 ```bash
 TAG="v$VER"
 gh run list --commit "$(git rev-parse HEAD)" --json workflowName,conclusion   # cd + security green
-gh release view "$TAG" -R wislertt/zerv --json assets -q '.assets[].name'
+gh release view "$TAG" -R wislertt/zerv --json isDraft,assets -q '"draft: \(.isDraft)", .assets[].name'
 curl -s https://pypi.org/pypi/zerv-version/json | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
@@ -36,7 +36,7 @@ npm view zerv-version time --json --prefer-online | grep "\"$VER\""
 
 Expected:
 
-- GH release: **8 assets**, exactly `zerv-<triple>` for x86_64/aarch64 × unknown-linux-gnu/unknown-linux-musl/apple-darwin + `zerv-x86_64-pc-windows-msvc.exe` + `zerv-aarch64-pc-windows-msvc.exe`
+- GH release: `draft: false` and **8 assets**, exactly `zerv-<triple>` for x86_64/aarch64 × unknown-linux-gnu/unknown-linux-musl/apple-darwin + `zerv-x86_64-pc-windows-msvc.exe` + `zerv-aarch64-pc-windows-msvc.exe`
 - PyPI `$VER`: **9 files** — 8 wheels (manylinux_2_17 ×2 dual-tagged, musllinux_1_2 ×2, macosx ×2, win ×2) + 1 sdist
 - crates.io `max_stable_version` = `$VER`
 - crates.io needs the `-A` user agent or returns empty

@@ -41,4 +41,9 @@ export default {
         ["@semantic-release/release-notes-generator", { preset: "angular", parserOpts }],
         "@semantic-release/github",
     ],
+    // semantic-release passes root options to every plugin; deploy-github-release publishes the draft
+    draftRelease: true,
+    // the default comment links to the draft's own address, which dies once the release is published
+    successComment:
+        ":tada: Included in version ${nextRelease.version}: [GitHub release](https://github.com/wislertt/zerv/releases/tag/${nextRelease.gitTag})",
 }

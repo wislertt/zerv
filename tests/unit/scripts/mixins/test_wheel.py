@@ -226,7 +226,8 @@ class TestReleaseBinaries:
             f"bin/zerv-{leg.target}{'.exe' if 'windows' in str(leg.target) else ''}"
             for leg in BUILD_TARGETS
         )
-        assert runs[-1].cmd == " ".join(["gh release upload v1.2.3", *names, "--clobber"])
+        upload = " ".join(["gh release upload v1.2.3", *names, "--clobber"])
+        assert upload in [run.cmd for run in runs]
         assert (project / "bin/zerv-aarch64-apple-darwin").read_text() == "aarch64-apple-darwin"
 
     def test_fails_when_a_target_is_missing(self, project: Path, runs: list[Run]) -> None:
