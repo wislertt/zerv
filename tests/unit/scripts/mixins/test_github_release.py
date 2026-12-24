@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 import typer
 from bake import Context, context
+from bakelib import PythonSpace
 
 from scripts.mixins.github_release import GitHubReleaseSpace
 
@@ -17,6 +18,10 @@ PUBLISH = ["gh", "release", "edit", "v1.2.3", "--draft=false"]
 
 
 class _Bakebook(GitHubReleaseSpace):
+    pass
+
+
+class _PythonBakebook(GitHubReleaseSpace, PythonSpace):
     pass
 
 
@@ -93,6 +98,21 @@ class TestDeploy:
             [*PUBLISH, "--latest=true"],
         ]
 
+    def test_a_missing_older_release_does_not_take_latest_from_a_newer_one(
+        self, tmp_path: Path, gh: FakeGh, artifacts: list[str]
+    ) -> None:
+        gh.releases = [_release("v1.2.4", latest=True)]
+
+        with context(chdir=tmp_path):
+            _Bakebook().deploy("1.2.3", registry="github-release")
+
+        assert gh.executed == [
+            LIST,
+            CREATE,
+            [*UPLOAD, *artifacts, "--clobber"],
+            [*PUBLISH, "--latest=false"],
+        ]
+
     def test_a_failed_upload_leaves_the_draft_unpublished(
         self, tmp_path: Path, gh: FakeGh, artifacts: list[str]
     ) -> None:
@@ -135,6 +155,29 @@ class TestDeploy:
             _Bakebook().deploy("1.2.3", registry="github-release")
 
         assert gh.executed[-1] == [*PUBLISH, flag]
+
+    @pytest.mark.parametrize("bakebook", [_Bakebook, _PythonBakebook])
+    @pytest.mark.parametrize("others", [[], [_release("v1.2.2", latest=True)]])
+    def test_a_prerelease_never_becomes_latest(
+        self,
+        tmp_path: Path,
+        gh: FakeGh,
+        artifacts: list[str],
+        bakebook: type[GitHubReleaseSpace],
+        others: list[dict[str, Any]],
+    ) -> None:
+        (tmp_path / "pyproject.toml").write_text('[project]\nname = "demo"\nversion = "0.0.0"\n')
+        tag = "v1.2.3-rc.1"
+        gh.releases = [*others, _release(tag, draft=True)]
+
+        with context(chdir=tmp_path):
+            bakebook().deploy("1.2.3-rc.1", registry="github-release")
+
+        assert gh.executed == [
+            LIST,
+            ["gh", "release", "upload", tag, *artifacts, "--clobber"],
+            ["gh", "release", "edit", tag, "--draft=false", "--latest=false"],
+        ]
 
     @pytest.mark.parametrize("bake_dry_run", [False, True])
     def test_a_dry_run_only_prints_the_upload_and_publish(

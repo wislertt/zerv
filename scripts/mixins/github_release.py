@@ -33,6 +33,10 @@ def _version_key(tag: str) -> list[int]:
     return [int(number) for number in re.findall(r"\d+", tag)[:3]]
 
 
+def _is_prerelease(tag: str) -> bool:
+    return "-" in tag.partition("+")[0]
+
+
 class GitHubReleaseSpace(BaseLibSpace):
     def get_publish_registries(self) -> set[str]:
         return super().get_publish_registries() | {GITHUB_RELEASE}
@@ -94,7 +98,7 @@ class GitHubReleaseSpace(BaseLibSpace):
         )
 
     def _upload_release(self, version: str | None, *, dry_run: bool) -> None:
-        tag = f"v{self._determine_new_version(version)}"
+        tag = f"v{self._deploy_version(GITHUB_RELEASE, version)}"
         assets = [path.as_posix() for path in self._get_release_assets(Path(ARTIFACTS_DIR))]
         if not (assets or self.ctx.dry_run):
             console.error(f"No release assets for {tag} from {ARTIFACTS_DIR}/.", markup=False)
@@ -117,5 +121,5 @@ class GitHubReleaseSpace(BaseLibSpace):
         run(["gh", "release", "upload", tag, *assets, "--clobber"])
         if release is None or release["isDraft"]:
             current = next((release["tagName"] for release in releases if release["isLatest"]), tag)
-            latest = "true" if _version_key(tag) >= _version_key(current) else "false"
-            run(["gh", "release", "edit", tag, "--draft=false", f"--latest={latest}"])
+            latest = not _is_prerelease(tag) and _version_key(tag) >= _version_key(current)
+            run(["gh", "release", "edit", tag, "--draft=false", f"--latest={str(latest).lower()}"])
