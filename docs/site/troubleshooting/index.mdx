@@ -66,9 +66,10 @@ repository and ignores the pipe, so add `--source stdin`:
 zerv version --output-format zerv | zerv version --source stdin
 ```
 
-Earlier versions read any piped input when no source was set. That made `zerv version` and
-`zerv flow` hang in CI jobs and scripts whose standard input was an open pipe that never closed.
-If you see that hang, upgrade zerv, or run the command with `</dev/null`.
+Versions before 1.0.1 read any piped input when no source was set. That made `zerv version`
+and `zerv flow` hang in CI jobs and scripts whose standard input was an open pipe that never
+closed. If you see that hang or a `Stdin error` you did not expect, upgrade to 1.0.1 or later,
+or run the command with `</dev/null`.
 
 {/* Corresponding test: rust/tests/integration_tests/docs/troubleshooting.rs:test_troubleshooting_piped_input_with_source_stdin */}
 

@@ -13,6 +13,7 @@ permissions:
 concurrency:
     group: cd-caller-${{ github.ref }}
     cancel-in-progress: false
+    queue: max # every merge's run waits its turn, so none drops its checks
 
 jobs:
     # ====================================================
@@ -33,7 +34,7 @@ jobs:
     zerv-versioning:
         name: zerv-versioning
         needs: semantic-release
-        if: ${{ needs.semantic-release.outputs.is_valid_semantic_release == 'true' }}
+        if: ${{ needs.semantic-release.outputs.new_release_version != '' }}
         uses: $/.github/workflows/shared-zerv-versioning.yml
 
     create-version-prefix-tags:

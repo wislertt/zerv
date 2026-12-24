@@ -33,7 +33,7 @@ Use `zerv version` when CI metadata should decide, or when rendering from a know
 Branch decides the channel (repo tagged `v1.0.0`):
 
 ```bash
-zerv flow          # on main
+zerv flow          # at the v1.0.0 tag
 # → 1.0.0
 
 zerv flow          # on develop, 3 commits past the tag
@@ -65,7 +65,7 @@ zerv check 1.2.3-alpha.1
 
 Three output formats: `semver`, `pep440`, and `zerv` (RON representation of the resolved version). Select with `--output-format`. Add a prefix with `--output-prefix v`, or render arbitrary strings with a Tera template: `--output-template "{{ semver_obj.docker }}"` produces a Docker-tag-safe version (`+` becomes `-`).
 
-22 schema presets ship (11 `standard-*`, 11 `calver-*`), selected with `--schema`. Custom schemas are RON, passed with `--schema-ron`.
+22 schema presets ship (11 `standard-*`, 11 `calver-*`), selected with `--schema`; `zerv flow` rejects the `calver*` ones. Custom schemas are RON, passed with `--schema-ron`.
 
 ## Config file
 

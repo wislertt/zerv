@@ -21,15 +21,21 @@ control; flow layers opinionated, branch-driven logic on top of it.
 
 ## Version format
 
-**Full example**: `1.0.1-alpha.12345.post.3.dev.1729924622+feature.auth.1.f4a8b9c`
+**Full example**: `1.0.1-alpha.92409.post.3.dev.1729924622+feature.auth.3.gf4a8b9c`
 
 **Structure**: `<BASE>-<PRE_RELEASE>.<POST>[.<DEV>][+BUILD_CONTEXT]`
 
 - **`1.0.1`** - Base version (semantic meaning from tags)
-- **`alpha.12345`** - Pre-release type and branch identification
-- **`post.3`** - Commits since reference point
-- **`[.dev.timestamp]`** - Optional dev timestamp for uncommitted changes
-- **`[+BUILD_CONTEXT]`** - Optional build context for traceability
+- **`alpha.92409`** - Pre-release type and branch identification
+- **`post.3`** - Post number (see [Post-release resolution](#post-release-resolution))
+- **`[.dev.timestamp]`** - Optional dev timestamp for uncommitted changes, and in `tag` post
+  mode also for commits after the tag. It is the current time, so each run gives a new one:
+  generate the version once per build and reuse it
+- **`[+BUILD_CONTEXT]`** - Optional build context for traceability: `<branch>.<distance>.g<hash>`,
+  the branch name with separators as dots (`user-auth` prints as `user.auth`), the commits
+  since the tag, and `g` plus the short commit hash
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_build_context */}
 
 **Key point**: The core version `<BASE>-<PRE_RELEASE>.<POST>[.<DEV>]` contains all semantic
 meaning needed to understand Git state. The build context `[+BUILD_CONTEXT]` is optional and
@@ -39,9 +45,11 @@ provides additional verbose information for easier interpretation and traceabili
 
 - **Tagged release**: `1.0.1`
 - **Tagged pre-release**: `2.0.1-rc.1.post.2`
-- **Branch from tagged release**: `1.0.1-alpha.54321.post.1+feature.login.1.f4a8b9c`
-- **Branch from tagged pre-release**: `2.0.1-alpha.98765.post.3+fix.auth.bug.1.c9d8e7f`
-- **Uncommitted changes**: `2.0.1-alpha.98765.post.4.dev.1729924622+fix.auth.bug.1.c9d8e7f`
+- **Branch from tagged release**: `1.0.1-alpha.15096.post.1+feature.login.1.gf4a8b9c`
+- **Branch from tagged pre-release**: `2.0.1-alpha.18350.post.3+fix.auth.bug.1.gc9d8e7f`
+- **Uncommitted changes**: `2.0.1-alpha.18350.post.3.dev.1729924622+fix.auth.bug.1.gc9d8e7f`
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_version_variations */}
 
 ## Pre-release resolution
 
@@ -50,7 +58,7 @@ provides additional verbose information for easier interpretation and traceabili
 **Configurable branch patterns**: map specific branches to custom pre-release types (alpha,
 beta, rc) with optional numbers:
 
-- Example: `feature/user-auth` branch → `beta.12345` (label only, uses hash-based number)
+- Example: `feature/user-auth` branch → `beta.63187` (label only, uses hash-based number)
 - Example: `develop` branch → `beta.1` (label and custom number for stable branches)
 - Any branch can be mapped to any pre-release type with hash-based or custom numbers
 
@@ -63,46 +71,64 @@ beta, rc) with optional numbers:
 pattern matching and user configuration. See the
 [branch rules on the flow CLI page](/cli/flow#branch-rules).
 
-**Clean branches**: `main`, `master` → no pre-release (clean releases).
+**No special branches**: `main` and `master` are matched like any other branch. Output is the
+tag's version as it stands only on a tagged commit with a clean working tree. Otherwise the
+matching branch rule applies, and `main` falls under `*` (`alpha`).
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_no_branch_is_special */}
+
+<Note>
+    A detached `HEAD`, the usual state in CI, has no branch name, so no branch rule but `*` matches. Pass
+    the name with `--bumped-branch`; see [writing your own
+    step](/cicd/github-actions#writing-your-own-step).
+</Note>
 
 ## Post-release resolution
 
-**Configurable post representation** with two options:
+The post number is the tag's own post (0 if it has none) plus `N`. Each
+[branch rule](/cli/flow#branch-rules) picks the post mode that sets `N`:
 
-- **Tag distance** _(default)_: count commits from the last tag
-- **Commit distance**: count commits from the branch creation point
-- **`post.0`**: exactly on reference point (no commits since)
-- **`post.N`**: N commits since reference point
-- Consistent across all branch types (alpha, beta, rc, etc.)
+- **`commit`**: `N` is the number of commits since the tag (`git rev-list --count tag..HEAD`).
+  Every rule except `release/*` uses it by default.
+- **`tag`**: `N` is 1 for any number of commits since the tag. `release/*` uses it by default.
+- **On the tagged commit** (clean tree): the tag's version, unchanged.
 
-**Tag distance (release branches):**
+**`tag` mode (release branches):**
 
 ```
 main: v1.0.0 (tag)
 └── release/1 (created) → create tag v1.0.1-rc.1.post.1
-    └── 1 commit → 1.0.1-rc.1.post.1.dev.1729924622  (same post, dev timestamp)
-    └── 2 commits → 1.0.1-rc.1.post.1.dev.1729924623  (same post, dev timestamp)
+    └── 1 commit → 1.0.1-rc.1.post.2.dev.1729924622  (post + 1, dev timestamp)
+    └── 2 commits → 1.0.1-rc.1.post.2.dev.1729924623  (same post, dev timestamp)
     └── create tag → 1.0.1-rc.1.post.2  (new tag increments post)
-    └── more commits → 1.0.1-rc.1.post.2.dev.1729924624  (new post, dev timestamp)
+    └── more commits → 1.0.1-rc.1.post.3.dev.1729924624  (new post, dev timestamp)
 ```
 
-**Commit distance (develop branch):**
+**`commit` mode (develop branch):**
 
 ```
 main: v1.0.0 (tag)
-└── develop (created from v1.0.0) → commit 1.0.1-beta.1.post.1  (1 commits since branch creation)
-    └── 5 commits later → 1.0.1-beta.1.post.6  (6 commits since branch creation)
-    └── 1 more commit → 1.0.1-beta.1.post.7  (7 commits since branch creation)
+└── develop (created from v1.0.0) → commit 1.0.1-beta.1.post.1  (1 commit since the tag)
+    └── 5 commits later → 1.0.1-beta.1.post.6  (6 commits since the tag)
+    └── 1 more commit → 1.0.1-beta.1.post.7  (7 commits since the tag)
 ```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_tag_post_mode */}
+{/* Corresponding test: rust/tests/integration_tests/docs/concepts_flow.rs:test_concepts_flow_commit_post_mode */}
 
 ## Workflow examples
 
 These diagrams show how flow behaves across branching strategies. To keep them readable,
 build context is omitted from version strings; dirty state (`.dev.timestamp`) is shown where
-relevant.
+relevant. The numbers assume git's default merge, which fast-forwards when it can: a merge
+commit forced with `--no-ff` adds one to the distance.
 
-A commit shown as `1.0.1-alpha.12345.post.3.dev.1729924622` here reads
-`1.0.1-alpha.12345.post.3.dev.1729924622+feature.user-auth.3.a1b2c3d` with build context
+`release/*` uses `tag` post mode, so the release commits below carry a tag. zerv never writes
+tags: your CI tags each release commit with the version shown without the `.dev` part. An
+untagged release commit shows the next post number with `.dev.<time>`.
+
+A commit shown as `1.0.1-alpha.63187.post.3.dev.1729924622` here reads
+`1.0.1-alpha.63187.post.3.dev.1729924622+feature.user.auth.3.ga1b2c3d` with build context
 enabled.
 
 ### Trunk-based development
@@ -130,7 +156,7 @@ gitGraph
 
     %% Step 3: feature-2: Start development with dirty state
     checkout feature-2
-    commit type:REVERSE id: "1.0.1-alpha.68031.post.0.dev.{timestamp}" tag: "uncommitted"
+    commit type:REVERSE id: "1.0.1-alpha.68031.post.0.dev.1729924622" tag: "uncommitted"
 
     %% Step 4: feature-2: Create first commit
     commit id: "1.0.1-alpha.68031.post.1"
@@ -157,7 +183,7 @@ gitGraph
     commit id: "1.0.2-alpha.14698.post.4"
 
     %% Step 10: feature-3: Continue development with dirty state
-    commit type:REVERSE id: "1.0.2-alpha.14698.post.4.dev.{timestamp}" tag: "uncommitted"
+    commit type:REVERSE id: "1.0.2-alpha.14698.post.4.dev.1729924622" tag: "uncommitted"
 
     %% Step 11: feature-3: Continue development with commits
     commit id: "1.0.2-alpha.14698.post.5"
@@ -181,7 +207,7 @@ gitGraph
 - **Version progression**: base version updates when syncing (`1.0.1` → `1.0.2`)
 - **Dirty state**: uncommitted changes show `.dev.timestamp` suffix
 - **Nested branches**: `feature-3` branches from `feature-2` with independent versioning
-- **Clean releases**: main branch maintains semantic versions on merges
+- **Clean releases**: a tagged merge on main gets the tag's version
 
 {/* Corresponding test: rust/tests/integration_tests/flow/scenarios/trunk_based.rs:test_trunk_based_development_flow */}
 
@@ -237,10 +263,10 @@ gitGraph
     %% Step 9: Release branch preparation
     branch release/1 order: 2
     checkout release/1
-    commit id: "1.0.2-rc.1.post.1"
-    commit id: "1.0.2-rc.1.post.2"
-    commit type:REVERSE id: "1.0.2-rc.1.post.3.dev.{timestamp}" tag: "uncommitted"
-    commit id: "1.0.2-rc.1.post.3"
+    commit id: "1.0.2-rc.1.post.1" tag: "v1.0.2-rc.1.post.1"
+    commit id: "1.0.2-rc.1.post.2" tag: "v1.0.2-rc.1.post.2"
+    commit type:REVERSE id: "1.0.2-rc.1.post.3.dev.1729924622" tag: "uncommitted"
+    commit id: "1.0.2-rc.1.post.3" tag: "v1.0.2-rc.1.post.3"
 
     checkout main
     %% Step 10: Final release: merge release/1 to main
@@ -248,7 +274,8 @@ gitGraph
 
     %% Step 11: Sync develop with release and prepare for next cycle
     checkout develop
-    merge main id: "1.1.1-beta.1.post.1" tag: "sync release"
+    merge main id: "1.1.0 (develop)" tag: "sync release"
+    commit id: "1.1.1-beta.1.post.1"
 ```
 
 **Key behaviors demonstrated**:
@@ -256,7 +283,7 @@ gitGraph
 - **Beta pre-releases**: develop branch uses `beta` for integration builds
 - **Alpha pre-releases**: feature branches use `alpha` with hash-based identification
 - **RC pre-releases**: release branches use `rc` for release candidates
-- **Clean releases**: main branch maintains clean versions without pre-release suffixes
+- **Clean releases**: tagged commits on main get the tag's version, without a pre-release suffix
 - **Hotfix flow**: emergency fixes from main with proper version propagation
 - **Branch synchronization**: develop branch syncs with main releases
 
@@ -282,23 +309,23 @@ gitGraph
     %% Step 2: Create release/1 from main for next release preparation
     branch release/1 order: 2
     checkout release/1
-    commit id: "1.0.1-rc.1.post.1"
-    commit id: "1.0.1-rc.1.post.2"
+    commit id: "1.0.1-rc.1.post.1" tag: "v1.0.1-rc.1.post.1"
+    commit id: "1.0.1-rc.1.post.2" tag: "v1.0.1-rc.1.post.2"
 
     %% Step 3: Create release/2 from the second commit of release/1 (before issues)
     %% release/1 at this point: 1.0.1-rc.1.post.2, so release/2 continues from there
     checkout release/1
     branch release/2 order: 1
     checkout release/2
-    commit id: "1.0.1-rc.2.post.3"
+    commit id: "1.0.1-rc.2.post.3" tag: "v1.0.1-rc.2.post.3"
 
     %% Step 4: Go back to release/1 and add the problematic third commit (issues found)
     checkout release/1
-    commit id: "1.0.1-rc.1.post.3" tag: "issues found"
+    commit id: "1.0.1-rc.1.post.3" tag: "v1.0.1-rc.1.post.3, issues found"
 
     %% Step 5: release/2 completes preparation successfully
     checkout release/2
-    commit id: "1.0.1-rc.2.post.4"
+    commit id: "1.0.1-rc.2.post.4" tag: "v1.0.1-rc.2.post.4"
 
     %% Step 6: Merge release/2 to main and release v1.1.0
     checkout main
@@ -310,7 +337,7 @@ gitGraph
 - **release/1**: `1.0.1-rc.1.post.1` → `1.0.1-rc.1.post.2` → `1.0.1-rc.1.post.3` (abandoned)
 - **release/2**: created from `release/1`'s second commit (`1.0.1-rc.1.post.2`), continues as
   `1.0.1-rc.2.post.3` → `1.0.1-rc.2.post.4`
-- **Main**: clean progression `1.0.0` → `1.1.0` (only from the successful `release/2` merge)
+- **Main**: tagged commits progress `1.0.0` → `1.1.0` (only from the successful `release/2` merge)
 
 **Key behaviors demonstrated**:
 
@@ -321,8 +348,8 @@ gitGraph
 - **Abandonment handling**: unmerged branches don't affect final release versions on main
 - **Cascade management**: complex branching scenarios where releases feed into other releases
   are handled transparently
-- **Clean main branch**: main only receives versions from successfully merged releases,
-  maintaining clean semantic versioning
+- **Clean main branch**: only successfully merged releases are tagged on main, so its tagged
+  commits keep clean semantic versions
 
 {/* Corresponding test: rust/tests/integration_tests/flow/scenarios/complex_release_branch.rs:test_complex_release_branch_abandonment */}
 

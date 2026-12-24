@@ -10,12 +10,13 @@ configure as job outputs.
 
 ## Basic usage
 
-Call it from any workflow in your repository:
+Call it from any workflow in your repository (for a complete file with triggers, see
+[Coexisting with semantic-release](/cicd/semantic-release#one-workflow-for-both)):
 
 ```yaml
 jobs:
     versioning:
-        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v0.8.22
+        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v1.0.2
         with:
             schema: standard
 
@@ -34,9 +35,9 @@ jobs:
 
 ```json
 {
-    "semver": "1.0.1-alpha.10192.post.1+feature.new.auth.1.g4e9af24",
-    "pep440": "1.0.1a10192.post1+feature.new.auth.1.g4e9af24",
-    "docker_tag": "1.0.1-alpha.10192.post.1-feature.new.auth.1.g4e9af24"
+    "semver": "1.0.1-alpha.59394.post.1+feature.new.auth.1.g4e9af24",
+    "pep440": "1.0.1a59394.post1+feature.new.auth.1.g4e9af24",
+    "docker_tag": "1.0.1-alpha.59394.post.1-feature.new.auth.1.g4e9af24"
 }
 ```
 
@@ -56,8 +57,8 @@ Keys must be unique across the three output inputs: the workflow fails on duplic
 Under the hood the workflow pins the version to the event metadata (pull request head SHA
 and branch name via `--bumped-branch` / `--bumped-commit-hash`) rather than whatever the
 runner checked out, so PR builds are versioned even before merge. It uses
-`actions/checkout` with `fetch-depth: 0` and installs zerv via `uv tool install zerv-version`
-followed by `uv tool upgrade --all`, so a cached install still picks up the latest release.
+`actions/checkout` with `fetch-depth: 0` and installs the newest zerv release that is at
+least 3 days old (`uv tool install --exclude-newer "3 days" zerv-version`).
 
 ## Three ways to shape an output
 
@@ -115,13 +116,42 @@ build context (`branch.distance.g<hash>`) traces any artifact back to the exact 
 [fan-out pattern](/concepts/formats-and-templates#fan-out-to-every-format) works the same way
 locally.
 
+## Writing your own step
+
+`actions/checkout` of a commit SHA leaves a detached `HEAD`, which has no branch name. zerv
+then prints an `alpha` version with no branch in it, without a warning. Pass the branch with
+`--bumped-branch`:
+
+```yaml
+steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+    - run: uv tool install zerv-version==1.0.2
+    - env:
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+      run: zerv flow --bumped-branch "$BRANCH_NAME"
+# detached HEAD without the flag
+# → 1.0.1-alpha.34769.post.1+1.g4e9af24
+# develop branch, with the flag
+# → 1.0.1-beta.1.post.1+develop.1.g4e9af24
+```
+
+{/* Corresponding test: rust/tests/integration_tests/docs/cicd_github_actions.rs:test_github_actions_own_step_on_detached_head */}
+
 ## Pin the version
 
 Reference the workflow by a release tag rather than `main` so CI updates are deliberate:
 
 ```yaml
-uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v0.8.22
+uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@v1.0.2
 ```
+
+The tag pins the workflow only, not the zerv binary: the workflow still installs the newest
+zerv release at least 3 days old, and no input changes that. To fix the zerv version, write
+[your own step](#writing-your-own-step).
 
 zerv's own repository runs this workflow in its CD pipeline; see
 [`cd.yml`](https://github.com/wislertt/zerv/blob/main/.github/workflows/cd.yml) for a live

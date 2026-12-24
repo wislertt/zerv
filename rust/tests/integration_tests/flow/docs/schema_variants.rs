@@ -2,8 +2,38 @@
 // Ensures that the schema preset examples shown in README.md work as documented
 
 use zerv::cli::flow::test_utils::expect_branch_hash;
+use zerv::test_utils::{
+    GitRepoFixture,
+    assert_version_expectation,
+    should_run_docker_tests,
+};
 
 use crate::integration_tests::flow::docs::test_utils::TestScenario;
+use crate::integration_tests::util::command::TestCommand;
+
+// real git: the stdin fixture has no distance on a tagged commit, so it drops `.0`
+#[test]
+fn test_schema_variants_tagged_context_documentation_examples() {
+    if !should_run_docker_tests() {
+        return;
+    }
+    for (branch, tag, expected) in [
+        ("main", "v1.0.0", "1.0.0+main.0.g{hex:7}"),
+        (
+            "release/1/do-something",
+            "v1.0.1-rc.1",
+            "1.0.1-rc.1+release.1.do.something.0.g{hex:7}",
+        ),
+    ] {
+        let repo = GitRepoFixture::tagged(tag).expect("Failed to create tagged git fixture");
+        repo.execute_git(&["checkout", "-B", branch])
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_version_expectation(
+            expected,
+            &TestCommand::run_in(repo.path(), &["flow", "--schema", "standard-context"]),
+        );
+    }
+}
 
 #[test]
 fn test_schema_variants_documentation_examples() {
@@ -142,18 +172,6 @@ fn test_schema_variants_documentation_examples() {
     );
 
     // Test case 17
-    main_branch_scenario = main_branch_scenario.assert_command(
-        "flow --source stdin --schema standard-context",
-        "1.0.0+main.g{hex:7}",
-    );
-
-    // Test case 18
-    release_branch_scenario = release_branch_scenario.assert_command(
-        "flow --source stdin --schema standard-context",
-        "1.0.1-rc.1+release.1.do.something.g{hex:7}",
-    );
-
-    // Test case 19
     feature_branch_scenario = feature_branch_scenario.assert_command(
         "flow --source stdin --schema standard-context",
         &format!(
@@ -162,7 +180,7 @@ fn test_schema_variants_documentation_examples() {
         ),
     );
 
-    // Test case 20
+    // Test case 18
     dirty_feature_branch_scenario = dirty_feature_branch_scenario.assert_command(
         "flow --source stdin --schema standard-context",
         &format!(

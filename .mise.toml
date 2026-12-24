@@ -1,10 +1,10 @@
 [settings]
 cargo.binstall = true
+idiomatic_version_file_enable_tools = ["rust"]
 pipx.uvx = true
 
 [tools]
 "aqua:cargo-bins/cargo-binstall" = "latest"
-"aqua:rust-lang/rustup" = "latest"
 arbitre = "latest"
 bun = "latest"
 "cargo:cargo-audit" = "latest"
