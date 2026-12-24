@@ -1,3 +1,6 @@
+import json
+import re
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Unpack
 
@@ -24,6 +27,10 @@ GITHUB_RELEASE_JOB = RegistryJob(
     dist="by-target",
     env={"GH_TOKEN": "${{ github.token }}"},
 )
+
+
+def _version_key(tag: str) -> list[int]:
+    return [int(number) for number in re.findall(r"\d+", tag)[:3]]
 
 
 class GitHubReleaseSpace(BaseLibSpace):
@@ -81,7 +88,7 @@ class GitHubReleaseSpace(BaseLibSpace):
             {
                 "gh-release-upload": Step(
                     lambda: self._upload_release(version, dry_run=dry_run),
-                    help="Upload the release assets to the GitHub release v<version>",
+                    help="Upload the assets to the GitHub release v<version>, then publish it",
                 )
             }
         )
@@ -93,12 +100,22 @@ class GitHubReleaseSpace(BaseLibSpace):
             console.error(f"No release assets for {tag} from {ARTIFACTS_DIR}/.", markup=False)
             raise typer.Exit(1)
         # --dry-run only prints the gh calls; None leaves bake's own -n in charge
-        printed = True if dry_run else None
-        view = self.ctx.run(
-            ["gh", "release", "view", tag], check=False, capture_output=True, dry_run=printed
+        run = partial(self.ctx.run, dry_run=True if dry_run else None)
+        fields = "tagName,isDraft,isLatest"
+        listed = run(
+            ["gh", "release", "list", "--limit", "1000", "--json", fields], capture_output=True
         )
-        if view.returncode != 0:
-            self.ctx.run(
-                ["gh", "release", "create", tag, "--verify-tag", "--title", tag, "--notes", ""]
+        releases = json.loads(listed.stdout or "[]")
+        release = next((release for release in releases if release["tagName"] == tag), None)
+        if release is None:
+            run(
+                [
+                    *("gh", "release", "create", tag, "--draft", "--verify-tag"),
+                    *("--title", tag, "--notes", ""),
+                ]
             )
-        self.ctx.run(["gh", "release", "upload", tag, *assets, "--clobber"], dry_run=printed)
+        run(["gh", "release", "upload", tag, *assets, "--clobber"])
+        if release is None or release["isDraft"]:
+            current = next((release["tagName"] for release in releases if release["isLatest"]), tag)
+            latest = "true" if _version_key(tag) >= _version_key(current) else "false"
+            run(["gh", "release", "edit", tag, "--draft=false", f"--latest={latest}"])

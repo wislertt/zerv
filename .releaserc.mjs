@@ -41,4 +41,6 @@ export default {
         ["@semantic-release/release-notes-generator", { preset: "angular", parserOpts }],
         "@semantic-release/github",
     ],
+    // semantic-release passes root options to every plugin; deploy-github-release publishes the draft
+    draftRelease: true,
 }

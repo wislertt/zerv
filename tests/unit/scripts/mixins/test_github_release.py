@@ -1,3 +1,4 @@
+import json
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -8,16 +9,25 @@ from bake import Context, context
 
 from scripts.mixins.github_release import GitHubReleaseSpace
 
+LIST = ["gh", "release", "list", "--limit", "1000", "--json", "tagName,isDraft,isLatest"]
+CREATE = ["gh", "release", "create", "v1.2.3", "--draft", "--verify-tag"]
+CREATE += ["--title", "v1.2.3", "--notes", ""]
 UPLOAD = ["gh", "release", "upload", "v1.2.3"]
+PUBLISH = ["gh", "release", "edit", "v1.2.3", "--draft=false"]
 
 
 class _Bakebook(GitHubReleaseSpace):
     pass
 
 
+def _release(tag: str, *, draft: bool = False, latest: bool = False) -> dict[str, Any]:
+    return {"tagName": tag, "isDraft": draft, "isLatest": latest}
+
+
 class FakeGh:
-    def __init__(self, releases: set[str]) -> None:
-        self.releases = releases
+    def __init__(self, *releases: dict[str, Any]) -> None:
+        self.releases = list(releases)
+        self.failing: str | None = None
         self.calls: list[tuple[list[str], bool]] = []
 
     def run(self, ctx: Context, cmd: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -25,10 +35,12 @@ class FakeGh:
         if printed is None:
             printed = ctx.obj.dry_run
         self.calls.append((list(cmd), printed))
-        code = 0
-        if not printed and cmd[:3] == ["gh", "release", "view"] and cmd[3] not in self.releases:
-            code = 1
-        return subprocess.CompletedProcess(args=cmd, returncode=code, stdout="", stderr="")
+        if printed:
+            return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+        if cmd[2] == self.failing:
+            raise typer.Exit(1)
+        stdout = json.dumps(self.releases) if cmd[2] == "list" else ""
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout=stdout, stderr="")
 
     @property
     def executed(self) -> list[list[str]]:
@@ -37,7 +49,7 @@ class FakeGh:
 
 @pytest.fixture
 def gh(monkeypatch: pytest.MonkeyPatch) -> FakeGh:
-    fake = FakeGh({"v1.2.3"})
+    fake = FakeGh(_release("v1.2.3", draft=True), _release("v1.2.2", latest=True))
     monkeypatch.setattr(Context, "run", lambda ctx, cmd, **kwargs: fake.run(ctx, cmd, **kwargs))
     return fake
 
@@ -54,18 +66,19 @@ def artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 class TestDeploy:
     @pytest.mark.parametrize("version", ["1.2.3", "v1.2.3"])
-    def test_uploads_every_artifact_to_the_release_of_the_version(
+    def test_publishes_the_draft_once_every_artifact_is_uploaded(
         self, tmp_path: Path, gh: FakeGh, artifacts: list[str], version: str
     ) -> None:
         with context(chdir=tmp_path):
             _Bakebook().deploy(version, registry="github-release")
 
         assert gh.executed == [
-            ["gh", "release", "view", "v1.2.3"],
+            LIST,
             [*UPLOAD, *artifacts, "--clobber"],
+            [*PUBLISH, "--latest=true"],
         ]
 
-    def test_creates_a_missing_release_from_its_tag_first(
+    def test_a_missing_release_starts_as_a_draft_of_its_tag(
         self, tmp_path: Path, gh: FakeGh, artifacts: list[str]
     ) -> None:
         gh.releases.clear()
@@ -73,30 +86,68 @@ class TestDeploy:
         with context(chdir=tmp_path):
             _Bakebook().deploy("1.2.3", registry="github-release")
 
-        assert gh.executed[1:] == [
-            [
-                "gh",
-                "release",
-                "create",
-                "v1.2.3",
-                "--verify-tag",
-                "--title",
-                "v1.2.3",
-                "--notes",
-                "",
-            ],
+        assert gh.executed == [
+            LIST,
+            CREATE,
             [*UPLOAD, *artifacts, "--clobber"],
+            [*PUBLISH, "--latest=true"],
         ]
 
+    def test_a_failed_upload_leaves_the_draft_unpublished(
+        self, tmp_path: Path, gh: FakeGh, artifacts: list[str]
+    ) -> None:
+        gh.failing = "upload"
+
+        with context(chdir=tmp_path), pytest.raises(typer.Exit):
+            _Bakebook().deploy("1.2.3", registry="github-release")
+
+        assert gh.executed == [LIST, [*UPLOAD, *artifacts, "--clobber"]]
+
+    @pytest.mark.usefixtures("artifacts")
+    def test_a_failed_lookup_creates_no_release(self, tmp_path: Path, gh: FakeGh) -> None:
+        gh.failing = "list"
+
+        with context(chdir=tmp_path), pytest.raises(typer.Exit):
+            _Bakebook().deploy("1.2.3", registry="github-release")
+
+        assert gh.executed == [LIST]
+
+    def test_a_redeploy_of_a_public_release_only_uploads(
+        self, tmp_path: Path, gh: FakeGh, artifacts: list[str]
+    ) -> None:
+        gh.releases = [_release("v1.2.4", latest=True), _release("v1.2.3")]
+
+        with context(chdir=tmp_path):
+            _Bakebook().deploy("1.2.3", registry="github-release")
+
+        assert gh.executed == [LIST, [*UPLOAD, *artifacts, "--clobber"]]
+
+    @pytest.mark.usefixtures("artifacts")
+    @pytest.mark.parametrize(
+        ("latest", "flag"), [("v1.2.10", "--latest=false"), ("v1.1.20", "--latest=true")]
+    )
+    def test_a_late_draft_does_not_take_latest_from_a_newer_release(
+        self, tmp_path: Path, gh: FakeGh, latest: str, flag: str
+    ) -> None:
+        gh.releases = [_release(latest, latest=True), _release("v1.2.3", draft=True)]
+
+        with context(chdir=tmp_path):
+            _Bakebook().deploy("1.2.3", registry="github-release")
+
+        assert gh.executed[-1] == [*PUBLISH, flag]
+
     @pytest.mark.parametrize("bake_dry_run", [False, True])
-    def test_a_dry_run_only_prints_the_upload(
+    def test_a_dry_run_only_prints_the_upload_and_publish(
         self, tmp_path: Path, gh: FakeGh, artifacts: list[str], bake_dry_run: bool
     ) -> None:
         with context(chdir=tmp_path, dry_run=bake_dry_run):
             _Bakebook().deploy("1.2.3", registry="github-release", dry_run=not bake_dry_run)
 
         assert gh.executed == []
-        assert ([*UPLOAD, *artifacts, "--clobber"], True) in gh.calls
+        assert [cmd for cmd, _ in gh.calls][-2:] == [
+            [*UPLOAD, *artifacts, "--clobber"],
+            [*PUBLISH, "--latest=true"],
+        ]
 
     def test_no_assets_fails_before_any_gh_call(self, tmp_path: Path, gh: FakeGh) -> None:
         with context(chdir=tmp_path), pytest.raises(typer.Exit):

@@ -63,7 +63,8 @@ hash = "sha256:704b7f4767a3e7b3a0f4d8357788ff49437e557d9a6fb250c47f15c39ad011d0"
 
 [managed-content.".releaserc.mjs"]
 template = "bakelib.spaces.github_actions:releaserc.mjs"
-hash = "sha256:9a4643861d23438d8a496bb800a588ff58a277cd3f39a8d4af34febf978f8607"
+hash = "sha256:eb2ba527cd80a51f3dac7b81f85c7c54cea140bd969efc61ffbf1b82b5071668"
+editable.repo = "    // semantic-release passes root options to every plugin; deploy-github-release publishes the draft\n    draftRelease: true,\n"
 
 [managed-content.".tracker/active/.gitkeep"]
 template = "bakelib.factories:gitkeep"
