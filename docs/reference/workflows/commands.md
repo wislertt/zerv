@@ -40,6 +40,8 @@ bake test       # Full test suite: Docker Git + Docker tests enabled (full cover
 ```bash
 bake lint       # Formatting and the fast checks, without clippy
 bake lint --all-tiers  # Adds clippy and the online and docs link checks
-bake update     # Update mise's tools, Rust, dependencies and managed files; -s adds Homebrew's packages
+bake update     # Update mise's tools, Rust, dependencies and managed files
+bake update -f  # Project only: dependencies and managed files
+bake update -s  # Adds Homebrew's packages (macOS only)
 bake codegen    # Regenerate python/src/zerv/_generated.py and nodejs/src/generated.ts (CI runs --check)
 ```
