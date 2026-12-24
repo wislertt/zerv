@@ -63,8 +63,8 @@ hash = "sha256:704b7f4767a3e7b3a0f4d8357788ff49437e557d9a6fb250c47f15c39ad011d0"
 
 [managed-content.".releaserc.mjs"]
 template = "bakelib.spaces.github_actions:releaserc.mjs"
-hash = "sha256:eb2ba527cd80a51f3dac7b81f85c7c54cea140bd969efc61ffbf1b82b5071668"
-editable.repo = "    // semantic-release passes root options to every plugin; deploy-github-release publishes the draft\n    draftRelease: true,\n"
+hash = "sha256:d3c0858db6b72c5909f1a314d53d51619e4a561b152b5890cca7211c278675d7"
+editable.repo = "    // semantic-release passes root options to every plugin; deploy-github-release publishes the draft\n    draftRelease: true,\n    // the default comment links to the draft's own address, which dies once the release is published\n    successComment:\n        \":tada: Included in version ${nextRelease.version}: [GitHub release](https://github.com/wislertt/zerv/releases/tag/${nextRelease.gitTag})\",\n"
 
 [managed-content.".tracker/active/.gitkeep"]
 template = "bakelib.factories:gitkeep"
